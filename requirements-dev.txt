@@ -1,0 +1,4 @@
+# Only for running the checks (tools/run_checks.py). Playing the game needs nothing but Python itself.
+pytest>=8
+numpy>=1.24      # tests/reference.py: independent recomputation of every answer
+sympy>=1.12      # tests/reference.py: limits, partial fractions, the DC motor algebra

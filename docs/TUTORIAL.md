@@ -1,0 +1,48 @@
+# How to play
+
+Start the app with `run.bat`. Keep paper, a calculator, a ruler and a protractor next to you: the exam allows nothing else, so practise that way.
+
+## A level, start to finish
+
+1. **Read the problem** in the top card. It is the same problem as the matching day in `Finals_Daily_Problems.pdf`.
+2. **Do the current step.** One card is open at a time. It says what to do, shows the formula (Learn mode) and has answer boxes.
+3. **Type the value and press Enter** (or Check). Boxes accept `0.833`, `-1.5`, `5/6`, `sqrt(15)`, `2*pi`, `1e-3` and `inf`. Three significant figures is enough.
+4. **Watch the plot.** A correct answer draws something: the asymptotes, the ±2% band, the phase margin. The green line under the finished step says what was drawn.
+5. **Repeat** until the level is cleared. The finish card lists what to remember and unlocks the remaining sliders.
+
+Finished steps collapse to one line. Click one to reopen its formula, derivation and full working.
+
+## When an answer is wrong
+
+- The wrong boxes turn red; the right ones turn green and keep their value.
+- If the mistake is a known one, the message names it: wrong sign, reciprocal, radians instead of degrees, the order instead of the type, the 5% settling rule where 2% was asked, the straight-line crossover instead of the true one.
+- **Hint** is free in Learn mode and costs a star in Exam mode. Hints go from a nudge to the set-up of the calculation, never the number.
+- **Show me** (click twice) fills the step and opens its working. The level then caps at 1 star until you replay it clean.
+
+## Learn mode and Exam mode
+
+| | Learn | Exam |
+|---|---|---|
+| Formula | shown, with "Where this comes from" | hidden: rebuild it from tiles first |
+| Later steps | titles visible | hidden: you must know what comes next |
+| Stars | none (the level is marked cleared) | 3 clean, 2 with hints or more than three wrong tries, 1 if anything was shown |
+
+**Rebuilding a formula:** click tiles to fill the blanks from left to right. When the last blank is filled it is checked; wrong tiles go back to the bank. Undo removes the last tile.
+
+A good routine for each day: do the problem on paper from the PDF, play the level in Learn mode to check every step, then press *Now in Exam mode*, then *New numbers* once or twice.
+
+## The plots
+
+- **Ruler and protractor.** On the s-plane plots, drag from one point to another. It snaps to marked poles, zeros and targets, and shows the length and the angle from the +real direction. Use it the way you would use the real ones on the exam: angle condition, angle of departure, magnitude condition.
+- **Sliders** ("Play with it") appear under the plots when the step that explains them is done. Drag K through the Routh limit, slide the lead zero and re-balance the pole, give the lag too little attenuation. Nothing there is graded.
+- The readout under the sliders gives the live numbers.
+
+## Formula deck and Drill
+
+- **Formula deck** lists every formula from the levels you have cleared, with how many times you have rebuilt each from memory. Three or more is marked solid.
+- **Drill** serves one formula at a time to rebuild. The ones you have rebuilt least come up most. Five minutes of Drill a day is the cheapest way to replace the formula sheet you will not have.
+
+## Settings
+
+- **Unlock all levels** if you want to jump to today's problem.
+- **Export / Import progress** saves or restores your stars and formula counts as a file. Progress lives in this browser for `http://localhost:4505`; a different browser or port starts empty.

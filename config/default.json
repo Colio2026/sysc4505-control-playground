@@ -1,0 +1,6 @@
+{
+  "port": 4505,
+  "tol": { "rel": 0.015, "abs": 0.0005, "absZero": 0.005 },
+  "stars": { "maxWrongFor3": 3 },
+  "unlockAllByDefault": false
+}

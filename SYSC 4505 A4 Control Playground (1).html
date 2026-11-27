@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYSC 4505 A4 Control Playground</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(','\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --ink:#1d1f24; --muted:#6b6f78; --line:#e3e1da;
+  --grid:#ecebe6; --axis:#9a9ca3; --locus:#cfccc3;
+  --a:#2563eb; --b:#e0592a; --c:#16a34a; --d:#9333ea; --warn:#d97706; --bad:#dc2626;
+  --target:#e0592a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --panel:#1c1f25; --ink:#e8e9ec; --muted:#9aa0aa; --line:#2c3038;
+  --grid:#252931; --axis:#5d636e; --locus:#3c414b; --a:#60a5fa; --b:#fb923c; --c:#4ade80; --d:#c084fc; --target:#fb923c; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{padding:22px 24px 8px;max-width:1200px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0}
+nav{display:flex;gap:8px;flex-wrap:wrap;max-width:1200px;margin:14px auto 0;padding:0 24px}
+nav button{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font:600 14px Inter,sans-serif}
+nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{max-width:1200px;margin:0 auto;padding:16px 24px 60px}
+section{display:none}
+section.on{display:block}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:16px}
+.grid>.plots{position:sticky;top:12px;align-self:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.grid>.plots{position:static}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 8px;font-size:15px}
+.idea{font-size:14px;color:var(--ink)}
+.idea p{margin:6px 0}
+.ctl{margin:12px 0}
+.ctl label{display:flex;align-items:baseline;font-size:13px;font-weight:600}
+.ctl label span{margin-left:auto;font-family:'JetBrains Mono',monospace;font-weight:400}
+input[type=range]{width:100%;accent-color:var(--a)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:13px}
+.readout{font-family:'JetBrains Mono',monospace;font-size:13px;background:var(--bg);border-radius:10px;padding:10px;margin-top:8px;white-space:pre-wrap}
+.ok{color:var(--c);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+canvas{width:100%;display:block;border-radius:10px;background:var(--panel)}
+.plots{display:grid;gap:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:700px){.two{grid-template-columns:1fr}}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btns button{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;font:600 13px Inter,sans-serif}
+.btns button.go{background:var(--a);color:#fff;border-color:var(--a)}
+.meter{height:10px;background:var(--grid);border-radius:99px;overflow:hidden;margin-top:6px}
+.meter div{height:100%;background:var(--c);width:0;transition:width .15s}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.coef{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:13px;margin-top:6px}
+.coef td,.coef th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right}
+.coef th{color:var(--muted);font-weight:600}
+.tog{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.kdesc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+.kdesc b{color:var(--ink);font-weight:600}
+.ctl label em{font-style:normal;font-weight:400;color:var(--muted);font-size:12px}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+.deriv{overflow-x:auto}
+.deriv .lbl{font-size:12px;color:var(--muted);margin:10px 0 0}
+.idea mjx-container[display="true"]{margin:4px 0!important;overflow-x:auto;overflow-y:hidden}
+.story{font-size:13px;background:var(--bg);border-radius:10px;padding:10px;margin-top:10px;min-height:40px}
+.spec td:first-child,.spec th:first-child{text-align:left}
+</style>
+</head>
+<body>
+<header>
+  <h1>SYSC 4505 Assignment 4: Control Playground</h1>
+  <p class="sub">Drag the sliders, watch the poles move, and find each design yourself before we solve it on paper.</p>
+</header>
+<nav id="tabs">
+  <button data-t="q1" class="on">Q1 · PID vs disturbance</button>
+  <button data-t="q2" class="on2">Q2 · Lead by cancellation</button>
+  <button data-t="q3">Q3 · Space vehicle (root locus)</button>
+  <button data-t="q4">Q4 · Lead on the Bode plot</button>
+</nav>
+<main>
+
+<!-- ================= Q1 ================= -->
+<section id="q1" class="on">
+<div class="grid">
+  <div>
+    <div class="card idea">
+      <h3>The idea</h3>
+      <p>\(G(s)=\dfrac{2}{s(s+2)}\)</p>
+      <p>\(G_c(s)=K_p+\dfrac{K_i}{s}+K_d s\)</p>
+      <p>\(G_c(s)=\dfrac{K_d s^2+K_p s+K_i}{s}\)</p>
+      <p>Char. eq.: \(s^3+(2+2K_d)s^2+2K_p s+2K_i=0\)</p>
+      <p>Target: \((s^2+2\zeta\omega_n s+\omega_n^2)(s+4)\)</p>
+      <p>3 gains, 3 coefficients. Make them match.</p>
+      <details>
+        <summary>Derivation: C/R, C/T<sub>d</sub> and char. eq.</summary>
+        <div class="deriv">
+        <p class="lbl">loop equations</p>
+        \[E=R-C\]
+        \[C=G\,(G_cE+T_d)\]
+        \[C=GG_cR-GG_cC+GT_d\]
+        \[C\,(1+G_cG)=G_cG\,R+G\,T_d\]
+        <p class="lbl">transfer functions</p>
+        \[\frac{C}{R}=\frac{G_cG}{1+G_cG}\]
+        \[\frac{C}{T_d}=\frac{G}{1+G_cG}\]
+        <p class="lbl">open loop</p>
+        \[G_cG=\frac{2(K_ds^2+K_ps+K_i)}{s^2(s+2)}\]
+        <p class="lbl">multiply top and bottom by \(s^2(s+2)\)</p>
+        \[\frac{C}{R}=\frac{2(K_ds^2+K_ps+K_i)}{s^3+(2+2K_d)s^2+2K_ps+2K_i}\]
+        \[\frac{C}{T_d}=\frac{\frac{2}{s(s+2)}\cdot s^2(s+2)}{s^2(s+2)+2(K_ds^2+K_ps+K_i)}\]
+        \[\frac{C}{T_d}=\frac{2s}{s^3+(2+2K_d)s^2+2K_ps+2K_i}\]
+        <p class="lbl">char. eq. (denominator = 0)</p>
+        \[s^3+(2+2K_d)s^2+2K_ps+2K_i=0\]
+        <p class="lbl">the \(s\) on top of \(C/T_d\) is the integrator's \(1/s\) flipped into a zero</p>
+        \[c_{ss}=\lim_{s\to0}s\cdot\frac{1}{s}\cdot\frac{2s}{\dots+2K_i}\]
+        \[c_{ss}=\frac{0}{2K_i}=0\]
+        <p class="lbl">if \(K_i=0\) the \(s\) cancels instead</p>
+        \[\frac{C}{T_d}=\frac{2}{s^2+(2+2K_d)s+2K_p}\]
+        \[c_{ss}=\frac{2}{2K_p}=\frac{1}{K_p}\]
+        </div>
+      </details>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Why are we tuning? What's wrong?</h3>
+      <p class="note" style="margin-top:0">Step through the controllers. Each one fixes something and breaks or misses something else.</p>
+      <div class="btns">
+        <button data-pre="raw">No controller</button>
+        <button data-pre="p">P</button>
+        <button data-pre="pd">PD</button>
+        <button data-pre="pi">PI</button>
+        <button data-pre="pid">PID</button>
+      </div>
+      <div class="story" id="q1story">Pick one.</div>
+      <table class="coef spec" id="q1spec"></table>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Tune the PID</h3>
+      <div class="ctl"><label>K<sub>p</sub>&nbsp;<em>spring</em><span id="q1kpv"></span></label><input id="q1kp" type="range" min="0" max="15" step="0.001" value="3">
+        <div class="kdesc">Pushes in proportion to the error <b>right now</b>. Owns the \(s^1\) coefficient \(2K_p\). More \(K_p\): faster, stiffer against \(T_d\) (offset \(1/K_p\)), but never zero offset on its own.</div></div>
+      <div class="ctl"><label>K<sub>i</sub>&nbsp;<em>memory</em><span id="q1kiv"></span></label><input id="q1ki" type="range" min="0" max="20" step="0.001" value="0">
+        <div class="kdesc">Pushes in proportion to the error <b>piled up over time</b>. Keeps pushing until the error is exactly 0, which is the only way to cancel a constant \(T_d\). Owns the \(s^0\) coefficient \(2K_i\). Too much: oscillation, then instability.</div></div>
+      <div class="ctl"><label>K<sub>d</sub>&nbsp;<em>damper</em><span id="q1kdv"></span></label><input id="q1kd" type="range" min="0" max="6" step="0.001" value="0.5">
+        <div class="kdesc">Pushes against how <b>fast</b> the error is changing. Adds damping and pulls the poles left. Owns the \(s^2\) coefficient \(2+2K_d\). Blind to a constant error, since \(\tfrac{d}{dt}(\text{const})=0\).</div></div>
+      <label class="tog"><input type="checkbox" id="q1dist" checked><span>Hit it with a unit step disturbance T<sub>d</sub> at t = 5 s</span></label>
+      <table class="coef" id="q1coef"></table>
+      <div class="note">Pole match</div>
+      <div class="meter"><div id="q1meter"></div></div>
+      <div class="btns">
+        <button class="go" id="q1snap">Snap to the design</button>
+      </div>
+      <div class="readout" id="q1out"></div>
+    </div>
+  </div>
+  <div class="plots">
+    <div class="card"><h3>s-plane: closed loop poles vs targets, with the root locus</h3><canvas id="q1s" height="320"></canvas><div class="legend"><span><i style="background:var(--a)"></i>closed loop poles</span><span><i style="background:var(--target)"></i>targets</span><span><i style="background:var(--c)"></i>PID zeros</span><span><i style="background:var(--axis)"></i>plant poles</span><span><i style="background:var(--locus)"></i>root locus</span></div><div class="note">Grey = root locus if you scale all three gains up or down together (that keeps the PID zeros fixed). Your blue poles always sit on it at scale = 1. Moving the sliders changes the zeros, which reshapes the whole locus.</div></div>
+    <div class="card"><h3>Output c(t): step in r at t = 0, disturbance at t = 5</h3><canvas id="q1t" height="260"></canvas>
+      <div class="legend"><span><i style="background:var(--a)"></i>c(t)</span><span><i style="background:var(--axis)"></i>reference = 1</span></div>
+      <div class="note">Watch what happens after t = 5 with K<sub>i</sub> = 0 versus K<sub>i</sub> &gt; 0. The integrator's pole at s = 0 becomes a zero of \(C/T_d\), which is what kills the steady state error.</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================= Q2 ================= -->
+<section id="q2">
+<div class="grid">
+  <div>
+    <div class="card idea">
+      <h3>The idea</h3>
+      <p>\(G(s)=K\dfrac{T_1 s+1}{T_2 s+1}\cdot\dfrac{10}{s(s+1)}\)</p>
+      <p>3 unknowns, only 2 specs (\(\zeta,\omega_n\)). You get a free choice.</p>
+      <p>Hint: what if the compensator zero sits right on top of a plant pole?</p>
+      <p>Target: \(s=-\zeta\omega_n\pm j\omega_n\sqrt{1-\zeta^2}=-1.5\pm j2.598\)</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Tune K, T<sub>1</sub>, T<sub>2</sub></h3>
+      <div class="ctl"><label>K<span id="q2kv"></span></label><input id="q2k" type="range" min="0.01" max="2" step="0.001" value="0.6"></div>
+      <div class="ctl"><label>T<sub>1</sub> (zero at −1/T<sub>1</sub>)<span id="q2t1v"></span></label><input id="q2t1" type="range" min="0.1" max="3" step="0.001" value="0.5"></div>
+      <div class="ctl"><label>T<sub>2</sub> (pole at −1/T<sub>2</sub>)<span id="q2t2v"></span></label><input id="q2t2" type="range" min="0.05" max="2" step="0.001" value="0.8"></div>
+      <div class="note">Dominant pole match</div>
+      <div class="meter"><div id="q2meter"></div></div>
+      <div class="btns">
+        <button id="q2cancel">Cancel the pole at s = −1</button>
+        <button class="go" id="q2snap">Snap to the design</button>
+      </div>
+      <div class="readout" id="q2out"></div>
+    </div>
+  </div>
+  <div class="plots">
+    <div class="card"><h3>s-plane: open loop poles (×), zeros (◯), closed loop poles (●), target (◎)</h3><canvas id="q2s" height="320"></canvas></div>
+    <div class="card"><h3>Unit step response c(t)</h3><canvas id="q2t" height="240"></canvas>
+      <div class="note">With ζ = 0.5 you should see about 16% overshoot.</div></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= Q3 ================= -->
+<section id="q3">
+<div class="grid">
+  <div>
+    <div class="card idea">
+      <h3>The idea: angle condition</h3>
+      <p>A point \(s_1\) is on the root locus only if</p>
+      <p>\(\sum\angle\text{zeros}-\sum\angle\text{poles}=\pm180^\circ\)</p>
+      <p>Open loop: \(G_cGH=K_c\dfrac{s+z}{s+p}\cdot\dfrac{1}{s^2}\cdot\dfrac{1}{s+1}\)</p>
+      <p>Target: \(s_1=-0.1\pm j0.1732\)</p>
+      <p>Move the lead zero and pole until the angles add to −180°. Then K<sub>c</sub> comes from the magnitude condition \(|G_cGH|=1\) (computed live).</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Place the lead zero and pole</h3>
+      <div class="ctl"><label>zero at s = −z<span id="q3zv"></span></label><input id="q3z" type="range" min="0.01" max="1" step="0.001" value="0.3"></div>
+      <div class="ctl"><label>pole at s = −p<span id="q3pv"></span></label><input id="q3p" type="range" min="0.1" max="3" step="0.001" value="1.5"></div>
+      <div class="note">Angle condition</div>
+      <div class="meter"><div id="q3meter"></div></div>
+      <div class="btns">
+        <button id="q3under">Zero directly under s₁</button>
+        <button class="go" id="q3snap">Snap to the design</button>
+      </div>
+      <div class="readout" id="q3out"></div>
+    </div>
+  </div>
+  <div class="plots">
+    <div class="card"><h3>s-plane: angles from every pole and zero to s₁</h3><canvas id="q3s" height="360"></canvas>
+      <div class="legend"><span><i style="background:var(--b)"></i>pole angles (subtract)</span><span><i style="background:var(--c)"></i>zero angles (add)</span><span><i style="background:var(--d)"></i>closed loop poles</span></div></div>
+    <div class="card"><h3>Unit step response c(t) (slow vehicle, ω<sub>n</sub> = 0.2 rad/s)</h3><canvas id="q3t" height="230"></canvas><div class="note">The overshoot is bigger than the 16% a pure ζ = 0.5 pair gives: the lead zero at −z and the sensor pole (which shows up as a closed loop zero at s = −1) both add overshoot.</div></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= Q4 ================= -->
+<section id="q4">
+<div class="grid">
+  <div>
+    <div class="card idea">
+      <h3>The idea: frequency domain lead</h3>
+      <p>\(G_c(s)=K_c\alpha\dfrac{Ts+1}{\alpha Ts+1}\), \(0&lt;\alpha&lt;1\)</p>
+      <p>1. Gain sets \(K_v=\lim_{s\to0}sG_cG\).</p>
+      <p>2. Lead adds max phase \(\phi_m\) at \(\omega_m\):</p>
+      <p>\(\sin\phi_m=\dfrac{1-\alpha}{1+\alpha}\), \(\omega_m=\dfrac{1}{T\sqrt\alpha}\)</p>
+      <p>3. Put \(\omega_m\) at the new crossover, where \(|G_1|=-10\log_{10}(1/\alpha)\) dB.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Shape the loop</h3>
+      <div class="ctl"><label>K<sub>v</sub> = K<sub>c</sub>αK<span id="q4kvv"></span></label><input id="q4kv" type="range" min="0.5" max="10" step="0.01" value="4"></div>
+      <div class="ctl"><label>α<span id="q4av"></span></label><input id="q4a" type="range" min="0.05" max="1" step="0.001" value="1"></div>
+      <div class="ctl"><label>T<span id="q4tv"></span></label><input id="q4t" type="range" min="0.05" max="3" step="0.001" value="1"></div>
+      <div class="btns">
+        <button id="q4wm">Put ω<sub>m</sub> at the new crossover</button>
+        <button class="go" id="q4snap">Snap to the design</button>
+      </div>
+      <div class="readout" id="q4out"></div>
+    </div>
+  </div>
+  <div class="plots">
+    <div class="card"><h3>Bode magnitude (dB)</h3><canvas id="q4m" height="230"></canvas>
+      <div class="legend"><span><i style="background:var(--axis)"></i>uncompensated G₁ (gain only)</span><span><i style="background:var(--a)"></i>compensated G<sub>c</sub>G</span><span><i style="background:var(--d)"></i>ω<sub>m</sub></span></div></div>
+    <div class="card"><h3>Bode phase (deg)</h3><canvas id="q4p" height="230"></canvas></div>
+    <div class="card"><h3>Closed loop unit step response</h3><canvas id="q4st" height="200"></canvas></div>
+  </div>
+</div>
+</section>
+</main>
+
+<script>
+// ---------- math helpers ----------
+const C=(re,im=0)=>[re,im];
+const cadd=(a,b)=>[a[0]+b[0],a[1]+b[1]], csub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+const cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+const cabs=a=>Math.hypot(a[0],a[1]);
+function pmul(a,b){const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r}
+function padd(a,b){const n=Math.max(a.length,b.length);const r=new Array(n).fill(0);a.forEach((x,i)=>r[n-a.length+i]+=x);b.forEach((x,i)=>r[n-b.length+i]+=x);return r}
+function pscale(a,k){return a.map(x=>x*k)}
+function cpolyval(c,z){let r=C(0);for(const k of c)r=cadd(cmul(r,z),C(k));return r}
+function roots(c){
+  c=c.slice();while(c.length&&Math.abs(c[0])<1e-14)c.shift();
+  const n=c.length-1;if(n<1)return[];
+  const a=c.map(x=>x/c[0]);let z=[];for(let k=0;k<n;k++){let w=C(1);for(let j=0;j<k;j++)w=cmul(w,C(0.4,0.9));z.push(w)}
+  for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let den=C(1);for(let j=0;j<n;j++)if(j!==i)den=cmul(den,csub(z[i],z[j]));const d=cdiv(cpolyval(a,z[i]),den);z[i]=csub(z[i],d);mx=Math.max(mx,cabs(d))}if(mx<1e-13)break}
+  return z.map(r=>Math.abs(r[1])<1e-7?[r[0],0]:r);
+}
+// step-type simulation: num/den highest power first, u(t) input
+function sim(num,den,u,tEnd,N=3000){
+  const a=den.map(x=>x/den[0]),n=a.length-1;let b=new Array(n+1).fill(0);num.forEach((x,i)=>b[n+1-num.length+i]=x/den[0]);
+  const d=b[0];const cc=[];for(let k=1;k<=n;k++)cc[k]=b[k]-a[k]*d;
+  const f=(x,t)=>{const dx=new Array(n);for(let i=0;i<n-1;i++)dx[i]=x[i+1];let s=u(t);for(let k=1;k<=n;k++)s-=a[k]*x[n-k];dx[n-1]=s;return dx};
+  const out=(x,t)=>{let y=d*u(t);for(let k=1;k<=n;k++)y+=cc[k]*x[n-k];return y};
+  let x=new Array(n).fill(0),dt=tEnd/N,T=[],Y=[];
+  for(let i=0;i<=N;i++){const t=i*dt;T.push(t);Y.push(out(x,t));
+    const k1=f(x,t),k2=f(x.map((v,j)=>v+dt/2*k1[j]),t+dt/2),k3=f(x.map((v,j)=>v+dt/2*k2[j]),t+dt/2),k4=f(x.map((v,j)=>v+dt*k3[j]),t+dt);
+    x=x.map((v,j)=>v+dt/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j]));}
+  return {T,Y};
+}
+const deg=r=>r*180/Math.PI, rad=d=>d*Math.PI/180;
+const fmt=(x,n=3)=>(Math.abs(x)<1e-9?0:x).toFixed(n);
+const fz=z=>z[1]===0?fmt(z[0]):`${fmt(z[0])} ${z[1]<0?'−':'+'} j${fmt(Math.abs(z[1]))}`;
+
+// ---------- drawing helpers ----------
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function prep(cv){const dpr=window.devicePixelRatio||1;if(!cv.dataset.h)cv.dataset.h=cv.getAttribute('height');const w=cv.clientWidth,h=+cv.dataset.h;cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return {ctx,w,h}}
+function frame(cv,xr,yr,o={}){
+  const {ctx,w,h}=prep(cv);const L=46,R=12,Tp=10,B=28;
+  const logx=!!o.logx;const fx=v=>logx?Math.log10(v):v;
+  const X=v=>L+(fx(v)-fx(xr[0]))/(fx(xr[1])-fx(xr[0]))*(w-L-R);
+  const Y=v=>Tp+(yr[1]-v)/(yr[1]-yr[0])*(h-Tp-B);
+  ctx.font='11px JetBrains Mono, monospace';ctx.fillStyle=css('--muted');ctx.strokeStyle=css('--grid');ctx.lineWidth=1;
+  const xt=o.xticks||nice(xr),yt=o.yticks||nice(yr);
+  xt.forEach(v=>{ctx.beginPath();ctx.moveTo(X(v),Tp);ctx.lineTo(X(v),h-B);ctx.stroke();ctx.textAlign='center';ctx.fillText(o.xfmt?o.xfmt(v):+v.toFixed(3),X(v),h-B+15)});
+  yt.forEach(v=>{ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(w-R,Y(v));ctx.stroke();ctx.textAlign='right';ctx.fillText(+v.toFixed(3),L-5,Y(v)+4)});
+  ctx.strokeStyle=css('--axis');ctx.lineWidth=1.2;
+  if(!logx&&xr[0]<0&&xr[1]>0){ctx.beginPath();ctx.moveTo(X(0),Tp);ctx.lineTo(X(0),h-B);ctx.stroke()}
+  if(yr[0]<0&&yr[1]>0){ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(w-R,Y(0));ctx.stroke()}
+  if(o.xl){ctx.textAlign='right';ctx.fillText(o.xl,w-R,h-B-5)}
+  return {ctx,X,Y,w,h,L,R,Tp,B};
+}
+function nice(r){const span=r[1]-r[0];const raw=span/6;const p=Math.pow(10,Math.floor(Math.log10(raw)));const s=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw);const out=[];for(let v=Math.ceil(r[0]/s)*s;v<=r[1]+1e-9;v+=s)out.push(+v.toFixed(10));return out}
+function line(f,xs,ys,col,wd=2,dash=[]){const {ctx,X,Y}=f;ctx.save();ctx.beginPath();ctx.rect(f.L,f.Tp,f.w-f.L-f.R,f.h-f.Tp-f.B);ctx.clip();ctx.strokeStyle=col;ctx.lineWidth=wd;ctx.setLineDash(dash);ctx.beginPath();let st=false;xs.forEach((x,i)=>{const y=ys[i];if(!isFinite(y)){st=false;return}const px=X(x),py=Y(y);if(!st){ctx.moveTo(px,py);st=true}else ctx.lineTo(px,py)});ctx.stroke();ctx.restore()}
+function mark(f,re,im,type,col,size=6){const {ctx,X,Y}=f;const x=X(re),y=Y(im);ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2;
+  if(type==='x'){ctx.beginPath();ctx.moveTo(x-size,y-size);ctx.lineTo(x+size,y+size);ctx.moveTo(x+size,y-size);ctx.lineTo(x-size,y+size);ctx.stroke()}
+  else if(type==='o'){ctx.beginPath();ctx.arc(x,y,size,0,7);ctx.stroke()}
+  else if(type==='dot'){ctx.beginPath();ctx.arc(x,y,size-1,0,7);ctx.fill()}
+  else if(type==='target'){ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(x,y,size+5,0,7);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill()}
+  ctx.restore()}
+function text(f,re,im,s,col,dx=6,dy=-8,al='left'){const {ctx,X,Y}=f;ctx.save();ctx.fillStyle=col;ctx.font='11px JetBrains Mono, monospace';ctx.textAlign=al;ctx.fillText(s,X(re)+dx,Y(im)+dy);ctx.restore()}
+function zetaRay(f,z,xmin,col){const th=Math.acos(z);const L=-xmin/Math.cos(th);line(f,[0,-L*Math.cos(th)],[0,L*Math.sin(th)],col,1,[4,4]);line(f,[0,-L*Math.cos(th)],[0,-L*Math.sin(th)],col,1,[4,4])}
+function timePlot(cv,T,series,o={}){let lo=0,hi=1.2;series.forEach(s=>s.y.forEach(v=>{if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));hi=Math.min(hi*1.08,5);lo=Math.max(lo*1.08,-3);
+  const f=frame(cv,[0,T[T.length-1]],[lo,hi],{xl:'t (s)'});series.forEach(s=>line(f,T,s.y,s.col,s.w||2,s.dash||[]));return f}
+function drawLocus(f,den,num,col){
+  if(num.every(x=>Math.abs(x)<1e-12))return;
+  const br=roots(den).map(p=>[p]);
+  for(let i=0;i<=360;i++){const K=Math.pow(10,-3+i*6/360);const r=roots(padd(den,pscale(num,K)));const used=r.map(()=>false);
+    br.forEach(b=>{const last=b[b.length-1];let bi=-1,bd=1e18;r.forEach((q,j)=>{if(used[j])return;const d=cabs(csub(q,last));if(d<bd){bd=d;bi=j}});if(bi>=0){used[bi]=true;b.push(r[bi])}});}
+  br.forEach(b=>{let seg=[b[0]];for(let i=1;i<b.length;i++){if(cabs(csub(b[i],b[i-1]))>0.4){line(f,seg.map(p=>p[0]),seg.map(p=>p[1]),col,2.5);seg=[]}seg.push(b[i])}line(f,seg.map(p=>p[0]),seg.map(p=>p[1]),col,2.5)});
+}
+function typeset(el){try{if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([el])}catch(e){}}
+function meter(id,err,scale){document.getElementById(id).style.width=Math.max(0,100*(1-Math.min(1,err/scale)))+'%'}
+
+// ---------- tabs ----------
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+  draw[b.dataset.t]();});
+document.querySelector('#tabs button[data-t=q2]').classList.remove('on2');
+const $=id=>document.getElementById(id), v=id=>+$(id).value;
+const draw={};
+
+// ================= Q1 =================
+const q1T=[C(-Math.SQRT2,Math.SQRT2),C(-Math.SQRT2,-Math.SQRT2),C(-4)];
+draw.q1=()=>{
+  const Kp=v('q1kp'),Ki=v('q1ki'),Kd=v('q1kd');
+  $('q1kpv').textContent=fmt(Kp);$('q1kiv').textContent=fmt(Ki);$('q1kdv').textContent=fmt(Kd);
+  const den=[1,2+2*Kd,2*Kp,2*Ki];const want=[1,6.828,15.312,16];
+  const r=Ki===0?roots([1,2+2*Kd,2*Kp]):roots(den);
+  $('q1coef').innerHTML=`<tr><th></th><th>s³</th><th>s²</th><th>s¹</th><th>s⁰</th></tr>
+   <tr><th>yours</th>${den.map(x=>`<td>${fmt(x,3)}</td>`).join('')}</tr>
+   <tr><th>target</th>${want.map(x=>`<td>${fmt(x,3)}</td>`).join('')}</tr>
+   <tr><th></th>${den.map((x,i)=>`<td class="${Math.abs(x-want[i])<0.02?'ok':'bad'}">${Math.abs(x-want[i])<0.02?'✓':'✗'}</td>`).join('')}</tr>`;
+  const err=den.reduce((s,x,i)=>s+Math.abs(x-want[i])/want[i],0);meter('q1meter',err,1.5);
+  // s plane
+  const f=frame($('q1s'),[-6,1],[-3,3],{xl:'σ'});zetaRay(f,0.707,-6,css('--axis'));
+  const ctx2=f.ctx;const R2=2;ctx2.save();ctx2.strokeStyle=css('--axis');ctx2.setLineDash([2,4]);ctx2.beginPath();ctx2.ellipse(f.X(0),f.Y(0),f.X(R2)-f.X(0),f.Y(0)-f.Y(R2),0,0,7);ctx2.stroke();ctx2.restore();
+  text(f,-1.8,2.5,'ζ = 0.707, ωn = 2',css('--muted'),0,0);
+  if(Ki===0)drawLocus(f,[1,2,0],pscale([Kd,Kp],2),css('--locus'));else drawLocus(f,[1,2,0,0],pscale([Kd,Kp,Ki],2),css('--locus'));
+  q1T.forEach(p=>mark(f,p[0],p[1],'target',css('--target')));
+  mark(f,0,0,'x',css('--axis'));mark(f,-2,0,'x',css('--axis'));if(Ki>0){text(f,0,0,'×2',css('--axis'),6,14)}
+  roots(Ki>0?[Kd,Kp,Ki]:[Kd,Kp]).forEach(z=>{if(z[0]>-6.2&&Math.abs(z[1])<3)mark(f,z[0],z[1],'o',css('--c'),6)});
+  r.forEach(p=>{if(p[0]>-6.2)mark(f,p[0],p[1],'dot',css('--a'),6)});
+  // time
+  const dist=$('q1dist').checked;const nr=pscale([Kd,Kp,Ki],2),nd=[2,0];
+  const a=sim(nr,den,t=>1,12,2400),b=sim(nd,den,t=>dist&&t>=5?1:0,12,2400);
+  const y=a.Y.map((x,i)=>x+b.Y[i]);
+  const tf=timePlot($('q1t'),a.T,[{y:a.T.map(()=>1),col:css('--axis'),w:1,dash:[4,4]},{y,col:css('--a')}]);
+  if(dist){line(tf,[5,5],[-10,10],css('--warn'),1,[2,3]);text(tf,5,0.2,'Td step',css('--warn'))}
+  const stable=r.every(p=>p[0]<0);const yEnd=y[y.length-1];
+  $('q1out').innerHTML=`poles: ${r.map(fz).join(',  ')}\n`+(stable?`<span class="ok">stable</span>`:`<span class="bad">unstable</span>`)+
+   `\nc(t=12) ≈ ${fmt(yEnd)}  `+(Ki===0&&dist&&stable?`<span class="warn">offset from Td: ${fmt(yEnd-1)}</span>`:'')+
+   (Ki>0&&stable?`\n<span class="ok">Integral action: Td has no lasting effect</span>`:'');
+  // spec checklist
+  const cx=r.filter(p=>p[1]>1e-6).sort((a,b)=>b[0]-a[0])[0];
+  const zeta=cx?-cx[0]/cabs(cx):null, wn=cx?cabs(cx):null;
+  const third=cx&&r.length===3?r.find(p=>Math.abs(p[1])<1e-6):null;
+  const off=!stable?null:(Ki>0?0:(Kp>0?1/Kp:Infinity));
+  const row=(name,val,tgt,ok)=>`<tr><td>${name}</td><td>${val}</td><td>${tgt}</td><td class="${ok?'ok':'bad'}">${ok?'✓':'✗'}</td></tr>`;
+  $('q1spec').innerHTML=`<tr><th>spec</th><th>now</th><th>want</th><th></th></tr>`+
+    row('stable',stable?'yes':'no','yes',stable)+
+    row('ζ (dominant)',zeta!==null?fmt(zeta):'no pair','0.707',zeta!==null&&Math.abs(zeta-0.7071)<0.01)+
+    row('ωn (dominant)',wn!==null?fmt(wn):'no pair','2.000',wn!==null&&Math.abs(wn-2)<0.02)+
+    row('3rd pole',third?fmt(third[0]):'none','−4.000',!!third&&Math.abs(third[0]+4)<0.02)+
+    row('Td offset c_ss',off===null?'blows up':(off===Infinity?'∞':fmt(off)),'0.000',off===0);
+};
+const q1pre={
+ raw:[1,0,0,String.raw`\(G_c=1\). Poles \(-1\pm j1\): \(\zeta=0.707\) already, but \(\omega_n=\sqrt2=1.414\), too slow. Worse, \(T_d\) walks straight in: offset \(=1\), so the output parks at 2 instead of 1. The plant's own \(1/s\) doesn't help because it sits <b>after</b> the point where \(T_d\) enters.`],
+ p:[2,0,0,String.raw`\(K_p=2\): \(s^2+2s+4\). \(\omega_n=2\) ✓ but \(\zeta=0.5\) ✗ (more overshoot). Offset \(=1/K_p=0.5\) ✗. More \(K_p\) shrinks the offset but never to 0, and \(\zeta\) keeps dropping.`],
+ pd:[2,0,0.4142,String.raw`\(K_p=2,\ K_d=0.414\): \(s^2+2.828s+4\). \(\zeta=0.707\) ✓, \(\omega_n=2\) ✓. Perfect poles, yet the offset is still \(1/K_p=0.5\) ✗. D only reacts to change, and a settled error isn't changing.`],
+ pi:[3,8,0,String.raw`\(K_p=3,\ K_i=8\): the integrator would kill the offset, but it adds a pole at the origin and nothing damps it. Routh for \(s^3+2s^2+6s+16\): \(a_2a_1=12<a_0=16\), unstable ✗.`],
+ pid:[7.656,8,2.414,String.raw`All three. \(K_d\to s^2\), \(K_p\to s^1\), \(K_i\to s^0\): three knobs, three coefficients, three poles exactly on target, and offset \(=0\) ✓. The pole at \(s=-4\) is the price of the integrator: it made the loop 3rd order, so the spec has to say where the extra pole goes.`]};
+document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{const q=q1pre[b.dataset.pre];$('q1kp').value=q[0];$('q1ki').value=q[1];$('q1kd').value=q[2];
+  $('q1story').innerHTML=q[3];typeset($('q1story'));document.querySelectorAll('[data-pre]').forEach(x=>x.classList.toggle('go',x===b));draw.q1()});
+['q1kp','q1ki','q1kd'].forEach(id=>$(id).oninput=()=>{$('q1story').textContent='Custom gains. Check the spec table.';document.querySelectorAll('[data-pre]').forEach(x=>x.classList.remove('go'));draw.q1()});
+$('q1dist').oninput=draw.q1;
+$('q1snap').onclick=()=>{$('q1kp').value=7.656;$('q1ki').value=8;$('q1kd').value=2.414;draw.q1()};
+
+// ================= Q2 =================
+const q2T=C(-1.5,3*Math.sqrt(3)/2);
+draw.q2=()=>{
+  const K=v('q2k'),T1=v('q2t1'),T2=v('q2t2');
+  $('q2kv').textContent=fmt(K);$('q2t1v').textContent=fmt(T1);$('q2t2v').textContent=fmt(T2);
+  const num=pscale([T1,1],10*K);const den=padd(pmul([1,1,0],[T2,1]),num);
+  const r=roots(den);
+  // dominant = complex pair or nearest to target
+  const best=r.reduce((m,p)=>Math.min(m,cabs(csub(p,q2T))),1e9);meter('q2meter',best,2);
+  const f=frame($('q2s'),[-6,1],[-4,4],{xl:'σ'});zetaRay(f,0.5,-6,css('--axis'));
+  const ctx=f.ctx;ctx.save();ctx.strokeStyle=css('--axis');ctx.setLineDash([2,4]);ctx.beginPath();ctx.ellipse(f.X(0),f.Y(0),f.X(3)-f.X(0),f.Y(0)-f.Y(3),0,0,7);ctx.stroke();ctx.restore();
+  mark(f,q2T[0],q2T[1],'target',css('--target'));mark(f,q2T[0],-q2T[1],'target',css('--target'));
+  mark(f,0,0,'x',css('--muted'));mark(f,-1,0,'x',css('--muted'));
+  const z=-1/T1,p=-1/T2;if(p>-6.3){mark(f,p,0,'x',css('--b'));text(f,p,0,'−1/T₂',css('--b'),-14,-12)}
+  if(z>-6.3){mark(f,z,0,'o',css('--c'));text(f,z,0,'−1/T₁',css('--c'),-14,22)}
+  r.forEach(q=>{if(q[0]>-6.3)mark(f,q[0],q[1],'dot',css('--a'))});
+  const cancelled=Math.abs(T1-1)<0.005;
+  if(cancelled)text(f,-1,0,'zero cancels pole',css('--c'),-20,40,'center');
+  const s=sim(num,den,t=>1,10,2400);timePlot($('q2t'),s.T,[{y:s.T.map(()=>1),col:css('--axis'),w:1,dash:[4,4]},{y:s.Y,col:css('--a')}]);
+  const os=(Math.max(...s.Y)-1)*100;
+  $('q2out').innerHTML=`closed loop poles:\n  ${r.map(fz).join('\n  ')}\ntarget: −1.500 ± j2.598\novershoot ≈ ${fmt(os,1)} %`+(cancelled?`\n<span class="ok">T₁ = 1: plant pole at −1 cancelled. Now 2nd order!</span>`:'');
+};
+['q2k','q2t1','q2t2'].forEach(id=>$(id).oninput=draw.q2);
+$('q2cancel').onclick=()=>{$('q2t1').value=1;draw.q2()};
+$('q2snap').onclick=()=>{$('q2k').value=0.3;$('q2t1').value=1;$('q2t2').value=1/3;draw.q2()};
+
+// ================= Q3 =================
+const s1=C(-0.1,0.1*Math.sqrt(3));
+draw.q3=()=>{
+  const z=v('q3z'),p=v('q3p');$('q3zv').textContent=fmt(z);$('q3pv').textContent=fmt(p);
+  const ang=q=>deg(Math.atan2(s1[1]-q[1],s1[0]-q[0]));
+  const poles=[[C(0),'s=0'],[C(0),'s=0'],[C(-1),'sensor'],[C(-p),'lead pole']],zeros=[[C(-z),'lead zero']];
+  const pa=poles.map(q=>ang(q[0])),za=zeros.map(q=>ang(q[0]));
+  const sum=za.reduce((a,b)=>a+b,0)-pa.reduce((a,b)=>a+b,0);
+  let err=((sum+180)%360+540)%360-180;
+  const Kc=poles.reduce((m,q)=>m*cabs(csub(s1,q[0])),1)/zeros.reduce((m,q)=>m*cabs(csub(s1,q[0])),1);
+  meter('q3meter',Math.abs(err),60);
+  const xr=[-1.6,0.25],yr=[-0.45,0.45];const f=frame($('q3s'),xr,yr,{xl:'σ'});zetaRay(f,0.5,-1.6,css('--axis'));
+  const draws=[...poles.map((q,i)=>[q[0],pa[i],css('--b'),'x']),...zeros.map((q,i)=>[q[0],za[i],css('--c'),'o'])];
+  draws.forEach(([q,a,col])=>{if(q[0]>xr[0])line(f,[q[0],s1[0]],[q[1],s1[1]],col,1.3,[5,3])});
+  mark(f,0,0,'x',css('--b'));text(f,0,0,'×2',css('--b'),6,14);mark(f,-1,0,'x',css('--b'));
+  if(-p>xr[0])mark(f,-p,0,'x',css('--b'));mark(f,-z,0,'o',css('--c'));
+  // angle labels
+  text(f,0,0,`${fmt(pa[0],1)}° ×2`,css('--b'),6,-10);text(f,-1,0,`${fmt(pa[2],1)}°`,css('--b'),-10,22);
+  if(-p>xr[0])text(f,-p,0,`${fmt(pa[3],1)}°`,css('--b'),-10,22);text(f,-z,0,`${fmt(za[0],1)}°`,css('--c'),-10,-12);
+  mark(f,s1[0],s1[1],'target',css('--target'));text(f,s1[0],s1[1],'s₁',css('--target'),12,-8);
+  // closed loop poles
+  const den=padd(pmul(pmul([1,0,0],[1,1]),[1,p]),pscale([1,z],Kc));const r=roots(den);
+  r.forEach(q=>{if(q[0]>xr[0]&&Math.abs(q[1])<yr[1])mark(f,q[0],q[1],'dot',css('--d'),5)});
+  const num=pmul(pscale([1,z],Kc),[1,1]);const s=sim(num,den,t=>1,60,4000);
+  timePlot($('q3t'),s.T,[{y:s.T.map(()=>1),col:css('--axis'),w:1,dash:[4,4]},{y:s.Y,col:css('--a')}]);
+  const stable=r.every(q=>q[0]<0);
+  $('q3out').innerHTML=`Σ∠zeros − Σ∠poles = ${fmt(sum,2)}°\nneed −180°  → error ${fmt(err,2)}° `+(Math.abs(err)<0.5?'<span class="ok">✓ on the locus</span>':'<span class="bad">✗</span>')+
+   `\nlead must add φ = ${fmt(za[0]-pa[3],2)}°\nKc from |GcGH| = 1: ${fmt(Kc,4)}\nCL poles:\n  ${r.map(fz).join('\n  ')}\n`+(stable?'<span class="ok">stable</span>':'<span class="bad">unstable</span>');
+};
+['q3z','q3p'].forEach(id=>$(id).oninput=draw.q3);
+$('q3under').onclick=()=>{$('q3z').value=0.1;draw.q3()};
+$('q3snap').onclick=()=>{$('q3z').value=0.1;$('q3p').value=0.6;draw.q3()};
+
+// ================= Q4 =================
+function bode(w,Kv,a,T){const mag=20*Math.log10(Kv)-20*Math.log10(w)-10*Math.log10(1+0.01*w*w)-10*Math.log10(1+w*w)+10*Math.log10(1+T*T*w*w)-10*Math.log10(1+a*a*T*T*w*w);
+  const ph=-90-deg(Math.atan(0.1*w))-deg(Math.atan(w))+deg(Math.atan(T*w))-deg(Math.atan(a*T*w));return [mag,ph]}
+function margins(Kv,a,T){const W=[];for(let i=0;i<=4000;i++)W.push(Math.pow(10,-2+i*4/4000));
+  let wc=null,w180=null;for(let i=1;i<W.length;i++){const [m0,p0]=bode(W[i-1],Kv,a,T),[m1,p1]=bode(W[i],Kv,a,T);
+    if(wc===null&&m0>=0&&m1<0)wc=W[i-1]+(W[i]-W[i-1])*m0/(m0-m1);
+    if(w180===null&&p0>-180&&p1<=-180)w180=W[i-1]+(W[i]-W[i-1])*(p0+180)/(p0-p1);}
+  return {wc,w180,PM:wc?180+bode(wc,Kv,a,T)[1]:null,GM:w180?-bode(w180,Kv,a,T)[0]:null}}
+draw.q4=()=>{
+  const Kv=v('q4kv'),a=v('q4a'),T=v('q4t');$('q4kvv').textContent=fmt(Kv,2);$('q4av').textContent=fmt(a);$('q4tv').textContent=fmt(T);
+  const W=[];for(let i=0;i<=600;i++)W.push(Math.pow(10,-1+i*3/600));
+  const M=W.map(w=>bode(w,Kv,a,T)),M0=W.map(w=>bode(w,Kv,1,1));
+  const xt=[0.1,1,10,100],xf=x=>x>=1?x.toFixed(0):x;
+  const fm=frame($('q4m'),[0.1,100],[-80,60],{logx:true,xticks:xt,xfmt:xf,yticks:[-80,-60,-40,-20,0,20,40,60],xl:'ω (rad/s)'});
+  line(fm,W,M0.map(x=>x[0]),css('--axis'),1.5,[5,4]);line(fm,W,M.map(x=>x[0]),css('--a'));
+  const fp=frame($('q4p'),[0.1,100],[-270,-60],{logx:true,xticks:xt,xfmt:xf,yticks:[-270,-225,-180,-135,-90],xl:'ω (rad/s)'});
+  line(fp,W,M0.map(x=>x[1]),css('--axis'),1.5,[5,4]);line(fp,W,M.map(x=>x[1]),css('--a'));
+  line(fp,[0.1,100],[-135,-135],css('--c'),1,[2,4]);text(fp,0.1,-135,'−135° (PM = 45° line)',css('--c'),4,-5);
+  const mg=margins(Kv,a,T),m0=margins(Kv,1,1);
+  const wm=1/(T*Math.sqrt(a)),phim=deg(Math.asin((1-a)/(1+a)));
+  if(a<0.999&&wm>0.1&&wm<100){line(fm,[wm,wm],[-80,60],css('--d'),1,[3,3]);line(fp,[wm,wm],[-270,-60],css('--d'),1,[3,3]);text(fm,wm,60,'ωm',css('--d'),4,14)}
+  if(mg.wc){mark(fm,mg.wc,0,'dot',css('--a'),5);line(fp,[mg.wc,mg.wc],[-180,-180+mg.PM],css('--c'),3);text(fp,mg.wc,-180+mg.PM/2,`PM ${fmt(mg.PM,1)}°`,css('--c'),6,0)}
+  if(mg.w180&&mg.w180<100){mark(fp,mg.w180,-180,'dot',css('--b'),5);const m180=bode(mg.w180,Kv,a,T)[0];line(fm,[mg.w180,mg.w180],[0,m180],css('--b'),3);text(fm,mg.w180,m180/2,`GM ${fmt(mg.GM,1)} dB`,css('--b'),6,0)}
+  // step
+  const den=padd(pmul(pmul(pmul([1,0],[0.1,1]),[1,1]),[a*T,1]),pscale([T,1],Kv));const num=pscale([T,1],Kv);
+  const s=sim(num,den,t=>1,8,3000);timePlot($('q4st'),s.T,[{y:s.T.map(()=>1),col:css('--axis'),w:1,dash:[4,4]},{y:s.Y,col:css('--a')}]);
+  const g=(c,t)=>`<span class="${c?'ok':'bad'}">${t}</span>`;
+  $('q4out').innerHTML=`uncompensated (Kv=${fmt(Kv,2)}): PM ${m0.PM?fmt(m0.PM,1):'n/a'}°, GM ${m0.GM?fmt(m0.GM,1):'n/a'} dB\n`+
+   `lead: φm = ${fmt(phim,1)}° at ωm = ${fmt(wm)} rad/s\n  zero 1/T = ${fmt(1/T)}, pole 1/(αT) = ${fmt(1/(a*T))}\n`+
+   `compensated: ωc = ${mg.wc?fmt(mg.wc):'n/a'} rad/s\n  PM = ${mg.PM!==null?fmt(mg.PM,1):'n/a'}°  ${g(mg.PM!==null&&Math.abs(mg.PM-45)<1.5,'(want 45°)')}\n  GM = ${mg.GM!==null?fmt(mg.GM,1):'∞'} dB  ${g(mg.GM===null||mg.GM>=8,'(want ≥ 8 dB)')}\n  Kv = ${fmt(Kv,2)}  ${g(Math.abs(Kv-4)<0.01,'(want 4)')}`;
+};
+['q4kv','q4a','q4t'].forEach(id=>$(id).oninput=draw.q4);
+$('q4wm').onclick=()=>{const Kv=v('q4kv'),a=v('q4a');if(a>=0.999)return;const tgt=10*Math.log10(a);let lo=0.01,hi=100;for(let i=0;i<80;i++){const m=Math.sqrt(lo*hi);if(bode(m,Kv,1,1)[0]>tgt)lo=m;else hi=m}
+  $('q4t').value=1/(Math.sqrt(lo*hi)*Math.sqrt(a));draw.q4()};
+$('q4snap').onclick=()=>{$('q4kv').value=4;$('q4a').value=0.2;$('q4t').value=0.785;draw.q4()};
+
+window.addEventListener('resize',()=>{const s=document.querySelector('section.on').id;draw[s]()});
+draw.q1();
+</script>
+</body>
+</html>

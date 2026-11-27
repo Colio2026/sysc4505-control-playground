@@ -1,0 +1,54 @@
+// Everything a level file needs, from one import. See docs/AUTHORING.md.
+export * from './core/complex.js';
+export * from './core/poly.js';
+export * from './core/control.js';
+export * from './core/rootlocus.js';
+export * from './core/freq.js';
+export { sim } from './core/sim.js';
+export * from './plots/canvas.js';
+export * as dg from './plots/diagram.js';
+export { pick } from './engine/run.js';
+
+// Number for TeX or text: 4 significant figures, no trailing zeros, infinity as a symbol.
+export function n(x, sig = 4) {
+  if (x === Infinity) return '\\infty';
+  if (x === -Infinity) return '-\\infty';
+  if (!isFinite(x)) return '?';
+  if (Math.abs(x) < 1e-10) return '0';
+  return String(+x.toPrecision(sig));
+}
+export const nt = (x, sig = 4) => n(x, sig).replace('\\infty', '∞').replace('-', '−');
+
+// Polynomial as TeX: [1, 3, 12] -> s^2+3s+12.
+export function polyTex(c, v = 's') {
+  const N = c.length - 1, parts = [];
+  c.forEach((k, i) => {
+    if (Math.abs(k) < 1e-12) return;
+    const p = N - i, a = n(Math.abs(k));
+    const body = p === 0 ? a : `${a === '1' ? '' : a}${v}${p > 1 ? `^${p}` : ''}`;
+    parts.push((k < 0 ? '-' : parts.length ? '+' : '') + body);
+  });
+  return parts.join('') || '0';
+}
+// (s+a) factor as TeX, with a = 0 giving just s.
+export const fac = (a, v = 's') => (Math.abs(a) < 1e-12 ? v : `(${v}${a < 0 ? '-' : '+'}${n(Math.abs(a))})`);
+export const cplxTex = z => (Math.abs(z[1]) < 1e-9 ? n(z[0]) : `${n(z[0])}\\pm j${n(Math.abs(z[1]))}`);
+
+// An answer box. ans: (p, A) => number. opts: {unit, tol: {abs, rel}, w}.
+export const F = (id, label, ans, opts = {}) => ({ id, label, ans, ...opts });
+// A multiple-choice answer. ans: (p, A) => index into options.
+export const Choice = (id, label, options, ans) => ({ id, label, type: 'choice', options, ans });
+// A grid of boxes (a matrix, a coefficient row, a Routh array). opts: {heads, rows, matrix}.
+export const Grid = (label, cols, fields, opts = {}) => ({ group: true, label, cols, fields, ...opts });
+
+// Integer from lo to hi inclusive.
+export const randInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+export const range = (a, b, nPts) => Array.from({ length: nPts + 1 }, (_, i) => a + (b - a) * i / nPts);
+export const logRange = (a, b, nPts) => Array.from({ length: nPts + 1 }, (_, i) => a * Math.pow(b / a, i / nPts));
+
+// Remember an expensive result (a root locus, a long simulation) by key.
+const cache = new Map();
+export function memo(key, fn) {
+  if (!cache.has(key)) { if (cache.size > 300) cache.clear(); cache.set(key, fn()); }
+  return cache.get(key);
+}

@@ -1,0 +1,172 @@
+// Canvas plotting helpers (ported from the A4 playground): a framed plot with axes, lines, markers and labels.
+export const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+export function prep(cv, hWanted) {
+  const dpr = window.devicePixelRatio || 1;
+  if (!cv.dataset.h) cv.dataset.h = cv.getAttribute('height');
+  const w = cv.clientWidth || 600, h = Math.round(hWanted || +cv.dataset.h);
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+export function nice(r) {
+  const raw = (r[1] - r[0]) / 6, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const s = [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= raw), out = [];
+  for (let v = Math.ceil(r[0] / s - 1e-9) * s; v <= r[1] + 1e-9; v += s) out.push(+v.toFixed(10));
+  return out;
+}
+
+// Draw axes and grid. Returns the frame: X/Y map data to pixels, invX/invY map back.
+// o: {logx, xticks, yticks, xfmt, xl, yl, equal}. equal: same scale on both axes (for the s-plane).
+export function frame(cv, xr, yr, o = {}) {
+  let L = 46, R = 12;
+  const Tp = 10, B = 28;
+  let hWanted = null;
+  if (o.equal) {
+    // Height that shows exactly this range at equal scale, between the canvas's own height and maxH.
+    if (!cv.dataset.h) cv.dataset.h = cv.getAttribute('height');
+    const pw0 = (cv.clientWidth || 600) - L - R, fit = pw0 * (yr[1] - yr[0]) / (xr[1] - xr[0]) + Tp + B;
+    hWanted = Math.max(+cv.dataset.h, Math.min(o.maxH || 540, fit));
+  }
+  const { ctx, w, h } = prep(cv, hWanted);
+  if (o.equal) {
+    const pw = w - L - R, ph = h - Tp - B, ux = (xr[1] - xr[0]) / pw, uy = (yr[1] - yr[0]) / ph;
+    if (ux > uy) { const m = (yr[0] + yr[1]) / 2, half = ux * ph / 2; yr = [m - half, m + half]; }
+    else { const extra = pw - ph * (xr[1] - xr[0]) / (yr[1] - yr[0]); L += extra / 2; R += extra / 2; }   // narrower plot, centred
+  }
+  const logx = !!o.logx, fx = v => (logx ? Math.log10(v) : v);
+  const X = v => L + (fx(v) - fx(xr[0])) / (fx(xr[1]) - fx(xr[0])) * (w - L - R);
+  const Y = v => Tp + (yr[1] - v) / (yr[1] - yr[0]) * (h - Tp - B);
+  const invX = px => { const t = (px - L) / (w - L - R) * (fx(xr[1]) - fx(xr[0])) + fx(xr[0]); return logx ? Math.pow(10, t) : t; };
+  const invY = py => yr[1] - (py - Tp) / (h - Tp - B) * (yr[1] - yr[0]);
+  ctx.font = '11px "JetBrains Mono", Consolas, monospace';
+  ctx.fillStyle = css('--muted'); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
+  const xt = o.xticks || nice(xr), yt = o.yticks || nice(yr);
+  xt.forEach(v => {
+    ctx.beginPath(); ctx.moveTo(X(v), Tp); ctx.lineTo(X(v), h - B); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillText(o.xfmt ? o.xfmt(v) : +v.toFixed(3), X(v), h - B + 15);
+  });
+  yt.forEach(v => {
+    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(w - R, Y(v)); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(+v.toFixed(3), L - 5, Y(v) + 4);
+  });
+  ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1.2;
+  if (!logx && xr[0] < 0 && xr[1] > 0) { ctx.beginPath(); ctx.moveTo(X(0), Tp); ctx.lineTo(X(0), h - B); ctx.stroke(); }
+  if (yr[0] < 0 && yr[1] > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(w - R, Y(0)); ctx.stroke(); }
+  if (o.xl) { ctx.textAlign = 'right'; ctx.fillText(o.xl, w - R - 2, h - B - 5); }
+  if (o.yl) { ctx.textAlign = 'left'; ctx.fillText(o.yl, L + 5, Tp + 11); }
+  return { ctx, X, Y, invX, invY, w, h, L, R, Tp, B, xr, yr, snaps: [] };
+}
+
+function clip(f) {
+  f.ctx.save(); f.ctx.beginPath(); f.ctx.rect(f.L, f.Tp, f.w - f.L - f.R, f.h - f.Tp - f.B); f.ctx.clip();
+}
+
+export function line(f, xs, ys, col, wd = 2, dash = []) {
+  const { ctx, X, Y } = f;
+  clip(f);
+  ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.setLineDash(dash); ctx.lineJoin = 'round'; ctx.beginPath();
+  let st = false;
+  xs.forEach((x, i) => {
+    const y = ys[i];
+    if (!isFinite(y) || !isFinite(x)) { st = false; return; }
+    const px = X(x), py = Math.max(-1e4, Math.min(1e4, Y(y)));
+    if (!st) { ctx.moveTo(px, py); st = true; } else ctx.lineTo(px, py);
+  });
+  ctx.stroke(); ctx.restore();
+}
+
+// Filled horizontal band between y0 and y1 (or vertical between x0 and x1 with o.vertical).
+export function band(f, a, b, col, o = {}) {
+  const { ctx, X, Y } = f;
+  clip(f);
+  ctx.globalAlpha = o.alpha ?? 0.14; ctx.fillStyle = col;
+  if (o.vertical) ctx.fillRect(X(a), f.Tp, X(b) - X(a), f.h - f.Tp - f.B);
+  else ctx.fillRect(f.L, Y(b), f.w - f.L - f.R, Y(a) - Y(b));
+  ctx.restore();
+}
+
+// type: 'x' pole, 'o' zero, 'dot', 'target', 'sq'. Registered as a snap point for the measuring tool.
+export function mark(f, re, im, type, col, size = 6) {
+  const { ctx, X, Y } = f, x = X(re), y = Y(im);
+  if (x < f.L - 8 || x > f.w - f.R + 8 || y < f.Tp - 8 || y > f.h - f.B + 8) return;
+  f.snaps.push([re, im]);
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+  if (type === 'x') { ctx.beginPath(); ctx.moveTo(x - size, y - size); ctx.lineTo(x + size, y + size); ctx.moveTo(x + size, y - size); ctx.lineTo(x - size, y + size); ctx.stroke(); }
+  else if (type === 'o') { ctx.beginPath(); ctx.arc(x, y, size, 0, 7); ctx.stroke(); }
+  else if (type === 'dot') { ctx.beginPath(); ctx.arc(x, y, size - 1, 0, 7); ctx.fill(); }
+  else if (type === 'sq') { ctx.fillRect(x - size + 1, y - size + 1, 2 * size - 2, 2 * size - 2); }
+  else if (type === 'target') { ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, size + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+export function text(f, re, im, s, col, dx = 6, dy = -8, al = 'left') {
+  const { ctx, X, Y } = f;
+  ctx.save(); ctx.fillStyle = col; ctx.font = '11px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = al;
+  ctx.fillText(s, X(re) + dx, Y(im) + dy); ctx.restore();
+}
+
+// A centred note inside the plot, for "nothing to draw yet".
+export function note(f, s) {
+  const { ctx } = f;
+  ctx.save(); ctx.fillStyle = css('--muted'); ctx.font = '13px Inter, "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(s, (f.L + f.w - f.R) / 2, (f.Tp + f.h - f.B) / 2); ctx.restore();
+}
+
+// Arrow from (x0, y0) to (x1, y1) in data units.
+export function arrow(f, x0, y0, x1, y1, col, wd = 2) {
+  const { ctx, X, Y } = f, ax = X(x0), ay = Y(y0), bx = X(x1), by = Y(y1), th = Math.atan2(by - ay, bx - ax);
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = wd;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - 9 * Math.cos(th - 0.4), by - 9 * Math.sin(th - 0.4));
+  ctx.lineTo(bx - 9 * Math.cos(th + 0.4), by - 9 * Math.sin(th + 0.4)); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+// Arc showing an angle at (re, im) from a0 to a1 degrees (measured counter-clockwise from the +real axis).
+export function angleArc(f, re, im, a0, a1, col, r = 18) {
+  const { ctx, X, Y } = f;
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+  ctx.arc(X(re), Y(im), r, -a0 * Math.PI / 180, -a1 * Math.PI / 180, a1 > a0);
+  ctx.stroke(); ctx.restore();
+}
+
+// The two rays of constant damping ratio, drawn out to the left edge.
+export function zetaRay(f, zeta, col) {
+  const th = Math.acos(zeta), Lr = Math.max(Math.abs(f.xr[0]), Math.abs(f.yr[1])) * 2;
+  line(f, [0, -Lr * Math.cos(th)], [0, Lr * Math.sin(th)], col, 1, [4, 4]);
+  line(f, [0, -Lr * Math.cos(th)], [0, -Lr * Math.sin(th)], col, 1, [4, 4]);
+}
+
+// Circle of radius r about the origin (constant natural frequency).
+export function wnCircle(f, r, col) {
+  const xs = [], ys = [];
+  for (let i = 0; i <= 120; i++) { xs.push(r * Math.cos(i * Math.PI / 60)); ys.push(r * Math.sin(i * Math.PI / 60)); }
+  line(f, xs, ys, col, 1, [2, 4]);
+}
+
+// Locus branches (lists of [re, im]) as lines, broken where a branch jumps.
+export function drawBranches(f, branches, col, wd = 2.5, jump = 0.6) {
+  branches.forEach(b => {
+    let seg = [b[0]];
+    const flush = () => { line(f, seg.map(p => p[0]), seg.map(p => p[1]), col, wd); };
+    for (let i = 1; i < b.length; i++) {
+      if (Math.hypot(b[i][0] - b[i - 1][0], b[i][1] - b[i - 1][1]) > jump) { flush(); seg = []; }
+      seg.push(b[i]);
+    }
+    flush();
+  });
+}
+
+// Time plot: series = [{y, col, w, dash}] on a shared time axis. Auto y-range, clamped to o.clamp = [lo, hi].
+export function timePlot(cv, T, series, o = {}) {
+  let lo = o.lo ?? 0, hi = o.hi ?? 1.2;
+  const [cl, ch] = o.clamp || [-5, 8];
+  series.forEach(s => s.y.forEach(v => { if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+  hi = Math.min(hi + 0.08 * (hi - lo), ch); lo = Math.max(lo < 0 ? lo - 0.08 * (hi - lo) : lo, cl);
+  const f = frame(cv, [T[0], T[T.length - 1]], [lo, hi], { xl: o.xl || 't (s)', yl: o.yl });
+  series.forEach(s => line(f, s.x || T, s.y, s.col, s.w || 2, s.dash || []));
+  return f;
+}

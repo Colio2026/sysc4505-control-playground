@@ -1,0 +1,15 @@
+# Course material: may not be reproduced or redistributed (course outline). Keep it local.
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Claude
+/.claude/settings.local.json
+
+# Editors and OS
+.vscode/
+Thumbs.db

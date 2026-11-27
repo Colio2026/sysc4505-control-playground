@@ -1,0 +1,13 @@
+{
+  "_comment": "Final answers typed from the answer key of Finals_Daily_Problems.pdf (SYSC 4505 lines, Days 1 to 10). 'inf' is infinity. Day 4's PDF answers are symbolic; its numbers here are for the app's bonus step and were worked by hand.",
+  "set1/day01": { "inner": 2, "den": [1, 3, 12], "re": -1.5, "im": 3.122, "dc": 0.833 },
+  "set1/day02": { "A": [0, 1, -6, -5], "B": [0, 6], "Cm": [1, 0], "den": [1, 5, 6], "p1": -2, "p2": -3, "rA": 1, "rB": -3, "rC": 2 },
+  "set1/day03": { "den": [1, 4, 16], "zeta": 0.5, "wn": 4, "re": -2, "im": 3.464, "Mp": 16.3, "tp": 0.907, "ts": 2, "amp": 1.1547, "theta": 60, "outAmp": 2, "outPh": -90 },
+  "set1/day04": { "a1": 5, "a0": 44, "wss": 4.545 },
+  "set1/day05": { "type": 1, "Kp": "inf", "Kv": 2, "Ka": 0, "essStep": 0, "essRamp": 1.5, "essPara": "inf", "ki": 0.2 },
+  "set1/day06": { "Kmax": 120, "w": 3.873, "KmaxB": 26 },
+  "set1/day07": { "sigma": -1.5, "ang1": 45, "ang2": 135, "sb": -0.788, "Kb": 5.22, "dep": -135, "wc": 1.633, "Kc": 35.56 },
+  "set1/day08": { "s1re": -1, "s1im": 1.732, "K": 28, "third": -7, "Kc": 162, "wc": 4.243 },
+  "set1/day09": { "s1re": -2, "s1im": 3.464, "phi": 30, "pp": 5.6, "Kc": 4.8, "third": -3.6, "KvNew": 5.14, "KvOld": 2 },
+  "set1/day10": { "K": 8, "wgc": 1.216, "pm": 22.5, "wpc": 2, "gm": 7.96, "wNew": 0.609, "beta": 2.773, "betaDb": 8.86, "z": 0.0609, "pl": 0.022, "pmC": 46.3, "gmC": 16.4 }
+}

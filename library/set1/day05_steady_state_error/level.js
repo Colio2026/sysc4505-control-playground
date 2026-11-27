@@ -1,0 +1,249 @@
+// Day 5: steady-state error. System type, Kp/Kv/Ka, e_ss for step/ramp/parabola, then a feedforward gain.
+import {
+  F, Grid, n, nt, fac, dg, pick, pmul, padd, roots, errorConstants, sim, range,
+  frame, line, text, note, css, timePlot,
+} from '../../../playground/kit.js';
+
+const r = String.raw;
+const Gnum = (p, Kg = p.Kg) => [Kg, Kg * p.z];
+const Gden = p => pmul(pmul([1, 0], [1, p.p1]), [1, p.p2]);
+const tEnd = den => Math.min(20, Math.max(4, 7 / Math.min(...roots(den).map(q => -q[0]))));
+const Gtex = p => r`\dfrac{${p.Kg}(s+${p.z})}{s(s+${p.p1})(s+${p.p2})}`;
+
+function solve(p) {
+  const ec = errorConstants(Gnum(p), Gden(p));
+  return {
+    type: ec.type, Kp: ec.Kp, Kv: ec.Kv, Ka: ec.Ka,
+    essStep: 1 / (1 + ec.Kp), essRamp: p.A / ec.Kv, essPara: ec.Ka === 0 ? Infinity : 1 / ec.Ka,
+    bDen: [p.tau, 1, p.Kpl], essB0: 1 / p.Kpl, ki: 1 / p.Kpl,
+  };
+}
+
+// Error e(t) = r(t) - c(t) of the unity loop for an input u(t): E/R = D/(D+N).
+function errSim(p, Kg, u, T) {
+  const d = Gden(p);
+  return sim(d, padd(d, Gnum(p, Kg)), u, T, 1500);
+}
+
+export default {
+  id: 'day05',
+  title: 'Steady-state error',
+  source: 'Assignment 3, Q1 and Q2',
+  tagline: 'How far behind does the loop end up? Count the integrators, take one limit, read the answer off the table.',
+  params: {
+    pdf: { Kg: 20, z: 2, p1: 4, p2: 5, A: 3, Kpl: 5, tau: 0.5 },
+    remix: rng => ({
+      Kg: pick(rng, [10, 20, 30, 40, 60]), z: pick(rng, [1, 2, 3]), p1: pick(rng, [2, 3, 4]), p2: pick(rng, [5, 6, 8, 10]),
+      A: pick(rng, [2, 3, 4, 5]), Kpl: pick(rng, [2, 4, 5, 8, 10]), tau: pick(rng, [0.1, 0.2, 0.25, 0.5, 1]),
+    }),
+  },
+  key: { type: 1, Kp: Infinity, Kv: 2, Ka: 0, essStep: 0, essRamp: 1.5, essPara: Infinity, ki: 0.2 },
+  solve,
+
+  problem: p => r`<p><b>(a)</b> For the loop below, find the system type, \(K_p\), \(K_v\), \(K_a\), and \(e_{ss}\) for
+    \(r(t)=1\), \(r(t)=${n(p.A)}t\) and \(r(t)=t^2/2\).</p>`
+    + dg.loop({ blocks: [{ n: `${p.Kg}(s+${p.z})`, d: `s(s+${p.p1})(s+${p.p2})` }], err: 'E(s)' })
+    + r`<p><b>(b)</b> The input is the ramp \(r(t)=at\). Find \(k_i\) so that the steady-state error \(r(t)-c(t)\) is zero.</p>`
+    + dg.loop({ pre: 'kᵢs + 1', blocks: [{ n: `${p.Kpl}`, d: `s(${p.tau}s+1)` }] }),
+
+  steps: [
+    {
+      id: 'type', title: 'Find the system type',
+      do: p => r`Look at the <b>open-loop</b> transfer function \(G(s)=${Gtex(p)}\). Count its poles at \(s=0\).`,
+      formula: { name: 'System type', tex: r`\text{type}=\text{number of }[[\text{open-loop}]]\text{ poles at }[[s=0]]`, wrong: [r`\text{closed-loop}`, 's=-1', r`\text{zeros}`] },
+      derivation: r`Each pole at the origin is an integrator \(1/s\) in the loop. An integrator keeps pushing until its input (the error) is zero, so every integrator kills the error for one more kind of input: step, then ramp, then parabola.`,
+      fields: [F('type', 'type', (p, A) => A.type, { tol: { abs: 0.01, rel: 0 } })],
+      mistakes: [{ when: v => v.type === 3, say: 'That is the order (how many poles in total). The type counts only the poles sitting at s = 0.' }],
+      hints: [r`Look only at the denominator of \(G(s)\). How many bare factors of \(s\) does it have?`, 'One bare s is one integrator. One integrator is type 1.'],
+      working: p => r`\(G(s)=${Gtex(p)}\) has exactly one factor \(s\) in the denominator: one pole at the origin, so the system is <b>type 1</b>.`,
+    },
+    {
+      id: 'Kp', title: 'Position constant Kp',
+      do: r`Take the limit of \(G(s)\) as \(s\to0\). Type <span class="mono">inf</span> if it blows up.`,
+      formula: { name: 'Position error constant', tex: r`K_p=\lim_{s\to0}[[G(s)]]`, wrong: ['sG(s)', 's^2G(s)', 'T(s)'] },
+      derivation: r`<p class="lbl">error of a unity-feedback loop</p>\[E(s)=\frac{R(s)}{1+G(s)}\]
+        <p class="lbl">final value theorem with a step \(R/s\)</p>\[e_{ss}=\lim_{s\to0}s\cdot\frac{R/s}{1+G(s)}=\frac{R}{1+\lim G(s)}=\frac{R}{1+K_p}\]`,
+      fields: [F('Kp', r`\(K_p\)`, (p, A) => A.Kp)],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.Kp - A.Kv) < 0.02 * A.Kv, say: r`That is \(\lim sG(s)\), which is \(K_v\). \(K_p\) has no extra \(s\) in front.` }],
+      hints: [r`Put \(s=0\) straight into \(G(s)\). What does the bare \(s\) in the denominator do?`, r`Dividing by zero: \(K_p=\infty\). That is true for every system of type 1 or higher.`],
+      working: p => r`\[K_p=\lim_{s\to0}${Gtex(p)}=\frac{${p.Kg * p.z}}{0}=\infty\]`,
+    },
+    {
+      id: 'Kv', title: 'Velocity constant Kv',
+      do: r`Multiply \(G(s)\) by \(s\) first, then let \(s\to0\).`,
+      formula: { name: 'Velocity error constant', tex: r`K_v=\lim_{s\to0}[[s]]\,G(s)`, wrong: ['s^2', '1', r`\dfrac{1}{s}`] },
+      derivation: r`<p class="lbl">ramp \(R/s^2\) into the final value theorem</p>\[e_{ss}=\lim_{s\to0}s\cdot\frac{R/s^2}{1+G(s)}=\lim_{s\to0}\frac{R}{s+sG(s)}=\frac{R}{K_v}\]`,
+      fields: [F('Kv', r`\(K_v\)`, (p, A) => A.Kv, { unit: 's⁻¹' })],
+      mistakes: [
+        { when: (v, p) => Math.abs(v.Kv - p.Kg / (p.p1 * p.p2)) < 1e-3, say: r`Do not drop the zero: at \(s=0\) the factor \((s+z)\) is \(z\), not 1.` },
+        { when: (v, p) => Math.abs(v.Kv - p.Kg) < 1e-6, say: r`Put \(s=0\) into every remaining factor, top and bottom.` },
+      ],
+      hints: [r`The \(s\) you multiply by cancels the bare \(s\) in the denominator. Then put \(s=0\) in what is left.`, p => r`\(K_v=\dfrac{${p.Kg}\cdot${p.z}}{${p.p1}\cdot${p.p2}}\)`],
+      working: (p, A) => r`\[K_v=\lim_{s\to0}s\cdot${Gtex(p)}=\frac{${p.Kg}\cdot${p.z}}{${p.p1}\cdot${p.p2}}=${n(A.Kv)}\ \text{s}^{-1}\]`,
+      draws: 'The output c(t) now follows the ramp, lagging behind it.', pulse: ['ramp'],
+    },
+    {
+      id: 'Ka', title: 'Acceleration constant Ka',
+      do: r`Multiply \(G(s)\) by \(s^2\), then let \(s\to0\).`,
+      formula: { name: 'Acceleration error constant', tex: r`K_a=\lim_{s\to0}[[s^2]]\,G(s)`, wrong: ['s', 's^3', '1'] },
+      derivation: r`<p class="lbl">Prof. Schwartz's table (unity feedback)</p>
+        \[\begin{array}{c|ccc|ccc}\text{type}&K_p&K_v&K_a&\text{step}&\text{ramp}&\text{parabola}\\\hline
+        0&K_p&0&0&\frac{R}{1+K_p}&\infty&\infty\\ 1&\infty&K_v&0&0&\frac{R}{K_v}&\infty\\ 2&\infty&\infty&K_a&0&0&\frac{R}{K_a}\end{array}\]
+        <p>The finite, non-zero entry sits on the diagonal: type \(N\) has a finite constant for the input \(t^N\).</p>`,
+      fields: [F('Ka', r`\(K_a\)`, (p, A) => A.Ka, { unit: 's⁻²' })],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.Ka - A.Kv) < 0.02 * A.Kv, say: r`That is \(K_v\). With \(s^2\) in front, one \(s\) is left over after the cancel.` }],
+      hints: [r`One \(s\) cancels the pole at the origin. The other \(s\) is still there when you put \(s=0\).`, r`\(K_a=0\cdot K_v=0\).`],
+      working: (p, A) => r`\[K_a=\lim_{s\to0}s^2G(s)=\lim_{s\to0}s\cdot\big(sG(s)\big)=0\cdot${n(A.Kv)}=0\]`,
+    },
+    {
+      id: 'essStep', title: 'Error for the step',
+      do: r`Find \(e_{ss}\) for \(r(t)=1\).`,
+      formula: { name: 'Step error', tex: r`e_{ss}=\dfrac{R}{1+[[K_p]]}`, wrong: ['K_v', 'K_a', 'G(s)'] },
+      fields: [F('essStep', r`\(e_{ss}\)`, (p, A) => A.essStep)],
+      hints: [r`\(K_p=\infty\). What is \(1/(1+\infty)\)?`],
+      working: r`\[e_{ss}=\frac{1}{1+K_p}=\frac{1}{1+\infty}=0\] The integrator drives the step error all the way to zero.`,
+      draws: 'The step error decays to your 0.', pulse: ['err'],
+    },
+    {
+      id: 'essRamp', title: 'Error for the ramp',
+      do: p => r`Find \(e_{ss}\) for \(r(t)=${n(p.A)}t\). Here \(R=${n(p.A)}\) is the slope.`,
+      formula: { name: 'Ramp error', tex: r`e_{ss}=\dfrac{R}{[[K_v]]}`, wrong: ['1+K_v', 'K_p', 'K_a'] },
+      fields: [F('essRamp', r`\(e_{ss}\)`, (p, A) => A.essRamp)],
+      mistakes: [
+        { when: (v, p, A) => Math.abs(v.essRamp - 1 / A.Kv) < 1e-3 && p.A !== 1, say: (v, p) => r`That is for a unit ramp. This ramp has slope \(R=${n(p.A)}\).` },
+        { when: (v, p, A) => Math.abs(v.essRamp - p.A / (1 + A.Kv)) < 1e-3, say: r`The \(1+\) belongs to the step formula only. For a ramp it is \(R/K_v\).` },
+      ],
+      hints: [r`Use the \(K_v\) you found. The error is the slope divided by \(K_v\).`],
+      working: (p, A) => r`\[e_{ss}=\frac{R}{K_v}=\frac{${n(p.A)}}{${n(A.Kv)}}=${n(A.essRamp)}\] The output climbs at the same slope as the ramp but stays ${n(A.essRamp)} below it forever.`,
+      draws: 'The gap between ramp and output is marked.', pulse: ['err', 'ramp'],
+    },
+    {
+      id: 'essPara', title: 'Error for the parabola',
+      do: r`Find \(e_{ss}\) for \(r(t)=t^2/2\). Type <span class="mono">inf</span> if it never settles.`,
+      formula: { name: 'Parabola error', tex: r`e_{ss}=\dfrac{R}{[[K_a]]}`, wrong: ['1+K_a', 'K_v', 'K_p'] },
+      fields: [F('essPara', r`\(e_{ss}\)`, (p, A) => A.essPara)],
+      hints: [r`\(K_a=0\). Dividing by zero means the error grows without bound.`],
+      working: r`\[e_{ss}=\frac{1}{K_a}=\frac{1}{0}=\infty\] One integrator cannot keep up with an input that accelerates.`,
+      draws: 'The parabola error runs off the top of the plot.', pulse: ['err'],
+    },
+    {
+      id: 'bT', title: 'Part (b): closed loop with the block in front',
+      do: p => r`The block \(k_is+1\) sits <b>outside</b> the loop, so it just multiplies the closed loop.
+        With \(G=\dfrac{${p.Kpl}}{s(${p.tau}s+1)}\), clear the fraction and write the denominator of \(T(s)=C/R\) as \(a_2s^2+a_1s+a_0\).`,
+      formula: { name: 'Prefilter times closed loop', tex: r`\dfrac{C}{R}=(k_is+1)\cdot\dfrac{[[G]]}{1+[[G]]}`, wrong: ['k_i', '1-G', 'H'] },
+      fields: [Grid('denominator', 3, [
+        F('b2', '', (p, A) => A.bDen[0]), F('b1', '', (p, A) => A.bDen[1]), F('b0', '', (p, A) => A.bDen[2]),
+      ], { heads: ['s²', 's¹', 's⁰'], short: 'den' })],
+      hints: [r`\(\dfrac{G}{1+G}=\dfrac{N}{D+N}\) with \(N\) and \(D\) the top and bottom of \(G\).`, p => r`\(D+N=s(${p.tau}s+1)+${p.Kpl}\). Expand it.`],
+      working: p => r`\[T(s)=(k_is+1)\cdot\frac{${p.Kpl}}{s(${p.tau}s+1)+${p.Kpl}}=\frac{${p.Kpl}(k_is+1)}{${n(p.tau)}s^2+s+${p.Kpl}}\]`,
+      draws: 'The plain loop (kᵢ = 0) is drawn against the ramp.', pulse: ['ff'],
+    },
+    {
+      id: 'essB0', title: 'Error for a ramp, before fixing it',
+      do: r`The error is now measured outside the loop: \(E=R-C\). Use the final value theorem with \(R=a/s^2\).
+        You will get \(e_{ss}=a\,\dfrac{1-Kk_i}{K}\), with \(K\) the plant gain. Give \(e_{ss}/a\) for \(k_i=0\).`,
+      formula: [
+        { name: 'Error when a block sits outside the loop', tex: r`E(s)=R(s)\,\big([[1-T(s)]]\big)`, wrong: [r`\dfrac{1}{1+T(s)}`, 'T(s)', '1+T(s)'] },
+        { name: 'Final value theorem', tex: r`e_{ss}=\lim_{s\to[[0]]}[[s]]\,E(s)`, wrong: [r`\infty`, '1', 's^2'] },
+      ],
+      derivation: p => r`<p class="lbl">\(1-T\) over the common denominator</p>
+        \[1-T=\frac{${n(p.tau)}s^2+s+${p.Kpl}-${p.Kpl}k_is-${p.Kpl}}{${n(p.tau)}s^2+s+${p.Kpl}}=\frac{s\,(${n(p.tau)}s+1-${p.Kpl}k_i)}{${n(p.tau)}s^2+s+${p.Kpl}}\]
+        <p class="lbl">final value theorem, \(R=a/s^2\)</p>
+        \[e_{ss}=\lim_{s\to0}s\cdot\frac{a}{s^2}\cdot\frac{s\,(${n(p.tau)}s+1-${p.Kpl}k_i)}{${n(p.tau)}s^2+s+${p.Kpl}}=a\,\frac{1-${p.Kpl}k_i}{${p.Kpl}}\]`,
+      fields: [F('essB0', r`\(e_{ss}/a\) at \(k_i=0\)`, (p, A) => A.essB0)],
+      hints: [r`With \(k_i=0\) the front block is just 1, so this is the ordinary type 1 loop: \(e_{ss}=a/K_v\).`, p => r`\(K_v=\lim sG=${p.Kpl}\).`],
+      working: (p, A) => r`With \(k_i=0\): \(e_{ss}=a\cdot\dfrac{1-0}{${p.Kpl}}\), so \(e_{ss}/a=${n(A.essB0)}\). Same as \(1/K_v\), as it must be.`,
+    },
+    {
+      id: 'ki', title: 'Choose kᵢ to cancel the error',
+      do: r`Set \(e_{ss}=0\) and solve for \(k_i\).`,
+      formula: { name: 'Ramp error with feedforward', tex: r`e_{ss}=a\,\dfrac{1-[[K]]\,k_i}{K}=0`, wrong: [r`\tau`, 'a', '2'] },
+      fields: [F('ki', r`\(k_i\)`, (p, A) => A.ki, { unit: 's' })],
+      mistakes: [{ when: (v, p) => Math.abs(v.ki - p.Kpl) < 1e-6, say: r`You need \(Kk_i=1\), so \(k_i\) is the reciprocal of the plant gain.` }],
+      hints: [r`The top must be zero: \(1-Kk_i=0\).`],
+      working: (p, A) => r`\[1-${p.Kpl}k_i=0\ \Rightarrow\ k_i=\frac{1}{${p.Kpl}}=${n(A.ki)}\ \text{s}\]
+        The block \(k_is+1\) adds \(k_i\) times the <i>slope</i> of the input, which is exactly the lag the loop would otherwise have.`,
+      draws: 'With your kᵢ the output sits on the ramp.', pulse: ['ff'],
+    },
+  ],
+
+  plots: [
+    {
+      id: 'err', title: 'Part (a): the error e(t) = r(t) − c(t) for each input', h: 250,
+      legend: [['--a', 'step'], ['--b', 'ramp'], ['--d', 'parabola'], ['--axis', 'your predicted e_ss']],
+      draw(cv, { p, A, v, done }) {
+        const Kg = v.Kg, d = Gden(p), T = tEnd(padd(d, Gnum(p, Kg))), Kv = Kg * p.z / (p.p1 * p.p2);
+        const top = Math.max(2, 2.2 * p.A / Kv);
+        const f = frame(cv, [0, T], [-0.4 * top / 2, top], { xl: 't (s)', yl: 'e(t)' });
+        if (!done('essStep')) { note(f, 'Each error curve appears when you predict where it ends.'); return f; }
+        const es = errSim(p, Kg, () => 1, T);
+        line(f, es.T, es.Y, css('--a'));
+        line(f, [0, T], [0, 0], css('--axis'), 1, [4, 4]);
+        text(f, T, 0, 'step → 0', css('--a'), -6, -6, 'right');
+        if (done('essRamp')) {
+          const er = errSim(p, Kg, t => p.A * t, T);
+          line(f, er.T, er.Y, css('--b'));
+          line(f, [0, T], [p.A / Kv, p.A / Kv], css('--axis'), 1, [4, 4]);
+          text(f, T, p.A / Kv, `ramp → ${nt(p.A / Kv)}`, css('--b'), -6, -6, 'right');
+        }
+        if (done('essPara')) {
+          const ep = errSim(p, Kg, t => t * t / 2, T);
+          line(f, ep.T, ep.Y, css('--d'));
+          text(f, T * 0.45, top, 'parabola → ∞', css('--d'), 0, 16);
+        }
+        return f;
+      },
+    },
+    {
+      id: 'ramp', title: 'Part (a): the ramp and the output', h: 220,
+      legend: [['--axis', 'r(t)'], ['--a', 'c(t)'], ['--b', 'e_ss']],
+      draw(cv, { p, v, done }) {
+        const Kg = v.Kg, d = Gden(p), cl = padd(d, Gnum(p, Kg)), T = tEnd(cl), Kv = Kg * p.z / (p.p1 * p.p2);
+        const ts = range(0, T, 300);
+        const series = [{ y: ts.map(t => p.A * t), x: ts, col: css('--axis'), w: 1.5, dash: [5, 4] }];
+        let s = null;
+        if (done('Kv')) { s = sim(Gnum(p, Kg), cl, t => p.A * t, T, 1500); series.push({ x: s.T, y: s.Y, col: css('--a') }); }
+        const f = timePlot(cv, ts, series, { hi: p.A * T, clamp: [-1, 1e4] });
+        if (!done('Kv')) note(f, 'Find Kv to see how the loop follows a ramp.');
+        if (done('essRamp')) {
+          const t0 = T * 0.86;
+          line(f, [t0, t0], [p.A * t0 - p.A / Kv, p.A * t0], css('--b'), 3);
+          text(f, t0, p.A * t0 - p.A / (2 * Kv), `e_ss = ${nt(p.A / Kv)}`, css('--b'), -8, 4, 'right');
+        }
+        return f;
+      },
+    },
+    {
+      id: 'ff', title: 'Part (b): ramp tracking with the block kᵢs + 1 in front (a = 1)', h: 220,
+      legend: [['--axis', 'r(t) = t'], ['--locus', 'kᵢ = 0'], ['--c', 'with kᵢ']],
+      draw(cv, { p, v, done }) {
+        const den = [p.tau, 1, p.Kpl], T = Math.min(12, Math.max(3, 14 * p.tau, 4 / p.Kpl * 3)), ts = range(0, T, 300);
+        const series = [{ x: ts, y: ts, col: css('--axis'), w: 1.5, dash: [5, 4] }];
+        if (done('bT')) { const s0 = sim([p.Kpl], den, t => t, T, 1500); series.push({ x: s0.T, y: s0.Y, col: css('--locus'), w: 2.5 }); }
+        if (done('ki')) { const s1 = sim([p.Kpl * v.ki, p.Kpl], den, t => t, T, 1500); series.push({ x: s1.T, y: s1.Y, col: css('--c') }); }
+        const f = timePlot(cv, ts, series, { hi: T, clamp: [-1, 1e4] });
+        if (!done('bT')) note(f, 'Reduce the loop in part (b) to see it track.');
+        else if (!done('ki')) text(f, T, T - 1 / p.Kpl, `gap = a/K = ${nt(1 / p.Kpl)}`, css('--muted'), -8, 16, 'right');
+        else text(f, T, T, `e_ss = ${nt((1 - p.Kpl * v.ki) / p.Kpl, 3)}`, css('--c'), -8, 26, 'right');
+        return f;
+      },
+    },
+  ],
+
+  controls: [
+    { id: 'ki', label: r`\(k_i\) in part (b)`, min: 0, max: 1, step: 0.005, init: (p, A) => A.ki, after: 'ki' },
+    { id: 'Kg', label: 'loop gain in part (a)', min: 2, max: 120, step: 1, init: p => p.Kg },
+  ],
+  readout: ({ p, v }) => {
+    const Kv = v.Kg * p.z / (p.p1 * p.p2);
+    return `(a) Kv = ${nt(Kv)}   ramp e_ss = ${nt(p.A)}/${nt(Kv)} = ${nt(p.A / Kv)}\n(b) e_ss/a = (1 − ${p.Kpl}·${nt(v.ki)})/${p.Kpl} = ${nt((1 - p.Kpl * v.ki) / p.Kpl, 3)}`;
+  },
+  controlsNote: 'More loop gain shrinks the ramp error but never removes it. The feedforward kᵢ removes it without touching the loop, and too much kᵢ makes the output lead the ramp.',
+
+  remember: [
+    r`<b>Type</b> = number of open-loop poles at \(s=0\). Type 1 follows a step exactly, a ramp with a constant lag, and loses a parabola.`,
+    r`\(K_p,\ K_v,\ K_a\) are \(G,\ sG,\ s^2G\) at \(s=0\). Errors: \(\dfrac{R}{1+K_p},\ \dfrac{R}{K_v},\ \dfrac{R}{K_a}\). Only the step formula has the \(1+\).`,
+    r`The table assumes unity feedback with the error taken inside the loop. With a block outside the loop, go back to \(E=R\,(1-T)\) and the final value theorem.`,
+    r`The final value theorem only means something if the closed loop is stable. Check that first.`,
+  ],
+};

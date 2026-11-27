@@ -1,0 +1,168 @@
+# Adding a level or a problem set
+
+A level is one JavaScript module. The engine, the screens, the formula deck and the tests find it through two small JSON files. No build step: save, reload the browser.
+
+## 1. Add a problem set
+
+1. Create `library/set2/`.
+2. Add `"set2"` to `library/index.json`: `{ "sets": ["set1", "set2"] }`.
+3. Write `library/set2/set.json`:
+
+```json
+{
+  "id": "set2",
+  "title": "Problem set 2: Days 11 to 20",
+  "levels": [
+    { "id": "day11", "dir": "day11_lead_bode", "day": 11, "title": "Lead compensator (Bode)", "builds": "Day 10 (margins)" }
+  ]
+}
+```
+
+`id` is used in URLs and saved progress, so never rename one after you have played it. `dir` is the folder holding `level.js`. Levels unlock in the order listed.
+
+## 2. Write the level
+
+`library/set2/day11_lead_bode/level.js` exports one object. Start by copying the level closest to yours:
+
+| For a problem about | Copy |
+|---|---|
+| limits, error constants, final value | `set1/day05_steady_state_error` |
+| Routh, stability ranges, a K slider on the s-plane | `set1/day06_routh` |
+| sketching on the s-plane, the ruler | `set1/day07_root_locus_sketch`, `day08_root_locus_gain` |
+| compensator design by root locus | `set1/day09_lead_compensator` |
+| Bode plots, margins | `set1/day10_bode_lag` |
+| symbolic answers built from tiles | `set1/day04_dc_motor` |
+| matrices, partial fractions | `set1/day02_state_model` |
+| block diagrams that change as you go | `set1/day01_block_diagram` |
+
+The shape:
+
+```js
+import { F, Grid, Choice, n, nt, dg, pick, frame, line, text, note, mark, css, timePlot /* ... */ } from '../../../playground/kit.js';
+const r = String.raw;                       // write TeX with single backslashes: r`\dfrac{a}{b}`
+
+function solve(p) {                         // EVERY answer, computed from the numbers p
+  return { Kv: p.K / p.a };
+}
+
+export default {
+  id: 'day11',                              // must equal the id in set.json
+  title: 'Lead compensator (Bode)',
+  source: 'Assignment 5, Q4',
+  tagline: 'One sentence on the idea of the level.',
+  params: {
+    pdf: { K: 8, a: 4 },                    // the numbers in the PDF
+    remix: rng => {                         // new numbers; return null to ask for another draw
+      const p = { K: pick(rng, [4, 8, 12]), a: pick(rng, [2, 4]) };
+      return solve(p).Kv > 1 ? p : null;
+    },
+  },
+  key: { Kv: 2 },                           // the PDF's final answers, by the same names solve() uses
+  solve,
+  problem: (p, A) => dg.loop({ blocks: [{ n: `${p.K}`, d: `s(s+${p.a})` }] }) + r`<p>Find \(K_v\).</p>`,
+  steps: [ /* see below */ ],
+  plots: [ /* see below */ ],
+  controls: [ /* optional sliders */ ],
+  readout: ctx => 'text under the sliders',  // optional
+  controlsNote: 'What to try with the sliders.',
+  remember: [r`One line per thing worth memorising, TeX allowed: \(K_v=\lim sG\).`],
+};
+```
+
+`p` is the numbers of this play (PDF or remix). `A` is `solve(p)`. Almost every text field can be a string or a function `(p, A) => string`. Text is HTML; inline TeX goes in `\( \)`, display TeX in `\[ \]`.
+
+### Steps
+
+One step is one action. Split each part of the problem into steps small enough that a wrong answer points at one mistake.
+
+```js
+{
+  id: 'Kv',                                  // unique in the level; plots and sliders refer to it
+  title: '(a) Velocity constant',            // keep the PDF's part letters
+  do: r`Multiply \(G(s)\) by \(s\), then let \(s\to0\).`,          // one imperative instruction
+  formula: { name: 'Velocity error constant', tex: r`K_v=\lim_{s\to0}[[s]]\,G(s)`, wrong: ['s^2', '1'] },
+  derivation: r`<p class="lbl">ramp into the final value theorem</p>\[e_{ss}=\dots\]`,   // "Where this comes from"
+  fields: [F('Kv', r`\(K_v\)`, (p, A) => A.Kv, { unit: 's⁻¹' })],
+  mistakes: [{ when: (v, p, A) => Math.abs(v.Kv - p.K) < 1e-6, say: 'Put s = 0 into every remaining factor.' }],
+  hints: ['A nudge.', p => r`The set-up: \(K_v=${p.K}/${p.a}\).`],  // never the final number
+  working: (p, A) => r`\[K_v=\frac{${p.K}}{${p.a}}=${n(A.Kv)}\]`,
+  draws: 'The output now follows the ramp.',  // shown when the step completes
+  pulse: ['ramp'],                            // which plot cards flash (default: all)
+}
+```
+
+**Formulas.** Mark each blank with `[[...]]`; `wrong` lists distractor tiles. In Learn mode the formula is shown whole; in Exam mode it must be rebuilt before the answer boxes unlock. `formula` may be an array. Rules the self-test enforces: at least one blank, a `name`, at least one distractor, and no distractor equal to a blank. Avoid two blanks that could be swapped and still be right (`[[a]]+[[b]]`): the check is per blank, so merge them into one blank or blank only one.
+
+**Answer boxes.**
+
+- `F(id, label, ans, opts)`: a number. `opts`: `unit` (a unit containing `°`, `rad`, `%` or `dB` also turns on the matching wrong-unit message), `tol: { rel, abs }` (default 1.5% relative; give `abs` for angles and measured values), `mod: 360` (angles that point the same way count as equal), `short` (label for the one-line summary).
+- `Grid(label, cols, cells, opts)`: a row or matrix of boxes. Cells are `F(...)` or `{ given: 'K' }` for a fixed entry. `opts`: `heads` (column headers), `rows` (row labels), `matrix: true` (brackets).
+- `Choice(id, label, options, ans)`: a drop-down; `ans` returns the index. Option text is plain (no TeX).
+- `unordered: [['p1', 'p2']]` on the step lets those boxes be answered in either order.
+- `build: { tex, wrong }` instead of `fields`: the answer itself is assembled from tiles (for symbolic answers). Same `[[...]]` syntax.
+
+**Wrong answers.** `mistakes` is checked in order; the first `when(v, p, A)` that returns true gives its `say` (string or `(v, p, A) => string`). `v` holds the typed values by field id. After that the engine tries its own detectors on a single wrong box: sign, reciprocal, degrees/radians, percent, dB. Write a `mistakes` entry for every error you have actually made on that step.
+
+### Plots
+
+Plots start nearly empty and are built by completed steps.
+
+```js
+plots: [{
+  id: 'sp', title: 's-plane', h: 380,
+  measure: true,                              // adds the ruler/protractor overlay
+  legend: [['--a', 'closed-loop poles'], ['--b', 'open-loop poles']],
+  draw(cv, { p, A, v, done, fin }) {
+    const f = frame(cv, [-8, 2], [-5, 5], { xl: 'σ', equal: true });   // equal: same scale on both axes
+    if (!done('poles')) { note(f, 'Find the poles to start.'); return f; }
+    mark(f, 0, 0, 'x', css('--b'));           // marks are also snap points for the ruler
+    if (done('centroid')) mark(f, A.sigma, 0, 'sq', css('--a'));
+    return f;                                 // return the frame so the ruler can map pixels to data
+  },
+}]
+```
+
+`done(id)` says whether a step is complete, `fin` whether the whole level is, and `v` holds the slider values. A plot with `svg: ctx => string` instead of `draw` shows SVG (see `diagram()` in Day 1) or, with `tex: true`, HTML with TeX (Day 4's model panel).
+
+Helpers, all from `kit.js`:
+
+- plotting: `frame`, `line`, `mark` (`'x'`, `'o'`, `'dot'`, `'sq'`, `'target'`), `text`, `note`, `band`, `arrow`, `zetaRay`, `wnCircle`, `drawBranches`, `timePlot`
+- diagrams: `dg.loop({ pre, blocks, err })` for a unity-feedback loop; `dg.block`, `dg.sumj`, `dg.wire`, `dg.txt` for anything else
+- math: `roots`, `pmul`, `padd`, `pderiv`, `polyval`, `sim`, `evalTf`, `errorConstants`, `routh`, `residues`, `secondOrder`, `centroid`, `breakPoints`, `departureAngle`, `angleFrom`, `angleSum`, `gainAt`, `pointOnZetaLine`, `jwCrossing`, `locusBranches`, `freqModel`, `bodeAt`, `margins`, `asympMag`
+- text: `n(x)` number for TeX, `nt(x)` number for plain text, `polyTex([1, 3, 12])`
+- `memo(key, fn)` to compute a root locus once per set of numbers
+
+Colours are CSS variables that work in light and dark: `--a` blue, `--b` orange, `--c` green, `--d` purple, `--axis`, `--locus`, `--muted`, `--target`, `--warn`, `--bad`.
+
+### Sliders
+
+```js
+controls: [
+  { id: 'K', label: 'K', min: 0, max: (p, A) => 2 * A.Kmax, step: 0.5, init: (p, A) => A.Kmax / 4, after: 'Kmax' },
+],
+```
+
+A slider with `after` unlocks when that step is done; without it, when the level is finished. Before it unlocks, plots see its `init` value in `v`.
+
+**Do not leak answers.** A slider, a `readout` line or a plot must not show a number the player has not found yet. Unlock a slider only after the step whose answer it would reveal, and guard readout lines with `done(...)` or `fin` (see Day 6 and Day 8).
+
+## 3. Match the course
+
+- Read the matching pages of `coursenotesforvideo.pdf` first and use Prof. Schwartz's notation and step order (his Routh layout with `a_0 s^n`, his error-constant table, his numbered root-locus and frequency-design steps, θ measured so that sin θ = ζ from the jω axis).
+- The exam is ruler, protractor and calculator. Where the PDF says "graphically", give a ruler step with a measuring tolerance (`tol: { abs: 1 }` for angles, `rel: 0.025` for lengths) rather than demanding the exact value.
+- If the notes and the PDF use different conventions (2% and 5% settling time), ask for the PDF's, say so in the derivation, and add a `mistakes` entry for the other one.
+
+## 4. Test it
+
+1. Type the PDF's final answers into the level's `key` **and** into a fixture `tests/fixtures/set2_answer_key.json`, in the same shape as `set1_answer_key.json`. Every `*_answer_key.json` in that folder is picked up; a test fails if a level's `key` and its fixture differ, or if a level has no fixture.
+2. Add a function for the level to `tests/reference.py` (and to its `REFERENCE` table) that recomputes those answers with numpy or sympy **by a different route** than the level's `solve` (find roots numerically instead of using a formula, simulate instead of using a closed form).
+3. Run:
+
+```
+python tools/selftest.py --answers     # engine self-test: schema, key, 200 remixes, full plays, every plot
+./pipeline.ps1                         # everything
+```
+
+The self-test fails a level that is missing a hint, a working, a formula name or distractors, whose remix produces a non-number, whose text contains `undefined` or `NaN`, or whose plots throw at any stage. Then play it once by hand in Learn and in Exam mode; a level can pass every check and still read badly.
+
+For screenshots of a finished level without playing it: `http://localhost:4505/playground/#/level/set2/day11?auto=all` (add `&mode=exam`, or `auto=3` for the first three steps).

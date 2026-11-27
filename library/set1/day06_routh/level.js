@@ -1,0 +1,192 @@
+// Day 6: Routh stability. Range of K, the oscillation frequency at the limit, and a zero in the right half plane.
+import {
+  F, Grid, Choice, n, nt, dg, pick, pmul, padd, pscale, roots, sim, memo, locusBranches,
+  frame, line, text, note, mark, band, css, timePlot, drawBranches,
+} from '../../../playground/kit.js';
+
+const r = String.raw;
+const denA = p => pmul(pmul([1, 0], [1, p.p1]), [1, p.p2]);            // s(s+p1)(s+p2)
+const denB = p => pmul([1, p.a], [1, p.b, p.c]);                       // (s+a)(s^2+bs+c)
+const numB = p => [1, -p.z];                                           // (s-z)
+const clA = (p, K) => padd(denA(p), [K]);
+const clB = (p, K) => padd(denB(p), pscale(numB(p), K));
+const GA = p => r`\dfrac{K}{s(s+${p.p1})(s+${p.p2})}`;
+const GB = p => r`\dfrac{K(s-${p.z})}{(s+${p.a})(s^2+${p.b}s+${p.c})}`;
+const polesText = rs => rs.map(q => (Math.abs(q[1]) < 1e-9 ? nt(q[0], 3) : `${nt(q[0], 3)} ${q[1] < 0 ? '−' : '+'} j${nt(Math.abs(q[1]), 3)}`)).join(',  ');
+
+function solve(p) {
+  const a2 = p.p1 + p.p2, a1 = p.p1 * p.p2;
+  const c2 = p.a + p.b, c1 = p.a * p.b + p.c, c0 = p.a * p.c;
+  return { a2, a1, rc: a2 * a1, rd: a2, Kmax: a2 * a1, w: Math.sqrt(a1), c2, c1, c0, KmaxB: c0 / p.z };
+}
+
+function splane(cv, p, xr, yr) {
+  const f = frame(cv, xr, yr, { xl: 'σ', equal: true });
+  band(f, 0, f.xr[1], css('--bad'), { vertical: true, alpha: 0.07 });
+  text(f, f.xr[1], f.yr[1], 'unstable', css('--bad'), -6, 16, 'right');
+  return f;
+}
+
+export default {
+  id: 'day06',
+  title: 'Routh stability',
+  source: 'Assignment 3, Q3 and Q4',
+  tagline: 'Find where the loop goes unstable without solving for a single pole. Then watch the poles do exactly what the table said.',
+  params: {
+    pdf: { p1: 3, p2: 5, z: 1, a: 2, b: 4, c: 13 },
+    remix: rng => {
+      const p1 = pick(rng, [1, 2, 3, 4]), p2 = p1 + pick(rng, [1, 2, 3, 4]);
+      const m = pick(rng, [1, 2, 3]), k = pick(rng, [1, 2, 3, 4]);
+      return { p1, p2, z: pick(rng, [1, 2]), a: pick(rng, [1, 2, 3]), b: 2 * m, c: m * m + k * k };
+    },
+  },
+  key: { Kmax: 120, w: 3.873, KmaxB: 26 },
+  solve,
+
+  problem: p => r`<p>Assume \(K>0\) in both parts.</p><p><b>(a)</b> Find the range of \(K\) for stability and the oscillation frequency at the limit.</p>`
+    + dg.loop({ blocks: ['K', { n: '1', d: `s(s+${p.p1})(s+${p.p2})` }] })
+    + r`<p><b>(b)</b> Find the range of \(K\) for stability. What happens to the closed-loop poles at the upper limit?</p>`
+    + dg.loop({ blocks: ['K', { n: `s − ${p.z}`, d: `(s+${p.a})(s²+${p.b}s+${p.c})` }] }),
+
+  steps: [
+    {
+      id: 'char', title: 'Write the characteristic equation',
+      do: p => r`For (a), \(G(s)=${GA(p)}\). Clear the fraction in \(1+G(s)=0\) and collect powers of \(s\).`,
+      formula: { name: 'Characteristic equation', tex: r`1+[[G(s)]]=0\quad\Longrightarrow\quad[[D(s)+N(s)]]=0`, wrong: ['T(s)', 'D(s)-N(s)', 'N(s)'] },
+      derivation: r`The closed loop is \(T=\dfrac{G}{1+G}=\dfrac{N}{D+N}\). Its poles are where the denominator is zero. Stability is only about that denominator.`,
+      fields: [Grid('', 4, [{ given: '1' }, F('ca2', '', (p, A) => A.a2), F('ca1', '', (p, A) => A.a1), { given: 'K' }], { heads: ['s³', 's²', 's¹', 's⁰'], short: 'coefficients' })],
+      hints: [p => r`Expand \(s(s+${p.p1})(s+${p.p2})\) and add \(K\).`, p => r`\((s+${p.p1})(s+${p.p2})=s^2+${p.p1 + p.p2}s+${p.p1 * p.p2}\). Multiply by \(s\).`],
+      working: (p, A) => r`\[s(s+${p.p1})(s+${p.p2})+K=s^3+${A.a2}s^2+${A.a1}s+K=0\]`,
+      draws: 'The closed-loop poles for one value of K are on the s-plane.', pulse: ['spA', 'tA'],
+    },
+    {
+      id: 'routh', title: 'Build the Routh array',
+      do: r`Fill the array. The \(s^1\) entry has the form \(\dfrac{c-K}{d}\): give \(c\) and \(d\).`,
+      formula: { name: 'Routh: the next row', tex: r`b_1=\dfrac{[[a_1a_2]]-[[a_0a_3]]}{[[a_1]]}`, wrong: ['a_0a_1', 'a_2a_3', 'a_0'] },
+      derivation: r`<p class="lbl">layout for \(a_0s^n+a_1s^{n-1}+a_2s^{n-2}+\dots\) (Prof. Schwartz's notation)</p>
+        \[\begin{array}{c|ccc}s^n&a_0&a_2&a_4\\ s^{n-1}&a_1&a_3&a_5\\ s^{n-2}&b_1&b_2&\\ s^{n-3}&c_1&&\end{array}\qquad b_1=\frac{a_1a_2-a_0a_3}{a_1},\quad c_1=\frac{b_1a_3-a_1b_2}{b_1}\]
+        <p>The first two rows are just the coefficients, alternating. Every later entry is a cross product of the two rows above it, taken "backwards" (bottom-left times top-right first), over the pivot below-left.</p>`,
+      fields: [
+        Grid('', 2, [F('r00', '', () => 1), F('r01', '', (p, A) => A.a1), F('r10', '', (p, A) => A.a2), { given: 'K' }, { given: r`\(\frac{c-K}{d}\)` }, { given: '0' }, { given: 'K' }, { given: '' }],
+          { rows: ['s³', 's²', 's¹', 's⁰'], short: 'top rows' }),
+        F('rc', r`\(c\)`, (p, A) => A.rc), F('rd', r`\(d\)`, (p, A) => A.rd),
+      ],
+      hints: [r`Row \(s^3\) takes the 1st and 3rd coefficients, row \(s^2\) the 2nd and 4th.`, (p, A) => r`\(b_1=\dfrac{${A.a2}\cdot${A.a1}-1\cdot K}{${A.a2}}\)`],
+      working: (p, A) => r`\[\begin{array}{c|cc}s^3&1&${A.a1}\\ s^2&${A.a2}&K\\ s^1&\dfrac{${A.rc}-K}{${A.rd}}&0\\ s^0&K&\end{array}\]`,
+    },
+    {
+      id: 'Kmax', title: 'Range of K',
+      do: r`Every entry in the first column must be positive. The lower limit is \(K>0\). Give the upper limit.`,
+      formula: [
+        { name: 'Routh criterion', tex: r`\begin{gathered}\text{number of unstable roots}=\\\text{number of sign changes in the }[[\text{first column}]]\end{gathered}`, wrong: [r`\text{first row}`, r`\text{last column}`, r`s^0\text{ row}`] },
+        { name: 'Third-order shortcut', tex: r`\begin{gathered}a_0s^3+a_1s^2+a_2s+a_3\ \text{is stable}\\\iff\ [[a_1a_2]]>[[a_0a_3]]\end{gathered}`, wrong: ['a_0a_1', 'a_2a_3', 'a_1a_3'] },
+      ],
+      fields: [F('Kmax', r`\(K<\)`, (p, A) => A.Kmax)],
+      hints: [r`The \(s^1\) entry \(\dfrac{c-K}{d}\) must stay positive.`],
+      working: (p, A) => r`\[\frac{${A.rc}-K}{${A.rd}}>0\ \Rightarrow\ K<${A.Kmax},\qquad s^0:\ K>0\qquad\Longrightarrow\qquad 0<K<${A.Kmax}\]
+        Shortcut check: \(a_1a_2=${A.a2}\cdot${A.a1}=${A.rc}>a_0a_3=K\).`,
+      draws: 'The K slider is unlocked. Drag it through your limit and watch the poles cross.', pulse: ['spA', 'tA'],
+    },
+    {
+      id: 'w', title: 'Oscillation frequency at the limit',
+      do: (p, A) => r`At \(K=${A.Kmax}\) the \(s^1\) row is all zeros. Use the row above it (the auxiliary equation) to find where the poles sit on the \(j\omega\) axis.`,
+      formula: { name: 'Auxiliary equation', tex: r`\begin{gathered}\text{row above the zero row:}\\ [[a_1]]\,s^2+[[K]]=0\ \Rightarrow\ s=\pm j\omega\end{gathered}`, wrong: ['a_0', 'a_2', '0'] },
+      derivation: r`A whole row of zeros means the polynomial has a pair of roots that are equal and opposite. On the stability limit that pair is \(\pm j\omega\). The row above the zero row, read as a polynomial in \(s\), has exactly those roots.`,
+      fields: [F('w', r`\(\omega\)`, (p, A) => A.w, { unit: 'rad/s' })],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.w - A.a1) < 1e-6, say: r`That is \(\omega^2\). Take the square root.` }],
+      hints: [(p, A) => r`The \(s^2\) row is \(${A.a2},\ K\). With \(K=${A.Kmax}\): \(${A.a2}s^2+${A.Kmax}=0\).`],
+      working: (p, A) => r`\[${A.a2}s^2+${A.Kmax}=0\ \Rightarrow\ s^2=-${A.a1}\ \Rightarrow\ s=\pm j\sqrt{${A.a1}}=\pm j${n(A.w)}\ \text{rad/s}\]`,
+      draws: 'The crossing points ±jω are marked.', pulse: ['spA'],
+    },
+    {
+      id: 'charB', title: 'Part (b): characteristic equation',
+      do: p => r`Now \(G(s)=${GB(p)}\). The zero is in the <b>right</b> half plane. Expand \((s+${p.a})(s^2+${p.b}s+${p.c})+K(s-${p.z})\).`,
+      formula: { name: 'Necessary condition', tex: r`\begin{gathered}\text{stable only if all coefficients}\\\text{are present and }[[\text{positive}]]\end{gathered}`, wrong: [r`\text{negative}`, r`\text{equal}`, r`\text{integers}`] },
+      fields: [
+        F('c2', r`\(s^2\):`, (p, A) => A.c2), F('c1', r`\(s^1\):`, (p, A) => A.c1, { unit: '+ K' }),
+        F('c0', r`\(s^0\):`, (p, A) => A.c0, { unit: p => `− ${p.z === 1 ? '' : p.z}K` }),
+      ],
+      hints: [p => r`\((s+${p.a})(s^2+${p.b}s+${p.c})=s^3+${p.a + p.b}s^2+${p.a * p.b + p.c}s+${p.a * p.c}\). Then add \(Ks\) and \(-${p.z}K\).`],
+      working: (p, A) => r`\[s^3+${A.c2}s^2+(${A.c1}+K)s+(${A.c0}-${p.z === 1 ? '' : p.z}K)=0\] The minus sign in the last term comes from the zero at \(s=+${p.z}\).`,
+      draws: 'The closed-loop poles for part (b) are drawn.', pulse: ['spB'],
+    },
+    {
+      id: 'KmaxB', title: 'Part (b): range of K',
+      do: r`Apply the necessary condition to the \(s^0\) coefficient. Then confirm the \(s^1\) row of the Routh array never limits \(K>0\).`,
+      formula: { name: 'Third-order shortcut', tex: r`\begin{gathered}a_0s^3+a_1s^2+a_2s+a_3\ \text{is stable}\\\iff\ [[a_1a_2]]>[[a_0a_3]]\end{gathered}`, wrong: ['a_0a_1', 'a_2a_3', 'a_1a_3'] },
+      fields: [F('KmaxB', r`\(K<\)`, (p, A) => A.KmaxB)],
+      hints: [(p, A) => r`\(${A.c0}-${p.z === 1 ? '' : p.z}K>0\).`],
+      working: (p, A) => r`\[${A.c0}-${p.z === 1 ? '' : p.z}K>0\ \Rightarrow\ K<${n(A.KmaxB)}\]
+        Shortcut: \(a_1a_2=${A.c2}(${A.c1}+K)\) is always bigger than \(a_0a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\) for \(K>0\), so it adds no limit. Range: \(0<K<${n(A.KmaxB)}\).`,
+      draws: 'The part (b) K slider is unlocked.', pulse: ['spB'],
+    },
+    {
+      id: 'poleB', title: 'What happens at the upper limit',
+      do: (p, A) => r`At \(K=${n(A.KmaxB)}\) the constant term of the characteristic equation is zero. Where is the pole that is about to leave the left half plane?`,
+      formula: { name: 'Zero constant term', tex: r`a_n=0\ \Rightarrow\ s\cdot(\dots)=0\ \Rightarrow\ \text{a root at }[[s=0]]`, wrong: [r`s=\pm j\omega`, 's=-1', r`s=\infty`] },
+      fields: [Choice('poleB', 'The pole sits', ['at the origin, s = 0', 'on the jω axis as a pair ±jω', 'at s = −∞', 'on top of the zero'], () => 0)],
+      hints: ['If the constant term is zero you can factor an s out of the whole polynomial.', 'Drag the part (b) slider to the limit and look.'],
+      working: (p, A) => r`With \(K=${n(A.KmaxB)}\): \(s^3+${A.c2}s^2+${n(A.c1 + A.KmaxB)}s=s\,(s^2+${A.c2}s+${n(A.c1 + A.KmaxB)})=0\). One pole is at \(s=0\).
+        It leaves along the <b>real axis</b>, so the output drifts away without oscillating. In (a) a pair crossed at \(\pm j\omega\) and the output oscillated. Past the limit that real pole is pulled toward the zero at \(s=+${p.z}\).`,
+    },
+  ],
+
+  plots: [
+    {
+      id: 'spA', title: 'Part (a): closed-loop poles as K changes', h: 300,
+      legend: [['--axis', 'open-loop poles'], ['--a', 'closed-loop poles'], ['--locus', 'their path'], ['--target', '±jω at the limit']],
+      draw(cv, { p, A, v, done }) {
+        const f = splane(cv, p, [-(p.p1 + p.p2) - 1.5, 2.5], [-A.w * 1.7, A.w * 1.7]);
+        if (done('Kmax')) drawBranches(f, memo(`d6a${p.p1},${p.p2}`, () => locusBranches([1], denA(p), 1e-2, 6 * A.Kmax, 300)), css('--locus'), 2);
+        [0, -p.p1, -p.p2].forEach(x => mark(f, x, 0, 'x', css('--axis')));
+        if (!done('char')) { note(f, 'Write the characteristic equation to see its roots.'); return f; }
+        if (done('w')) { mark(f, 0, A.w, 'target', css('--target')); mark(f, 0, -A.w, 'target', css('--target')); text(f, 0, A.w, `jω = j${nt(A.w, 3)}`, css('--target'), 14, 4); }
+        roots(clA(p, v.K)).forEach(q => mark(f, q[0], q[1], 'dot', css('--a')));
+        text(f, f.xr[0], f.yr[1], `K = ${nt(v.K, 3)}`, css('--a'), 8, 16);
+        return f;
+      },
+    },
+    {
+      id: 'tA', title: 'Part (a): step response at this K', h: 200,
+      draw(cv, { p, v, done }) {
+        const s = sim([v.K], clA(p, v.K), () => 1, 12, 2400), ok = done('char');
+        const f = timePlot(cv, s.T, ok ? [{ y: s.T.map(() => 1), col: css('--axis'), w: 1, dash: [4, 4] }, { y: s.Y, col: css('--a') }] : [], { hi: 2, clamp: [-1.5, 3.5] });
+        if (!ok) note(f, 'The response appears with the characteristic equation.');
+        return f;
+      },
+    },
+    {
+      id: 'spB', title: 'Part (b): closed-loop poles, with a zero in the right half plane', h: 280,
+      legend: [['--axis', 'open-loop poles'], ['--c', 'zero'], ['--a', 'closed-loop poles']],
+      draw(cv, { p, A, v, done }) {
+        const im = Math.sqrt(p.c - p.b * p.b / 4), f = splane(cv, p, [-Math.max(p.a, p.b / 2) - 2.5, p.z + 1.5], [-im - 2, im + 2]);
+        if (done('KmaxB')) drawBranches(f, memo(`d6b${p.z},${p.a},${p.b},${p.c}`, () => locusBranches(numB(p), denB(p), 1e-2, 40 * A.KmaxB, 300)), css('--locus'), 2);
+        roots(denB(p)).forEach(q => mark(f, q[0], q[1], 'x', css('--axis')));
+        mark(f, p.z, 0, 'o', css('--c'));
+        if (!done('charB')) { note(f, 'Part (b) starts after part (a).'); return f; }
+        roots(clB(p, v.Kb)).forEach(q => mark(f, q[0], q[1], 'dot', css('--a')));
+        text(f, f.xr[0], f.yr[1], `K = ${nt(v.Kb, 3)}`, css('--a'), 8, 16);
+        return f;
+      },
+    },
+  ],
+
+  controls: [
+    { id: 'K', label: 'K in part (a)', min: 0, max: (p, A) => 2 * A.Kmax, step: (p, A) => A.Kmax / 120, init: (p, A) => A.Kmax / 4, after: 'Kmax' },
+    { id: 'Kb', label: 'K in part (b)', min: 0, max: (p, A) => 2 * A.KmaxB, step: (p, A) => A.KmaxB / 130, init: (p, A) => A.KmaxB / 2, after: 'KmaxB' },
+  ],
+  readout: ({ p, A, v, done }) => {
+    const ra = roots(clA(p, v.K)), rb = roots(clB(p, v.Kb));
+    const st = rs => (rs.every(q => q[0] < -1e-6) ? '<span class="ok">stable</span>' : rs.some(q => q[0] > 1e-6) ? '<span class="bad">unstable</span>' : '<span class="warn">on the limit</span>');
+    return `(a) K = ${nt(v.K, 4)} of ${nt(A.Kmax)}: ${st(ra)}\n    poles ${polesText(ra)}${done('KmaxB') ? `\n(b) K = ${nt(v.Kb, 4)} of ${nt(A.KmaxB)}: ${st(rb)}\n    poles ${polesText(rb)}` : ''}`;
+  },
+  controlsNote: 'In (a) a complex pair crosses the jω axis, so the output oscillates and grows. In (b) a single real pole slides through the origin, so the output just runs away.',
+
+  remember: [
+    r`Characteristic equation: \(1+G=0\), which is \(D+N=0\). Stability is only about its roots.`,
+    r`Routh array: first two rows are the coefficients, alternating. Then \(b_1=\dfrac{a_1a_2-a_0a_3}{a_1}\). Stable when the first column has no sign change.`,
+    r`Third order: stable when all coefficients are positive and \(a_1a_2>a_0a_3\) (inner product bigger than outer product).`,
+    r`A zero row marks the stability limit. The row above it gives the auxiliary equation, whose roots are \(\pm j\omega\).`,
+    r`A right-half-plane zero puts a minus sign in the characteristic equation. The constant term going to zero means a pole at \(s=0\).`,
+  ],
+};

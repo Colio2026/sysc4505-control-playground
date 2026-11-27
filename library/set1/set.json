@@ -1,0 +1,16 @@
+{
+  "id": "set1",
+  "title": "Problem set 1: Days 1 to 10",
+  "levels": [
+    { "id": "day01", "dir": "day01_block_diagram", "day": 1, "title": "Block diagram reduction", "builds": "nothing, start here" },
+    { "id": "day02", "dir": "day02_state_model", "day": 2, "title": "Simulation diagram → state model → H(s)", "builds": "Day 1 (reducing a loop)" },
+    { "id": "day03", "dir": "day03_second_order", "day": 3, "title": "Second-order response and sinusoidal steady state", "builds": "Day 1 (closed loop), Day 2 (step response)" },
+    { "id": "day04", "dir": "day04_dc_motor", "day": 4, "title": "DC motor with a gear train", "builds": "Day 2 (state model → H(s))" },
+    { "id": "day05", "dir": "day05_steady_state_error", "day": 5, "title": "Steady-state error", "builds": "Day 1 (closed loop), Day 3 (final value)" },
+    { "id": "day06", "dir": "day06_routh", "day": 6, "title": "Routh stability", "builds": "Day 1 (characteristic equation 1 + G = 0)" },
+    { "id": "day07", "dir": "day07_root_locus_sketch", "day": 7, "title": "Root locus sketch", "builds": "Day 6 (Routh gives the jω crossing)" },
+    { "id": "day08", "dir": "day08_root_locus_gain", "day": 8, "title": "Root locus gain for a given damping ratio", "builds": "Day 3 (ζ line), Day 6 (Routh), Day 7 (sketch)" },
+    { "id": "day09", "dir": "day09_lead_compensator", "day": 9, "title": "Lead compensator (root locus)", "builds": "Day 3 (desired poles), Day 5 (Kv), Day 8 (angle and magnitude)" },
+    { "id": "day10", "dir": "day10_bode_lag", "day": 10, "title": "Bode margins and lag compensator", "builds": "Day 3 (frequency response), Day 5 (Kv), Day 6 (Routh checks the GM)" }
+  ]
+}
