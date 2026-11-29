@@ -10,6 +10,7 @@ Double-click **`run.bat`** (or run `python main.py`). It starts a small server o
 
 - **Levels** unlock in order. To jump ahead: Settings → Unlock all levels.
 - **Learn mode** shows each formula and where it comes from. **Exam mode** hides them: you rebuild each formula from tiles before the answer boxes unlock, and the titles of later steps are hidden so you have to recall the procedure too.
+- **Graphical, like the exam.** Root-locus and Bode steps are answered on the plot: place a point, aim an arrow, toggle real-axis stretches, sketch the locus freehand. Every plot has a hover readout (s, |s|, angle and ζ; or ω and dB), graph paper, and a ruler/protractor. Readings inside graph-paper precision are accepted. Learn mode adds live ∠G and K under the cursor once you have learned them; Exam mode gives paper tools only.
 - **PDF numbers / New numbers**: each level opens with the PDF's numbers so you can check your paper work. New numbers re-rolls the same problem type as often as you like.
 - **Stuck**: wrong answers get a specific message where one is known (sign, radians, the 5% rule instead of 2%...). Hints are free. *Show me* fills the step and its working but caps the level at 1 star.
 - **Sliders** under the plots unlock as you solve the steps that explain them.
@@ -23,14 +24,14 @@ More in [docs/TUTORIAL.md](docs/TUTORIAL.md).
 |---|---|---|
 | 1 | Block diagram reduction | The diagram collapses loop by loop; poles and step response appear |
 | 2 | Simulation diagram → state model → H(s) | y(t) built one partial-fraction term at a time |
-| 3 | Second-order response, sinusoidal steady state | Mp, tp, ts and the envelope on the step response; the output sine over the input |
+| 3 | Second-order response, sinusoidal steady state | You click the poles where the ζ line meets the ωn circle; Mp, tp, ts and the envelope on the step response; the output sine over the input |
 | 4 | DC motor with a gear train | Equations assembled from tiles; then the motor spins up, and speed against gear ratio |
 | 5 | Steady-state error | The error for step, ramp and parabola; a feedforward gain that removes the ramp error |
 | 6 | Routh stability | Poles sweeping with K and crossing the jω axis at your ω |
-| 7 | Root locus sketch | Real-axis segment, asymptotes, breakaway, departure arrows, jω crossing; then the true locus over your sketch |
-| 8 | Root locus gain for a given ζ | A test point on the ζ line with live angles; K from ruler distances |
-| 9 | Lead compensator (root locus) | Angle deficiency, the lead pole, the compensated locus through the target |
-| 10 | Bode margins and lag compensator | Your straight-line Bode plot, the margins, the lag's effect on both plots |
+| 7 | Root locus sketch | You toggle the real-axis stretches, click the breakaway, aim the departure arrow, then sketch the whole locus freehand; the true locus is laid over your sketch |
+| 8 | Root locus gain for a given ζ | You sketch the locus, slide a test point along the ζ line until the angles add to 180° (notes p.42), and read K off the ruler |
+| 9 | Lead compensator (root locus) | Angle deficiency, the lead pole placed with a protractor at s₁ (or zero and pole by Prof.'s bisector method), then a sketch of the compensated locus through the target |
+| 10 | Bode margins and lag compensator | Your straight-line Bode plot, then ωgc, the phase at ωgc, ωpc, the GM and the lag's β read off semilog paper |
 
 ## Directory layout
 

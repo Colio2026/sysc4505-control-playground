@@ -238,6 +238,24 @@ async function main() {
     expect(/Kc from the magnitude/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
   });
 
+  await test('Day 10: crossover and phase are read off the Bode plots', async () => {
+    await open('/level/set1/day10?auto=2');
+    const mag = await plotOf('mag');
+    mag.hover(1.2, -3);
+    expect(/ω = 1\.2\d* rad\/s · −?\d+\.\d+ dB/.test(mag.card.querySelector('.hoverout').textContent), `Bode hover said "${mag.card.querySelector('.hoverout').textContent}"`);
+    mag.click(1.414, 2);                   // the straight-line crossing: a named near-miss
+    await check();
+    expect(/straight lines/.test(feedback()), `the straight-line crossing got "${feedback()}"`);
+    mag.click(1.22, 2);                    // slides onto the 0 dB line
+    await check();
+    expect(/Phase margin/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+    const ph = await plotOf('ph');
+    ph.click(3, -157);                     // slides onto the vertical at ωgc
+    type($('.step.cur input'), '22');      // exact 22.5: inside graph-paper precision
+    await check();
+    expect(/Phase crossover/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
   await test('Day 8: Learn gauges show ∠G before K is found, and K only after', async () => {
     await open('/level/set1/day08?auto=3');
     let sp = await plotOf('sp');

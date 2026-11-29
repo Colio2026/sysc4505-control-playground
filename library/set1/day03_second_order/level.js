@@ -1,6 +1,6 @@
 // Day 3: second-order response and sinusoidal steady state. Unity feedback around K / (s (s+a)).
 import {
-  F, Grid, n, nt, dg, pick, sim, secondOrder, evalTf, cabs, carg, deg, range,
+  F, Grid, Pt, n, nt, dg, pick, sim, secondOrder, evalTf, cabs, carg, deg, range,
   frame, text, note, mark, band, zetaRay, wnCircle, css, timePlot, line,
 } from '../../../playground/kit.js';
 
@@ -60,10 +60,10 @@ export default {
     },
     {
       id: 'poles', title: '(a) Closed-loop poles',
-      do: r`Write the poles from \(\zeta\) and \(\omega_n\).`,
+      do: r`The poles sit where the \(\zeta\) line meets the \(\omega_n\) circle (both are on the s-plane). <b>Click the upper one</b>; the readout gives its coordinates. Check them against the formula.`,
       formula: { name: 'Poles from ζ and ωn', tex: r`s=-[[\zeta\omega_n]]\pm j\,\omega_n\sqrt{[[1-\zeta^2]]}`, wrong: [r`\omega_n`, r`1+\zeta^2`, r`2\zeta`] },
       derivation: r`The imaginary part \(\omega_d=\omega_n\sqrt{1-\zeta^2}\) is the damped natural frequency: the frequency you actually see in the ringing. The real part \(-\zeta\omega_n\) is the decay rate of the envelope. On the \(s\)-plane the pole is at distance \(\omega_n\) from the origin, at an angle with \(\cos\theta=\zeta\) from the negative real axis.`,
-      fields: [F('re', 'Re', (p, A) => A.re), F('im', r`\(\omega_d=\) |Im|`, (p, A) => A.im)],
+      fields: [Pt('pole', 'Upper pole', 'sp', (p, A) => [A.re, A.im], { tol: (p, A) => ({ r: Math.max(0.08, 0.04 * A.wn) }) })],
       hints: [(p, A) => r`Real part \(-${n(A.zeta)}\cdot${n(A.wn)}\). Imaginary part \(${n(A.wn)}\sqrt{1-${n(A.zeta)}^2}\).`],
       working: (p, A) => r`\[s=-${n(-A.re)}\pm j${n(A.im)}\]`,
       draws: 'The poles are marked.', pulse: ['sp'],
@@ -123,7 +123,7 @@ export default {
 
   plots: [
     {
-      id: 'sp', title: 's-plane', h: 280,
+      id: 'sp', title: 's-plane', h: 280, measure: true, hover: 's',
       legend: [['--a', 'closed-loop poles'], ['--axis', 'ζ line and ωn circle']],
       draw(cv, { p, A, v, done, fin }) {
         const zeta = fin ? v.zeta : A.zeta, wn = fin ? v.wn : A.wn, R = Math.max(A.wn, wn) * 1.35;
@@ -142,7 +142,7 @@ export default {
       },
     },
     {
-      id: 'step', title: 'Unit step response c(t)', h: 260,
+      id: 'step', title: 'Unit step response c(t)', h: 260, hover: 'time',
       legend: [['--a', 'c(t)'], ['--b', 'peak'], ['--c', '±2% band'], ['--locus', 'envelope']],
       draw(cv, { p, A, v, done, fin }) {
         const zeta = fin ? v.zeta : A.zeta, wn = fin ? v.wn : A.wn, sig = zeta * wn, T = Math.min(30, Math.max(1.6 * A.ts, 6 / sig));
@@ -165,7 +165,7 @@ export default {
       },
     },
     {
-      id: 'sin', title: 'Sinusoidal input and steady-state output', h: 200,
+      id: 'sin', title: 'Sinusoidal input and steady-state output', h: 200, hover: 'time',
       legend: [['--axis', 'r(t)'], ['--a', 'c(t), steady state']],
       draw(cv, { p, A, v, done, fin }) {
         const zeta = fin ? v.zeta : A.zeta, wn = fin ? v.wn : A.wn, Tt = evalTf([wn * wn], [1, 2 * zeta * wn, wn * wn], [0, p.w]);

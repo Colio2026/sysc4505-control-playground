@@ -1,6 +1,6 @@
 // Day 10: Bode margins and a lag compensator for K / (s (s+p1) (s+p2)).
 import {
-  F, n, nt, dg, pick, pmul, padd, sim, memo, logRange, freqModel, bodeAt, margins, asympMag,
+  F, Pt, GRAPH, n, nt, dg, pick, pmul, padd, sim, memo, logRange, freqModel, bodeAt, margins, asympMag,
   frame, line, text, note, mark, css, timePlot,
 } from '../../../playground/kit.js';
 
@@ -83,46 +83,55 @@ export default {
     },
     {
       id: 'wgc', title: '(b) Gain crossover ωgc',
-      do: r`Find where the true \(|G(j\omega)|\) equals 1. Start from where your straight-line plot crosses 0 dB, then refine with the exact magnitude on your calculator.`,
+      do: r`The true magnitude curve is now on the plot (it rounds off the corners of your straight lines, 3 dB below each corner).
+        <b>Click where it crosses 0 dB</b> (the click slides along the 0 dB line). Read it like graph paper: the faint lines are 2, 3, ..., 9 in each decade.`,
       formula: { name: 'Gain crossover', tex: r`\big|G(j\omega_{gc})\big|=[[1]]\quad(=[[0]]\ \text{dB})`, wrong: ['-1', '180', r`\infty`] },
-      fields: [F('wgc', r`\(\omega_{gc}\)`, (p, A) => A.wgc, { unit: 'rad/s', tol: { rel: 0.03 } })],
+      fields: [Pt('wgc', 'Gain crossover', 'mag', (p, A) => [A.wgc, 0], { tol: { xrel: 0.1 }, compare: 'x', constrain: () => ({ y: 0 }) })],
       mistakes: [{
-        when: (v, p, A) => Math.abs(v.wgc - A.wgcAsym) < 0.03 * A.wgcAsym && Math.abs(A.wgcAsym - A.wgc) > 0.04 * A.wgc,
-        say: 'That is where the straight-line plot crosses 0 dB: a good first guess. The true curve is lower near the corners, so the real crossover is at a lower ω. Evaluate |G(jω)| exactly and step down.',
+        when: (v, p, A) => Math.abs(Math.log(v.wgc[0] / A.wgcAsym)) < Math.log(1.06) && Math.abs(A.wgcAsym - A.wgc) > 0.1 * A.wgc,
+        say: 'That is where the straight lines cross 0 dB: a good first guess. The true curve sits below them near the corners, so it crosses at a lower ω.',
       }],
       hints: [
-        p => r`Exact magnitude: \(|G(j\omega)|=\dfrac{${p.Kv}}{\omega\sqrt{1+(\omega/${p.p1})^2}\sqrt{1+(\omega/${p.p2})^2}}\)`,
-        (p, A) => r`The straight lines cross 0 dB at \(\omega\approx${n(A.wgcAsym, 3)}\). Try a few values just below that until \(|G|=1\).`,
+        (p, A) => r`The straight lines cross 0 dB at \(\omega\approx${n(A.wgcAsym, 3)}\); the true curve crosses a little to the left of that.`,
+        p => r`To check by calculator: \(|G(j\omega)|=\dfrac{${p.Kv}}{\omega\sqrt{1+(\omega/${p.p1})^2}\sqrt{1+(\omega/${p.p2})^2}}=1\).`,
       ],
-      working: (p, A) => r`Straight-line estimate: \(\omega\approx${n(A.wgcAsym, 3)}\). Iterating on the exact magnitude gives \(\omega_{gc}=${n(A.wgc)}\) rad/s, where \(|G|=1\).`,
-      draws: 'The true magnitude curve and the crossover are drawn.', pulse: ['mag'],
+      working: (p, A) => r`Straight-line estimate: \(\omega\approx${n(A.wgcAsym, 3)}\). The true curve crosses at \(\omega_{gc}=${n(A.wgc)}\) rad/s, where \(|G|=1\).`,
+      draws: 'The gain crossover is marked.', pulse: ['mag'],
     },
     {
       id: 'pm', title: '(b) Phase margin',
-      do: r`Find the phase of \(G\) at \(\omega_{gc}\), then the phase margin.`,
+      do: r`<b>Read the phase at \(\omega_{gc}\) off the phase plot</b> (click the curve; the click slides up and down the line at \(\omega_{gc}\)), then the phase margin.`,
       formula: { name: 'Phase margin', tex: r`PM=[[180^\circ]]+\angle G(j[[\omega_{gc}]])`, wrong: [r`\omega_{pc}`, r`90^\circ`, r`360^\circ`] },
       derivation: p => r`\[\angle G(j\omega)=-90^\circ-\tan^{-1}\frac{\omega}{${p.p1}}-\tan^{-1}\frac{\omega}{${p.p2}}\]
-        The integrator gives a flat \(-90^\circ\); each real pole adds a lag that grows from \(0^\circ\) to \(90^\circ\). PM is how far the phase still is from \(-180^\circ\) when the gain is 1.`,
-      fields: [F('phGc', r`\(\angle G(j\omega_{gc})\)`, (p, A) => A.phGc, { unit: '°', tol: { abs: 0.8 }, mod: 360 }), F('pm', 'PM', (p, A) => A.pm, { unit: '°', tol: { abs: 0.8 } })],
+        The integrator gives a flat \(-90^\circ\); each real pole adds a lag that grows from \(0^\circ\) to \(90^\circ\). PM is how far the phase still is from \(-180^\circ\) when the gain is 1.
+        On the plot it is the gap between the phase curve and the \(-180^\circ\) line, measured at \(\omega_{gc}\) (notes p.55-56).`,
+      fields: [
+        Pt('phGc', r`\(\angle G(j\omega_{gc})\)`, 'ph', (p, A) => [A.wgc, A.phGc], { tol: { r: 2 }, compare: 'y', constrain: (p, A) => ({ x: A.wgc }) }),
+        F('pm', 'PM', (p, A) => A.pm, { unit: '°', tol: { abs: 0.8 }, graph: { abs: 2.5 } }),
+      ],
       hints: [(p, A) => r`\(-90^\circ-\tan^{-1}(${n(A.wgc)}/${p.p1})-\tan^{-1}(${n(A.wgc)}/${p.p2})\)`],
       working: (p, A) => r`\[\angle G=-90^\circ-${n(Math.atan(A.wgc / p.p1) * 180 / Math.PI)}^\circ-${n(Math.atan(A.wgc / p.p2) * 180 / Math.PI)}^\circ=${n(A.phGc)}^\circ,\qquad PM=180^\circ${n(A.phGc)}^\circ=${n(A.pm)}^\circ\]`,
       draws: 'The phase curve and the phase margin are drawn. The closed-loop step shows how lightly damped it is.', pulse: ['ph', 'step'],
     },
     {
       id: 'wpc', title: '(b) Phase crossover ωpc',
-      do: r`Find the frequency where the phase reaches \(-180^\circ\).`,
+      do: r`<b>Click where the phase curve crosses \(-180^\circ\)</b> (the click slides along the \(-180^\circ\) line). Check it with the formula below.`,
       formula: { name: 'Phase crossover', tex: r`\angle G(j\omega_{pc})=[[-180^\circ]]`, wrong: [r`0^\circ`, r`-90^\circ`, r`-135^\circ`] },
       derivation: r`\(-90^\circ-\tan^{-1}\dfrac{\omega}{p_1}-\tan^{-1}\dfrac{\omega}{p_2}=-180^\circ\) means the two arctangents add to \(90^\circ\). Two angles add to \(90^\circ\) when their tangents multiply to 1: \(\dfrac{\omega}{p_1}\cdot\dfrac{\omega}{p_2}=1\), so \(\omega_{pc}=\sqrt{p_1p_2}\). This is the same \(\omega\) the Routh auxiliary equation gives (Day 6).`,
-      fields: [F('wpc', r`\(\omega_{pc}\)`, (p, A) => A.wpc, { unit: 'rad/s' })],
+      fields: [Pt('wpc', 'Phase crossover', 'ph', (p, A) => [A.wpc, -180], { tol: { xrel: 0.1 }, compare: 'x', constrain: () => ({ y: -180 }) })],
       hints: [r`The two arctangents must add to \(90^\circ\).`, p => r`\(\omega_{pc}=\sqrt{${p.p1}\cdot${p.p2}}\)`],
       working: (p, A) => r`\[\tan^{-1}\frac{\omega}{${p.p1}}+\tan^{-1}\frac{\omega}{${p.p2}}=90^\circ\ \Rightarrow\ \omega_{pc}=\sqrt{${p.p1 * p.p2}}=${n(A.wpc)}\ \text{rad/s}\]`,
       draws: 'The −180° crossing is marked.', pulse: ['ph'],
     },
     {
       id: 'gm', title: '(b) Gain margin',
-      do: r`Find \(|G(j\omega_{pc})|\) as a plain ratio, then the gain margin in dB.`,
+      do: r`<b>Read the magnitude at \(\omega_{pc}\) off the magnitude plot</b> (the click slides up and down the line at \(\omega_{pc}\)), then the gain margin: how far below 0 dB it is.`,
       formula: { name: 'Gain margin', tex: r`GM=-20\log_{10}[[\big|G(j\omega_{pc})\big|]]`, wrong: [r`\big|G(j\omega_{gc})\big|`, r`\angle G(j\omega_{pc})`, 'K_v'] },
-      fields: [F('magPc', r`\(|G(j\omega_{pc})|\)`, (p, A) => A.magPc, { tol: { rel: 0.02 } }), F('gm', 'GM', (p, A) => A.gm, { unit: 'dB', tol: { abs: 0.2 } })],
+      fields: [
+        Pt('magPc', r`\(|G(j\omega_{pc})|\) in dB`, 'mag', (p, A) => [A.wpc, -A.gm], { tol: { r: 1.5 }, compare: 'y', constrain: (p, A) => ({ x: A.wpc }) }),
+        F('gm', 'GM', (p, A) => A.gm, { unit: 'dB', tol: { abs: 0.2 }, graph: { abs: 1.5 } }),
+      ],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.gm + A.gm) < 1.5, say: 'The gain margin is how far the curve is <i>below</i> 0 dB: a positive number for a stable loop.' }],
       hints: [(p, A) => r`\(|G|=\dfrac{${p.Kv}}{${n(A.wpc)}\sqrt{1+(${n(A.wpc)}/${p.p1})^2}\sqrt{1+(${n(A.wpc)}/${p.p2})^2}}\)`, (p, A) => r`Check with Routh: the loop goes unstable at \(K=(p_1+p_2)p_1p_2=${(p.p1 + p.p2) * p.p1 * p.p2}\), and you are at \(K=${A.K}\).`],
       working: (p, A) => r`\[|G(j${n(A.wpc)})|=${n(A.magPc)}\ \Rightarrow\ GM=-20\log_{10}${n(A.magPc)}=${n(A.gm)}\ \text{dB}\]
         Routh check: \(K_{crit}=${(p.p1 + p.p2) * p.p1 * p.p2}\), and \(20\log_{10}(${(p.p1 + p.p2) * p.p1 * p.p2}/${A.K})=${n(A.gm)}\) dB. Same number.`,
@@ -141,11 +150,11 @@ export default {
     },
     {
       id: 'wNew', title: '(c) New gain crossover',
-      do: (p, A) => r`Find the frequency where the plant phase equals \(${n(A.target)}^\circ\).`,
+      do: (p, A) => r`<b>Click where the plant phase curve crosses the \(${n(A.target)}^\circ\) line</b> (the click slides along that line). That frequency becomes the new crossover.`,
       formula: { name: 'New crossover from the phase', tex: r`\tan^{-1}\dfrac{\omega}{p_1}+\tan^{-1}\dfrac{\omega}{p_2}=[[90^\circ]]-(PM_{spec}+5^\circ)`, wrong: [r`180^\circ`, r`0^\circ`, r`45^\circ`] },
-      fields: [F('wNew', r`\(\omega'_{gc}\)`, (p, A) => A.wNew, { unit: 'rad/s', tol: { rel: 0.025 } })],
+      fields: [Pt('wNew', r`New crossover \(\omega'_{gc}\)`, 'ph', (p, A) => [A.wNew, A.target], { tol: { xrel: 0.1 }, compare: 'x', constrain: (p, A) => ({ y: A.target }) })],
       hints: [
-        (p, A) => r`\(\tan^{-1}(\omega/${p.p1})+\tan^{-1}(\omega/${p.p2})=${n(-90 - A.target)}^\circ\). Trial and error on the calculator.`,
+        (p, A) => r`Graphically: follow the \(${n(A.target)}^\circ\) line until it meets the phase curve. By calculator: \(\tan^{-1}(\omega/${p.p1})+\tan^{-1}(\omega/${p.p2})=${n(-90 - A.target)}^\circ\).`,
         (p, A) => r`Or use \(\tan(A+B)=\dfrac{\tan A+\tan B}{1-\tan A\tan B}\): \(\dfrac{\omega/${p.p1}+\omega/${p.p2}}{1-\omega^2/${p.p1 * p.p2}}=\tan${n(-90 - A.target)}^\circ\), a quadratic in \(\omega\).`,
       ],
       working: (p, A) => r`\[\tan^{-1}\frac{\omega}{${p.p1}}+\tan^{-1}\frac{\omega}{${p.p2}}=${n(-90 - A.target)}^\circ\ \Rightarrow\ \omega'_{gc}=${n(A.wNew)}\ \text{rad/s}\]`,
@@ -153,10 +162,16 @@ export default {
     },
     {
       id: 'beta', title: '(c) Attenuation β',
-      do: r`At \(\omega'_{gc}\) the plant gain is still above 1. The lag must cut it down to exactly 1. Find \(|G(j\omega'_{gc})|\) as a ratio and in dB.`,
+      do: r`At \(\omega'_{gc}\) the plant gain is still above 1. The lag must cut it down to exactly 1.
+        <b>Read \(|G(j\omega'_{gc})|\) in dB off the magnitude plot</b> (the click slides up and down the line at \(\omega'_{gc}\)), then turn it into the ratio \(\beta\).`,
       formula: { name: 'Lag attenuation', tex: r`\beta=[[\big|G(j\omega'_{gc})\big|]]`, wrong: [r`\dfrac{1}{|G(j\omega'_{gc})|}`, 'PM_{spec}', 'K_v'] },
-      derivation: r`Well above its zero and pole, the lag \(\dfrac{s/z+1}{s/p+1}\) has gain \(\dfrac{p}{z}=\dfrac{1}{\beta}\). For the compensated gain at \(\omega'_{gc}\) to be 1: \(|G|\cdot\dfrac1\beta=1\).`,
-      fields: [F('beta', r`\(\beta\)`, (p, A) => A.beta, { tol: { rel: 0.025 } }), F('betaDb', 'in dB', (p, A) => A.betaDb, { unit: 'dB', tol: { abs: 0.2 } })],
+      derivation: r`Well above its zero and pole, the lag \(\dfrac{s/z+1}{s/p+1}\) has gain \(\dfrac{p}{z}=\dfrac{1}{\beta}\). For the compensated gain at \(\omega'_{gc}\) to be 1: \(|G|\cdot\dfrac1\beta=1\).
+        <p>In dB: the lag must pull the curve down by exactly the height it has at \(\omega'_{gc}\), and \(\beta=10^{\text{dB}/20}\).</p>`,
+      fields: [
+        Pt('betaDb', r`\(|G(j\omega'_{gc})|\) in dB`, 'mag', (p, A) => [A.wNew, A.betaDb], { tol: { r: 1.2 }, compare: 'y', constrain: (p, A) => ({ x: A.wNew }) }),
+        F('beta', r`\(\beta\)`, (p, A) => A.beta, { tol: { rel: 0.025 }, graph: { rel: 0.15 } }),
+      ],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.beta - v.betaDb[1]) < 0.05 * Math.abs(v.betaDb[1]), say: r`\(\beta\) is a ratio, not dB: \(\beta=10^{\text{dB}/20}\).` }],
       hints: [(p, A) => r`\(|G|=\dfrac{${p.Kv}}{${n(A.wNew)}\sqrt{1+(${n(A.wNew)}/${p.p1})^2}\sqrt{1+(${n(A.wNew)}/${p.p2})^2}}\)`],
       working: (p, A) => r`\[\beta=|G(j${n(A.wNew)})|=${n(A.beta)}\quad(${n(A.betaDb)}\ \text{dB})\]`,
     },
@@ -164,8 +179,8 @@ export default {
       id: 'zp', title: '(c) Lag zero and pole',
       do: r`Put the zero one decade below \(\omega'_{gc}\), then place the pole.`,
       formula: { name: 'Lag zero and pole', tex: r`z=\dfrac{\omega'_{gc}}{[[10]]},\qquad p=\dfrac{z}{[[\beta]]}`, wrong: ['2', '100', r`\alpha`] },
-      fields: [F('z', r`\(z\)`, (p, A) => A.z, { unit: 'rad/s', tol: { rel: 0.025 } }), F('pl', r`\(p\)`, (p, A) => A.pl, { unit: 'rad/s', tol: { rel: 0.04 } })],
-      mistakes: [{ when: (v, p, A) => Math.abs(v.pl - A.z * A.beta) < 0.04 * A.z * A.beta, say: r`A lag has its pole <i>below</i> its zero: \(p=z/\beta\), not \(z\beta\).` }],
+      fields: [F('z', r`\(z\)`, (p, A) => A.z, { unit: 'rad/s', tol: { rel: 0.025 }, graph: { rel: 0.1 } }), F('pl', r`\(p\)`, (p, A) => A.pl, { unit: 'rad/s', tol: { rel: 0.04 }, graph: { rel: 0.2 } })],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.pl - v.z * A.beta) < 0.15 * v.z * A.beta, say: r`A lag has its pole <i>below</i> its zero: \(p=z/\beta\), not \(z\beta\).` }],
       hints: [(p, A) => r`\(z=${n(A.wNew)}/10\), then divide by \(\beta=${n(A.beta)}\).`],
       working: (p, A) => r`\[z=\frac{${n(A.wNew)}}{10}=${n(A.z)},\qquad p=\frac{${n(A.z)}}{${n(A.beta)}}=${n(A.pl)}\qquad\Rightarrow\qquad G_c(s)=\frac{s/${n(A.z)}+1}{s/${n(A.pl)}+1}\]`,
       draws: 'The compensated curves are drawn on both Bode plots, and the new step response beside the old.', pulse: ['mag', 'ph', 'step'],
@@ -175,7 +190,7 @@ export default {
       do: r`Find the PM and GM with the lag in place. For PM: the plant phase at \(\omega'_{gc}\) plus the small lag the compensator still adds there.
         For GM: the plant's GM plus the attenuation, less a little because the lag shifts \(\omega_{pc}\) slightly.`,
       formula: { name: 'Phase of the lag', tex: r`\angle G_c(j\omega)=\tan^{-1}\dfrac{\omega}{[[z]]}-\tan^{-1}\dfrac{\omega}{[[p]]}`, wrong: [r`\beta`, '10', 'K_v'] },
-      fields: [F('pmC', 'PM', (p, A) => A.pmC, { unit: '°', tol: { abs: 0.9 } }), F('gmC', 'GM', (p, A) => A.gmC, { unit: 'dB', tol: { abs: 0.7 } })],
+      fields: [F('pmC', 'PM', (p, A) => A.pmC, { unit: '°', tol: { abs: 0.9 }, graph: { abs: 3 } }), F('gmC', 'GM', (p, A) => A.gmC, { unit: 'dB', tol: { abs: 0.7 }, graph: { abs: 2 } })],
       hints: [
         (p, A) => r`Lag phase at \(\omega'_{gc}\): \(\tan^{-1}(10)-\tan^{-1}(10\beta)=${n(Math.atan(10) * 180 / Math.PI)}^\circ-${n(Math.atan(10 * A.beta) * 180 / Math.PI)}^\circ\). Add it to \(${p.PM + 5}^\circ\).`,
         (p, A) => r`GM \(\approx${n(A.gm)}+${n(A.betaDb)}\) dB, then a little less.`,
@@ -188,17 +203,19 @@ export default {
 
   plots: [
     {
-      id: 'mag', title: 'Bode magnitude (dB)', h: 250,
+      id: 'mag', title: 'Bode magnitude (dB)', h: 290, hover: 'bode-mag',
       legend: [['--b', 'your straight lines'], ['--a', 'uncompensated'], ['--c', 'with the lag']],
       draw(cv, { p, A, v, done, fin }) {
-        const f = frame(cv, [1e-3, 100], [-80, 80], { logx: true, xticks: xt, xfmt: x => String(x), yticks: [-80, -60, -40, -20, 0, 20, 40, 60, 80], xl: 'ω (rad/s)' });
+        const f = frame(cv, [1e-3, 100], [-60, 60], { logx: true, xticks: xt, xfmt: x => String(x), yticks: [-60, -40, -20, 0, 20, 40, 60], xl: 'ω (rad/s)' });
         if (!done('corners')) { note(f, 'Your corners and slopes draw the straight-line plot.'); return f; }
         line(f, W, W.map(w => asympMag(p.Kv, 1, [], [A.c1, A.c2], w)), css('--b'), 1.5, [6, 4]);
-        [A.c1, A.c2].forEach(c => line(f, [c, c], [-80, 80], css('--grid'), 1, [2, 3]));
+        [A.c1, A.c2].forEach(c => line(f, [c, c], [-60, 60], css('--grid'), 1, [2, 3]));
         const m = model(p, A.K);
-        if (done('wgc')) { line(f, W, W.map(w => bodeAt(m, w)[0]), css('--a')); mark(f, A.wgc, 0, 'dot', css('--a'), 5); text(f, A.wgc, 0, `ωgc ${nt(A.wgc, 3)}`, css('--a'), 6, -8); }
+        // The true curve: read the crossover and the margins off it, as on graph paper.
+        line(f, W, W.map(w => bodeAt(m, w)[0]), css('--a'));
+        if (done('wgc')) { mark(f, A.wgc, 0, 'dot', css('--a'), 5); text(f, A.wgc, 0, `ωgc ${nt(A.wgc, 3)}`, css('--a'), 6, -8); }
         if (done('gm')) { line(f, [A.wpc, A.wpc], [0, -A.gm], css('--b'), 3); text(f, A.wpc, -A.gm / 2, `GM ${nt(A.gm, 3)} dB`, css('--b'), 8, 4); }
-        if (done('wNew')) line(f, [A.wNew, A.wNew], [-80, 80], css('--d'), 1, [3, 3]);
+        if (done('wNew')) line(f, [A.wNew, A.wNew], [-60, 60], css('--d'), 1, [3, 3]);
         if (done('zp')) {
           const z = fin ? A.wNew / v.dec : A.z, pl = z / (fin ? v.beta : A.beta), mc = freqModel(lagNum(A.K, z), lagDen(p, pl));
           line(f, W, W.map(w => bodeAt(mc, w)[0]), css('--c'));
@@ -209,14 +226,14 @@ export default {
       },
     },
     {
-      id: 'ph', title: 'Bode phase (deg)', h: 230,
+      id: 'ph', title: 'Bode phase (deg)', h: 260, hover: 'bode-ph',
       draw(cv, { p, A, v, done, fin }) {
         const f = frame(cv, [1e-3, 100], [-270, -60], { logx: true, xticks: xt, xfmt: x => String(x), yticks: [-270, -225, -180, -135, -90], xl: 'ω (rad/s)' });
         line(f, [1e-3, 100], [-180, -180], css('--axis'), 1.2);
-        if (!done('pm')) { note(f, 'The phase curve appears when you compute the phase margin.'); return f; }
+        if (!done('wgc')) { note(f, 'The phase curve appears once you have found the gain crossover.'); return f; }
         const m = model(p, A.K);
         line(f, W, W.map(w => bodeAt(m, w)[1]), css('--a'));
-        line(f, [A.wgc, A.wgc], [-180, -180 + A.pm], css('--a'), 3); text(f, A.wgc, -180 + A.pm, `PM ${nt(A.pm, 3)}°`, css('--a'), 6, -4);
+        if (done('pm')) { line(f, [A.wgc, A.wgc], [-180, -180 + A.pm], css('--a'), 3); text(f, A.wgc, -180 + A.pm, `PM ${nt(A.pm, 3)}°`, css('--a'), 6, -4); }
         if (done('wpc')) mark(f, A.wpc, -180, 'dot', css('--b'), 5);
         if (done('target')) { line(f, [1e-3, 100], [A.target, A.target], css('--d'), 1, [4, 4]); text(f, 1e-3, A.target, `need ${nt(A.target, 4)}°`, css('--d'), 6, -5); }
         if (done('wNew')) { line(f, [A.wNew, A.wNew], [-270, -60], css('--d'), 1, [3, 3]); text(f, A.wNew, -270, `ω′gc ${nt(A.wNew, 3)}`, css('--d'), 5, -6); }
@@ -230,7 +247,7 @@ export default {
       },
     },
     {
-      id: 'step', title: 'Closed-loop step response', h: 200,
+      id: 'step', title: 'Closed-loop step response', h: 200, hover: 'time',
       legend: [['--a', 'uncompensated'], ['--c', 'with the lag']],
       draw(cv, { p, A, v, done, fin }) {
         const T = Math.min(60, 22 / A.wNew * 0.6), s0 = closedStep([A.K], den(p), T);

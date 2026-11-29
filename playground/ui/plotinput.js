@@ -6,6 +6,7 @@ import { wrap180 } from '../core/complex.js';
 import { nt, css } from '../kit.js';
 
 const fmt = (x, d = 3) => nt(x, d);
+const fix = (x, d) => x.toFixed(d).replace('-', '−');          // fixed decimals, with a real minus sign
 const cplx = (x, y) => `${fmt(x)} ${y < 0 ? '−' : '+'} j${fmt(Math.abs(y))}`;
 
 // api: frame() -> the plot's frame, run() -> the current run, active() -> {field, value} or null,
@@ -146,13 +147,13 @@ export function attachPlotInput(card, pl, api) {
       if (g.angle) {
         const { poles = [], zeros = [], k = 1 } = pl.loop(api.ctx());
         const ang = wrap180(angleSum(poles, zeros, [x, y])), off = Math.abs(wrap180(ang + 180));
-        s += `<br><span class="gauge">Learn gauge: ∠G = ${ang.toFixed(1)}° ${off < 1 ? '<b class="ok">on the locus</b>' : `(${off.toFixed(1)}° off the locus)`}`
+        s += `<br><span class="gauge">Learn gauge: ∠G = ${fix(ang, 1)}° ${off < 1 ? '<b class="ok">on the locus</b>' : `(${fix(off, 1)}° off the locus)`}`
           + `${g.gain ? ` · K = ${fmt(gainAt(poles, zeros, [x, y], k))}` : ''}</span>`;
       }
       return s;
     }
-    if (kind === 'bode-mag') return `ω = ${fmt(x)} rad/s · ${y.toFixed(2)} dB`;
-    if (kind === 'bode-ph') return `ω = ${fmt(x)} rad/s · ${y.toFixed(1)}°`;
+    if (kind === 'bode-mag') return `ω = ${fmt(x)} rad/s · ${fix(y, 2)} dB`;
+    if (kind === 'bode-ph') return `ω = ${fmt(x)} rad/s · ${fix(y, 1)}°`;
     if (kind === 'time') return `t = ${fmt(x)} s · ${fmt(y)}`;
     return `x = ${fmt(x)} · y = ${fmt(y)}`;
   }
@@ -162,7 +163,7 @@ export function attachPlotInput(card, pl, api) {
     const [ax, ay] = ruler.a, [bx, by] = ruler.b, len = Math.hypot(bx - ax, by - ay);
     if (len < 1e-9) return 'Ruler: drag to a second point.';
     const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
-    return `Ruler from (${fmt(ax)}, ${fmt(ay)}) to (${fmt(bx)}, ${fmt(by)}): <b>length ${len.toFixed(3)}</b>, <b>angle ${ang.toFixed(1)}°</b> from the +real direction`;
+    return `Ruler from (${fmt(ax)}, ${fmt(ay)}) to (${fmt(bx)}, ${fmt(by)}): <b>length ${len.toFixed(3)}</b>, <b>angle ${fix(ang, 1)}°</b> from the +real direction`;
   }
 
   // ---------- drawing ----------
@@ -207,12 +208,12 @@ export function attachPlotInput(card, pl, api) {
       if (!Array.isArray(value)) return 'Click on the plot to place it. Drag to adjust; arrow keys nudge it.';
       const bode = (pl.hover || '').startsWith('bode');
       const k = field.compare === 'x' ? `${bode ? 'ω' : 'σ'} = ${fmt(value[0])}${bode ? ' rad/s' : ''}`
-        : field.compare === 'y' ? (pl.hover === 'bode-ph' ? `${value[1].toFixed(1)}°` : pl.hover === 'bode-mag' ? `${value[1].toFixed(2)} dB` : fmt(value[1]))
+        : field.compare === 'y' ? (pl.hover === 'bode-ph' ? `${fix(value[1], 1)}°` : pl.hover === 'bode-mag' ? `${fix(value[1], 2)} dB` : fmt(value[1]))
           : `s = ${cplx(value[0], value[1])}`;
       const pr = protractorAngle(field, value);
       return `Placed: <b>${k}</b>${pr == null ? '' : ` · protractor: <b>${pr.toFixed(1)}°</b> from the reference line`}`;
     }
-    if (field.type === 'dir') return typeof value === 'number' ? `Arrow at <b>${value.toFixed(1)}°</b> from the +real direction` : 'Click and drag from anywhere to aim the arrow.';
+    if (field.type === 'dir') return typeof value === 'number' ? `Arrow at <b>${fix(value, 1)}°</b> from the +real direction` : 'Click and drag from anywhere to aim the arrow.';
     if (field.type === 'segments') {
       const n = (value || []).filter(Boolean).length;
       return `Click on the real axis to switch a stretch on or off. ${n} on.`;
@@ -297,7 +298,7 @@ export function attachPlotInput(card, pl, api) {
       if (typeof value === 'number') {
         arrow(value, orange, 1);
         g.fillStyle = orange; g.font = '12px "JetBrains Mono", Consolas, monospace';
-        g.fillText(`${value.toFixed(1)}°`, X(ax) + 12, Y(ay) - 10);
+        g.fillText(`${fix(value, 1)}°`, X(ax) + 12, Y(ay) - 10);
       }
     } else if (field.type === 'segments') {
       const cuts = call(field.cuts), ends = [f.xr[0] - 1e3, ...cuts, f.xr[1] + 1e3], v = value || [];

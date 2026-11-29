@@ -95,13 +95,29 @@ One step is one action. Split each part of the problem into steps small enough t
 
 **Answer boxes.**
 
-- `F(id, label, ans, opts)`: a number. `opts`: `unit` (a unit containing `°`, `rad`, `%` or `dB` also turns on the matching wrong-unit message), `tol: { rel, abs }` (default 1.5% relative; give `abs` for angles and measured values), `mod: 360` (angles that point the same way count as equal), `short` (label for the one-line summary).
+- `F(id, label, ans, opts)`: a number. `opts`: `unit` (a unit containing `°`, `rad`, `%` or `dB` also turns on the matching wrong-unit message), `tol: { rel, abs }` (default 1.5% relative; give `abs` for angles and measured values), `graph: { rel | abs }` (a wider graph-paper tolerance: inside it the answer is accepted and the exact value shown; use the kit's `GRAPH.angle`, `GRAPH.length`, `GRAPH.gain`, `GRAPH.dB` for anything read with a ruler or protractor), `mod: 360` (angles that point the same way count as equal), `short` (label for the one-line summary).
 - `Grid(label, cols, cells, opts)`: a row or matrix of boxes. Cells are `F(...)` or `{ given: 'K' }` for a fixed entry. `opts`: `heads` (column headers), `rows` (row labels), `matrix: true` (brackets).
 - `Choice(id, label, options, ans)`: a drop-down; `ans` returns the index. Option text is plain (no TeX).
 - `unordered: [['p1', 'p2']]` on the step lets those boxes be answered in either order.
 - `build: { tex, wrong }` instead of `fields`: the answer itself is assembled from tiles (for symbolic answers). Same `[[...]]` syntax.
 
-**Wrong answers.** `mistakes` is checked in order; the first `when(v, p, A)` that returns true gives its `say` (string or `(v, p, A) => string`). `v` holds the typed values by field id. After that the engine tries its own detectors on a single wrong box: sign, reciprocal, degrees/radians, percent, dB. Write a `mistakes` entry for every error you have actually made on that step.
+**Answers on a plot.** The exam is graphical, so prefer these wherever the course would draw or measure. Each names the canvas plot it is given on (`plot`); the plot shows a toolbar with the answer tool and the ruler.
+
+- `Pt(id, label, plot, ans, opts)`: a point clicked on the plot; `ans` returns `[re, im]` (or `[ω, dB]` on a Bode plot). `opts`:
+  - `tol: { r }` in data units, or `{ xrel }` on a log axis; may be a function `(p, A) => ({ r })` to scale with the problem.
+  - `compare: 'x' | 'y'`: only that coordinate counts (a frequency read off an axis, a value read off a curve).
+  - `constrain: (p, A) => ({ y }) | ({ x }) | ({ line: [[re, im], deg] })`: the click slides along a line: the real axis (`{ y: 0 }`), the 0 dB or −180° line, the vertical at a known ω, the ζ line (`{ line: [[0, 0], 180 - θ] }`).
+  - `protractor: (p, A) => ({ at, ref })`: draws the angle at `at` between the line to `ref` and the line to the cursor (Day 9: the lead pole from s₁, measured from the line to the zero).
+  - `rays: (p, A) => [[re, im], ...]`: Learn mode only, draws the ray and angle from each pole to the point, with their sum (Day 8). Exam mode leaves this to the player's protractor.
+- `Dir(id, label, plot, anchor, ans, opts)`: an arrow dragged from `anchor(p, A)`; `ans` in degrees from the +real direction; `tol: { abs }` (default 3°). Departure angles, the bisector.
+- `Segs(id, label, plot, cuts, ans)`: real-axis stretches clicked on or off; `cuts(p, A)` are the real poles and zeros in order, `ans(p, A)` one boolean per stretch from −∞ to +∞.
+- `Sketch(id, label, plot, ans, view)`: a freehand drawing; `ans(p, A)` returns the true locus (`locusBranches`), `view(p, A)` the window `{ x: [lo, hi], y: [lo, hi] }`, which must be the window the plot draws. `engine/sketch.js` passes it when 75% of what was drawn is near the locus and every visible branch is 60% covered, and otherwise names what is missing. Draw the player's sketch under the true locus at the end with `answer('fieldId')` (Day 7).
+
+**Wrong answers.** `mistakes` is checked in order; the first `when(v, p, A)` that returns true gives its `say` (string or `(v, p, A) => string`). `v` holds the entered values by field id (a point is `[re, im]`). After that the engine tries its own detectors on a single wrong box: sign, reciprocal, degrees/radians, percent, dB, and a sketch's own grade. Write a `mistakes` entry for every error you have actually made on that step; for a point, saying which way to move it is the most useful (Day 8).
+
+**Two methods in one level.** A step with `when: p => ...` only appears when it returns true for this play's numbers; `remix` can then alternate methods (Day 9: `method: 'given' | 'bisector'`). Plots get `skipped(id)` and should not draw the other method's construction.
+
+**Worked examples.** `examples: [{ params, expect, source }]` on the level are checked against `solve` by the self-test: put a worked example from the notes there (Day 9, notes p.60-61).
 
 ### Plots
 
@@ -122,7 +138,14 @@ plots: [{
 }]
 ```
 
-`done(id)` says whether a step is complete, `fin` whether the whole level is, and `v` holds the slider values. A plot with `svg: ctx => string` instead of `draw` shows SVG (see `diagram()` in Day 1) or, with `tex: true`, HTML with TeX (Day 4's model panel).
+`done(id)` says whether a step is complete, `fin` whether the whole level is, `current` is the id of the step being answered, `exam` is true in Exam mode, `answer(fieldId)` returns what the player entered in a finished step, and `v` holds the slider values. A plot with `svg: ctx => string` instead of `draw` shows SVG (see `diagram()` in Day 1) or, with `tex: true`, HTML with TeX (Day 4's model panel).
+
+More plot options:
+
+- `hover: 's' | 'bode-mag' | 'bode-ph' | 'time'`: what the hover readout under the plot shows (s, |s|, θ and ζ on the s-plane; ω and dB or degrees on a Bode plot). Every canvas plot has a crosshair.
+- `loop: ctx => ({ poles, zeros, k })` with `gauges: { after, gainAfter }`: Learn mode adds ∠G and K under the cursor. The angle gauge opens after step `after` (from the start if absent), the gain gauge after `gainAfter`. Keep K closed until the player has found it. Exam mode never shows gauges.
+- `snaps: ctx => [[re, im], ...]`: extra points the ruler snaps to (Day 9 snaps to s₁).
+- `frame(..., { paper: true })` draws a graph-paper minor grid. It is on by default for `equal` (s-plane) and `logx` (Bode) frames.
 
 Helpers, all from `kit.js`:
 
@@ -149,7 +172,7 @@ A slider with `after` unlocks when that step is done; without it, when the level
 ## 3. Match the course
 
 - Read the matching pages of `coursenotesforvideo.pdf` first and use Prof. Schwartz's notation and step order (his Routh layout with `a_0 s^n`, his error-constant table, his numbered root-locus and frequency-design steps, θ measured so that sin θ = ζ from the jω axis).
-- The exam is ruler, protractor and calculator. Where the PDF says "graphically", give a ruler step with a measuring tolerance (`tol: { abs: 1 }` for angles, `rel: 0.025` for lengths) rather than demanding the exact value.
+- The exam is ruler, protractor and calculator, and the notes work graphically (p.42: test point, protractor, ruler; p.59: bisector; p.56: reading Bode paper). Lead with the graphical route: answers on the plot, numbers read with the ruler accepted at `GRAPH` precision, hints that describe the construction before the algebra. Keep the algebra as the check, in the derivation or the second hint.
 - If the notes and the PDF use different conventions (2% and 5% settling time), ask for the PDF's, say so in the derivation, and add a `mistakes` entry for the other one.
 
 ## 4. Test it

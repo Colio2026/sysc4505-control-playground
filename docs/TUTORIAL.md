@@ -6,7 +6,7 @@ Start the app with `run.bat`. Keep paper, a calculator, a ruler and a protractor
 
 1. **Read the problem** in the top card. It is the same problem as the matching day in `Finals_Daily_Problems.pdf`.
 2. **Do the current step.** One card is open at a time. It says what to do, shows the formula (Learn mode) and has answer boxes.
-3. **Type the value and press Enter** (or Check). Boxes accept `0.833`, `-1.5`, `5/6`, `sqrt(15)`, `2*pi`, `1e-3` and `inf`. Three significant figures is enough.
+3. **Answer it and press Check** (or Enter in a box). Boxes accept `0.833`, `-1.5`, `5/6`, `sqrt(15)`, `2*pi`, `1e-3` and `inf`. Three significant figures is enough. Steps marked ✎ are answered on the plot instead (see below).
 4. **Watch the plot.** A correct answer draws something: the asymptotes, the ±2% band, the phase margin. The green line under the finished step says what was drawn.
 5. **Repeat** until the level is cleared. The finish card lists what to remember and unlocks the remaining sliders.
 
@@ -25,6 +25,7 @@ Finished steps collapse to one line. Click one to reopen its formula, derivation
 |---|---|---|
 | Formula | shown, with "Where this comes from" | hidden: rebuild it from tiles first |
 | Later steps | titles visible | hidden: you must know what comes next |
+| Plot help | ∠G and K under the cursor once you have learned them; rays and angles at a test point | coordinates, ruler and protractor only, as on the exam |
 | Stars | none (the level is marked cleared) | 3 clean, 2 with hints or more than three wrong tries, 1 if anything was shown |
 
 **Rebuilding a formula:** click tiles to fill the blanks from left to right. When the last blank is filled it is checked; wrong tiles go back to the bank. Undo removes the last tile.
@@ -33,7 +34,16 @@ A good routine for each day: do the problem on paper from the PDF, play the leve
 
 ## The plots
 
-- **Ruler and protractor.** On the s-plane plots, drag from one point to another. It snaps to marked poles, zeros and targets, and shows the length and the angle from the +real direction. Use it the way you would use the real ones on the exam: angle condition, angle of departure, magnitude condition.
+The exam is graphical (ruler and protractor), so the plots are where most of the root-locus and Bode work happens.
+
+- **Hover readout.** Move the mouse over any plot. On the s-plane it reads s = σ + jω, the distance |s| from the origin (ωn), and the angle θ from the negative real axis with its ζ = cos θ (and β = 90° − θ from the jω axis, the way Prof. Schwartz draws it). On a Bode plot it reads ω and dB or degrees. The faint lines are graph paper: 2, 3, ..., 9 in every decade on a log axis.
+- **Answering on the plot.** A step marked ✎ waits for the plot. The toolbar above the plot switches to the answer tool:
+  - *Place*: click a point; drag it, or nudge it with the arrow keys. Many points slide along a line (the real axis, the ζ line, the 0 dB line), so only the position along it matters.
+  - *Aim*: drag an arrow (an angle of departure, the bisector).
+  - *Toggle*: click stretches of the real axis on or off.
+  - *Draw*: sketch the locus freehand, holding the button down; *Undo stroke* and *Clear* fix mistakes. The grade tells you what is off the locus and which branch is missing, then the true locus is laid over your sketch.
+- **Graph-paper precision.** A value read off a plot does not have to be exact. Inside graph-paper precision it is accepted and the step card shows the exact value beside yours.
+- **Ruler and protractor.** Pick *📏 Ruler* in the toolbar and drag from one point to another. It snaps to marked poles, zeros and targets, and to the point you have just placed, and shows the length and the angle from the +real direction. Use it as on the exam: angle condition, angle of departure, magnitude condition.
 - **Sliders** ("Play with it") appear under the plots when the step that explains them is done. Drag K through the Routh limit, slide the lead zero and re-balance the pole, give the lag too little attenuation. Nothing there is graded.
 - The readout under the sliders gives the live numbers.
 

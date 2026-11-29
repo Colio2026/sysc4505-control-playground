@@ -47,7 +47,7 @@ export function frame(cv, xr, yr, o = {}) {
   // Graph paper: faint minor lines between the labelled ones, so values can be read off as on paper.
   // On by default for the s-plane (equal) and for log axes (Bode); 2 to 9 in every decade on a log axis.
   if (o.paper ?? (o.equal || logx)) {
-    ctx.save(); ctx.strokeStyle = css('--grid'); ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
+    ctx.save(); ctx.strokeStyle = css('--grid'); ctx.globalAlpha = 1; ctx.lineWidth = 1;
     const vline = x => { ctx.beginPath(); ctx.moveTo(X(x), Tp); ctx.lineTo(X(x), h - B); ctx.stroke(); };
     const hline = y => { ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(w - R, Y(y)); ctx.stroke(); };
     if (logx) {
@@ -64,7 +64,8 @@ export function frame(cv, xr, yr, o = {}) {
     }
     ctx.restore();
   }
-  ctx.fillStyle = css('--muted'); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
+  // Labelled lines a step darker than the minor ones, as on printed graph paper.
+  ctx.fillStyle = css('--muted'); ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
   xt.forEach(v => {
     ctx.beginPath(); ctx.moveTo(X(v), Tp); ctx.lineTo(X(v), h - B); ctx.stroke();
     ctx.textAlign = 'center'; ctx.fillText(o.xfmt ? o.xfmt(v) : +v.toFixed(3), X(v), h - B + 15);

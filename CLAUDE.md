@@ -45,13 +45,15 @@ There is no build step, no linter and no Node on this machine. The app is plain 
 
 - `core/` is math with no DOM (polynomials and roots, RK4 simulation, Routh, error constants, root-locus rules, Bode and margins).
 - `engine/` is one play of a level, also with no DOM: `run.js` holds the state machine (answer checking with tolerances, unordered boxes, angle answers modulo 360, mistake detectors, hints, reveal, stars, slider unlocking), `formula.js` the `[[blank]]` formula templates, `parse.js` the typed-answer parser, `progress.js` localStorage.
-- `ui/` renders: `level.js` is the level screen and only calls engine functions; `builder.js` is the tile widget shared by Exam-mode formulas, tile answers and Drill; `pages.js` is the map, deck, drill and settings.
+- `ui/` renders: `level.js` is the level screen and only calls engine functions; `plotinput.js` is everything the pointer does on a canvas plot (hover readout, ruler, placing points, aiming arrows, toggling stretches, sketching, Learn gauges), drawn on a transparent overlay so the plot itself is not redrawn on every move; `builder.js` is the tile widget shared by Exam-mode formulas, tile answers and Drill; `pages.js` is the map, deck, drill and settings.
 
 `engine/` must stay DOM-free because `tests/browser/selftest.js` imports it directly and plays every level through it. Put game rules in `engine/run.js`, never in `ui/level.js`.
 
 **Plots are built by progress.** Each plot's `draw(cv, ctx)` receives `done(stepId)`, `fin` and slider values `v`, and draws only what completed steps have earned. `plots/canvas.js` `frame()` returns the mapping used by the ruler/protractor overlay; `mark()` registers snap points. Equal-scale s-planes grow taller, then narrower and centred, rather than padding the range.
 
-**Modes.** Learn shows formulas and later step titles. Exam hides both: each step's formulas must be rebuilt from tiles (`pendingFormula`) before its boxes unlock, and stars are only awarded there.
+**Modes.** Learn shows formulas and later step titles. Exam hides both: each step's formulas must be rebuilt from tiles (`pendingFormula`) before its boxes unlock, and stars are only awarded there. On plots, Exam gives paper tools only (coordinates, ruler, protractor); Learn adds ∠G/K gauges (`gaugesOpen`) and test-point rays.
+
+**Graphical first** (owner's decision, 2026-11-29). The exam is ruler, protractor and calculator, and the notes work graphically (p.42 test point and protractor, p.59 bisector, p.56 Bode paper). Root-locus and Bode steps are answered on the plot (`Pt`, `Dir`, `Segs`, `Sketch` in `kit.js`; checked in `engine/run.js` `judge`, sketches graded by `engine/sketch.js`), and numbers read off a plot take a `graph` tolerance tier (`GRAPH` in `kit.js`). Hints lead with the construction; algebra is the check. A new root-locus level should end with a freehand sketch.
 
 ## How answers are verified
 
