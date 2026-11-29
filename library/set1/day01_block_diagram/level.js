@@ -54,6 +54,21 @@ export default {
   problem: p => diagram(p, 0) + r`<p><b>(a)</b> Reduce the inner loop (the \(1/s\) block with feedback gain ${p.h}) to one block. <b>(b)</b> Find \(T(s)=C(s)/R(s)\).
     <b>(c)</b> Find the closed-loop poles. <b>(d)</b> Find the DC gain \(T(0)\).</p>`,
 
+  intro: p => r`A plant \(\dfrac{${p.g}}{s+${p.a}}\) followed by an integrator, wrapped in two loops: an inner one that feeds back the integrator's output through a gain of ${p.h}, and an outer unity loop.
+    On paper it is a tangle; collapsed to one block \(T(s)\) it tells you everything: how fast and how oscillatory (the poles) and how accurate (the DC gain).
+    Every later day starts from one closed-loop transfer function, so this is step zero of every design.`,
+  insights: {
+    inner: p => r`Feedback of ${p.h} around the integrator moved its pole from \(s=0\) to \(s=-${p.h}\). The integrator is gone: this block now settles on its own, with time constant ${n(1 / p.h)} s. Watch for the cost of that in (d).`,
+    fwd: p => r`Two real poles in the forward path, at \(-${p.a}\) and \(-${p.h}\), and none at \(s=0\): the loop is now <b>type 0</b>, so expect a steady-state error to a step (Day 5 explains why).`,
+    T: p => r`One block now describes the whole system. The closed-loop denominator is \(D+N\): the forward gain ${p.g} was added to the constant term, which is what pulls the poles off the real axis, faster but oscillatory.`,
+    poles: (p, A) => {
+      const wn = Math.sqrt(A.den[2]), z = A.den[1] / (2 * wn), mp = 100 * Math.exp(-z * Math.PI / Math.sqrt(1 - z * z));
+      return r`Poles \(${n(A.re)}\pm j${n(A.im)}\): \(\zeta=${n(z, 3)}\), \(\omega_n=${n(wn, 3)}\) rad/s. Expect about ${n(mp, 2)}% overshoot and settling in about \(4/${n(-A.re)}=${n(-4 / A.re, 3)}\) s (Day 3's formulas). The step response shows exactly that.`;
+    },
+    dc: (p, A) => r`\(T(0)=${n(A.dc)}\): the output settles at ${n(100 * A.dc, 3)}% of the command, a ${n(100 * (1 - A.dc), 3)}% steady-state error. That is the cost of the inner loop: it removed the integrator.
+      More forward gain shrinks the error but lowers \(\zeta\) (more overshoot). That accuracy-versus-damping trade is exactly what compensators (Days 9 and 10) are built to escape.`,
+  },
+
   steps: [
     {
       id: 'inner', title: '(a) Reduce the inner loop',

@@ -35,6 +35,22 @@ export default {
     + r`<p><b>(a)</b> Find \(T(s)\), \(\zeta\), \(\omega_n\) and the closed-loop poles. <b>(b)</b> Find the percent overshoot \(M_p\), the peak time \(t_p\) and the 2% settling time \(t_s\).
       <b>(c)</b> Find \(c(t)\) for a unit step \(r(t)\). <b>(d)</b> Find the steady-state \(c(t)\) for \(r(t)=${p.Ain}\sin(${p.w}t)\).</p>`,
 
+  intro: r`Most control specs are written for a second-order system: overshoot, peak time, settling time.
+    Any closed loop whose dominant poles are a complex pair behaves like one. This level ties each spec to a pole coordinate;
+    Days 8 and 9 run it backwards (spec, then target poles, then the controller that puts them there).`,
+  insights: {
+    T: r`The closed loop is a standard second-order system with no zeros, so every spec follows from just two numbers.`,
+    zw: (p, A) => r`\(\zeta=${n(A.zeta)}\): ${A.zeta < 0.5 ? 'lightly damped, expect noticeable ringing' : A.zeta < 0.75 ? 'moderately damped (0.707 is the classic fast-with-little-overshoot choice)' : 'well damped, little or no overshoot'}. \(\omega_n=${n(A.wn)}\) rad/s sets the speed: doubling it halves every time without changing the shape.`,
+    poles: (p, A) => r`The poles sit at radius \(\omega_n=${n(A.wn)}\) on the line \(\theta=${n(A.theta)}^\circ\) from the negative real axis. In design you choose this point first, then find the controller that puts a pole there (Days 8 and 9).`,
+    Mp: (p, A) => r`${n(A.Mp, 3)}% overshoot depends on \(\zeta\) only. A spec like "overshoot below 10%" is really a spec on \(\zeta\) (at least 0.59), which is a spec on the <i>angle</i> of the poles.`,
+    tp: (p, A) => r`The first peak arrives at ${n(A.tp, 3)} s, set by \(\omega_d\), the height of the poles above the axis. Taller poles, faster peaks.`,
+    ts: (p, A) => r`${n(A.ts, 3)} s to stay within 2%, set by \(\zeta\omega_n\), the distance of the poles from the \(j\omega\) axis. A settling-time spec is a vertical line on the \(s\)-plane: the poles must sit to its left.`,
+    ct: (p, A) => r`The envelope \(e^{-${n(-A.re)}t}\) is the real part of the poles at work; the sine inside is the imaginary part. Every feature of the curve maps back to a pole coordinate.`,
+    sin: (p, A) => (Math.abs(p.w - A.wn) < 1e-9
+      ? r`At \(\omega=\omega_n\) the phase is always \(-90^\circ\) and the gain is \(1/(2\zeta)=${n(A.mag)}\): this is where the resonance sits. Sweeping \(\omega\) gives the frequency response: the Bode plot of Day 10 is this calculation done for every \(\omega\).`
+      : r`At \(\omega=${p.w}\) the loop passes the sine with gain ${n(A.mag)} and a \(${n(-A.outPh)}^\circ\) lag. Sweeping \(\omega\) gives the frequency response: the Bode plot of Day 10 is this calculation done for every \(\omega\).`),
+  },
+
   steps: [
     {
       id: 'T', title: '(a) Closed-loop transfer function',

@@ -66,10 +66,22 @@ export default {
   readout: ctx => 'text under the sliders',  // optional
   controlsNote: 'What to try with the sliders.',
   remember: [r`One line per thing worth memorising, TeX allowed: \(K_v=\lim sG\).`],
+  intro: r`Why this problem exists: what the system is, what goes wrong with it, and which method fixes it.`,
+  insights: { Kv: (p, A) => r`What the answer means for the design, with the player's numbers: \(K_v=${n(A.Kv)}\) sets the ramp lag.` },
 };
 ```
 
 `p` is the numbers of this play (PDF or remix). `A` is `solve(p)`. Almost every text field can be a string or a function `(p, A) => string`. Text is HTML; inline TeX goes in `\( \)`, display TeX in `\[ \]`.
+
+### Why this problem, and what each answer means
+
+Every level has an `intro` (shown at the top of the problem card as "Why this problem") and an `insights` map with one entry per step id
+(shown under the finished step as "What this means for the design"). The self-test fails a level that is missing either.
+
+- The intro says what the system is, what goes wrong with it (too slow, inaccurate, unstable, off the spec), and which tool fixes it and why that tool.
+- An insight turns the number just found into a design fact, with this play's numbers: not "Kp = ∞" but "the step error is zero: position commands are tracked perfectly";
+  not "PM = 22.5°" but "far too little: expect heavy overshoot". Say what it costs or what comes next when that is the point.
+- Be exact. An insight that sounds right but is not (type 1 does not mean unstable) is worse than none.
 
 ### Steps
 

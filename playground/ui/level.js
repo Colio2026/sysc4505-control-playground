@@ -185,6 +185,9 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     }).join(' · ');
   }
 
+  // The step answered most recently: its "what this means" is highlighted.
+  const freshStep = () => run.steps.map(s => s.done && !s.skipped).lastIndexOf(true);
+
   function stepHtml(step, k) {
     const st = run.steps[k], fs = formulasOf(step);
     if (st.skipped) return '';                       // the other method's step (Day 9: zero given / bisector)
@@ -194,7 +197,8 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
       return `<details class="card step done" data-step="${k}"${k === lastShown ? ' open' : ''}>
         <summary><div class="head"><span class="num">✓</span><h3>${title}</h3></div>
         <div class="ans">${answerSummary(step, st)}${st.revealed ? ' <span class="warn">(shown)</span>' : ''}</div>
-        ${step.draws ? `<div class="drew">▸ ${H(step.draws)}</div>` : ''}</summary>
+        ${step.draws ? `<div class="drew">▸ ${H(step.draws)}</div>` : ''}
+        ${level.insights?.[step.id] ? `<div class="means${k === freshStep() ? ' fresh' : ''}"><span class="means-h">What this means for the design</span>${H(level.insights[step.id])}</div>` : ''}</summary>
         <div class="do">${H(step.do)}</div>${fs.map(formulaHtml).join('')}${deriv}
         <div class="working"><div class="lbl">Working</div>${H(step.working)}</div></details>`;
     }
@@ -243,7 +247,8 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   function renderLeft() {
     // Real-axis stretches start all off, so a toggle is never "empty".
     for (const f of graphFields()) if (f.type === 'segments' && raw[f.id] == null) raw[f.id] = H(f.cuts).concat([0]).map(() => false);
-    left.innerHTML =`<div class="card problem"><h3>The problem${run.seed === null ? '' : ' <span class="warn">· new numbers</span>'}</h3>${level.problem(run.p, run.A)}</div>`
+    const intro = level.intro ? `<div class="intro"><div class="lbl">Why this problem</div>${H(level.intro)}</div>` : '';
+    left.innerHTML = `<div class="card problem"><h3>The problem${run.seed === null ? '' : ' <span class="warn">· new numbers</span>'}</h3>${intro}${level.problem(run.p, run.A)}</div>`
       + level.steps.map(stepHtml).join('') + (run.finished ? finishHtml() : '');
     left.querySelectorAll('.buildhost').forEach(host => {
       const step = level.steps[run.i], seed = shuffle + run.i * 31 + (+host.dataset.fj || 0) * 7;

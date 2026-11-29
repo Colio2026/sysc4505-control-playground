@@ -46,6 +46,22 @@ export default {
     + r`<p>Sketch the root locus. Find <b>(a)</b> the centroid and angles of the asymptotes, <b>(b)</b> the breakaway point on the real axis and its \(K\),
       <b>(c)</b> the angle of departure from the upper complex pole, <b>(d)</b> the \(j\omega\)-axis crossing frequency and \(K\) (use Routh).</p>`,
 
+  intro: r`The root locus shows where the closed-loop poles go for <i>every</i> gain \(K\), in one picture.
+    With it you choose \(K\) by eye, see the gain where the loop goes unstable, and see when gain alone cannot reach the poles you want (that is Day 9's problem).
+    On the exam you sketch it from a handful of rules, without solving a single polynomial. Each fact you find here pins down one piece of the picture.`,
+  insights: {
+    poles: r`Four branches start here, one at each pole (\(K=0\)). With no zeros to end on, all four run off to infinity along asymptotes.`,
+    real: (p, A) => r`The stretch from \(-${p.a}\) to 0 is on the locus: for small \(K\) the two slow closed-loop poles are real, so the response has no overshoot at low gain.`,
+    centroid: (p, A) => r`All four asymptotes radiate from \(\sigma_a=${n(A.sigma)}\): far from the poles, the locus looks like four straight lines from this point.`,
+    angles: r`Two asymptotes climb at \(\pm45^\circ\) into the right half-plane: <b>at high enough gain this loop must go unstable.</b> The \(\pm135^\circ\) pair leads the other two poles safely away to the left.`,
+    dK: r`The roots of this polynomial are the candidate breakaway points. Only the one lying on the real-axis segment is a real breakaway.`,
+    break: (p, A) => r`Up to \(K=${n(A.Kb)}\) the dominant poles are real: no overshoot. Above it they become a complex pair: a faster response, paid for with overshoot. This \(K\) is the critically damped design.`,
+    depAngles: r`These are the protractor readings of the angle condition: together they decide which way the complex poles set off.`,
+    dep: (p, A) => r`The complex poles leave at \(${n(A.dep)}^\circ\): ${Math.cos(A.dep * Math.PI / 180) < 0 ? 'heading left, away from the \\(j\\omega\\) axis, so this pair stays well damped while the other pair goes unstable' : 'heading right, toward the \\(j\\omega\\) axis: this pair is the one to watch for instability'}.`,
+    cross: (p, A) => r`Above \(K=${n(A.Kc)}\) the closed loop oscillates at ${n(A.wc)} rad/s and then diverges. So the useful range is clear: between \(K=${n(A.Kb)}\) (critically damped) and \(K=${n(A.Kc)}\) (unstable), trading speed for overshoot.`,
+    sketch: r`With the sketch in hand you can pick any point on it and read off the gain that puts a pole there (Day 8), or see at a glance that no gain can reach the pole you want (Day 9).`,
+  },
+
   steps: [
     {
       id: 'poles', title: 'Mark the open-loop poles',

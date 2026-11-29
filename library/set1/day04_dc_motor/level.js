@@ -55,6 +55,19 @@ export default {
     <p><b>(a)</b> Write the armature (KVL) equation, the load torque equation and the two gear relations. <b>(b)</b> Write the state model with \(x_1=i_a\), \(x_2=\omega_{out}\).
     <b>(c)</b> Reduce to \(\Omega_{out}(s)/V_{in}(s)\). <b>(d)</b> Write the input/output differential equation.</p>`,
 
+  intro: r`The DC motor is the actuator in most of the course's examples (the position controller of notes p.36 is one).
+    Before you can design a controller you need its model. This level builds it from two physical laws, and shows that the gear ratio is a design choice, not just a mechanical detail.`,
+  insights: {
+    gears: r`Gears are a transformer for motion: \(N\) trades speed for torque with no loss of power. A small \(N\) lets a small, fast motor drive a big, slow load.`,
+    kvl: r`The back-emf term is negative feedback built into the motor: the faster it spins, the less current it draws. That is why a DC motor settles to a steady speed on its own.`,
+    torque: r`The motor torque reaches the load divided by \(N\). The load's inertia and friction are what any controller will have to fight.`,
+    x1: p => r`The current responds on the electrical time constant \(L_a/R=${n(p.La / p.R)}\) s, usually much faster than the mechanics.`,
+    x2: p => r`The speed responds on the mechanical time constant \(J/b=${n(p.J / p.b)}\) s. The two states are coupled: current makes torque (\(K_t/N\)), speed makes back-emf (\(K_b/N\)).`,
+    tf: r`A second-order plant with no integrator: driven by a voltage, the speed settles to a constant. Feed back <i>position</i> (the integral of speed) and it becomes the type 1 plant of Days 5 to 10.`,
+    ode: r`The same model as a differential equation: what you would simulate, or fit to a lab measurement.`,
+    num: (p, A) => r`\(\omega_{ss}=${n(A.wss)}\) rad/s for ${p.V} V. The slider shows the best ratio, \(N=\sqrt{K_tK_b/(bR)}=${n(A.Nbest)}\): with the gear ratio alone the designer can match motor to load before any controller is added.`,
+  },
+
   steps: [
     {
       id: 'gears', title: '(a) Gear relations',

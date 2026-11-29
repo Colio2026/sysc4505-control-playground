@@ -55,6 +55,8 @@ There is no build step, no linter and no Node on this machine. The app is plain 
 
 **Graphical first** (owner's decision, 2026-11-29). The exam is ruler, protractor and calculator, and the notes work graphically (p.42 test point and protractor, p.59 bisector, p.56 Bode paper). Root-locus and Bode steps are answered on the plot (`Pt`, `Dir`, `Segs`, `Sketch` in `kit.js`; checked in `engine/run.js` `judge`, sketches graded by `engine/sketch.js`), and numbers read off a plot take a `graph` tolerance tier (`GRAPH` in `kit.js`). Hints lead with the construction; algebra is the check. A new root-locus level should end with a freehand sketch.
 
+**Every answer teaches design** (owner's request, 2026-11-29). Each level has an `intro` ("Why this problem": the system, what goes wrong, which tool fixes it) and an `insights` entry for every step ("What this means for the design", using the play's numbers). The self-test enforces both.
+
 ## How answers are verified
 
 Three independent sources must agree, and the tests enforce each pair:

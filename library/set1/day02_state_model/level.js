@@ -46,6 +46,18 @@ export default {
   problem: p => diagram(p) + r`<p><b>(a)</b> Write the state equations, both as equations and in matrix form \(\dot{\mathbf x}=A\mathbf x+Be,\ y=C\mathbf x\).
     <b>(b)</b> Reduce the diagram to \(H(s)=Y(s)/E(s)\). <b>(c)</b> Find the poles. <b>(d)</b> For a unit step \(e(t)\), find \(y(t)\) using partial fractions.</p>`,
 
+  intro: r`A simulation diagram is how a system is built in an analog computer or a simulator: integrators, gains, a summing junction.
+    The state model is the same system as matrices (what MATLAB and modern controllers use), and the transfer function is the same system again in the \(s\)-domain.
+    Moving between the three without losing a sign is the skill; the step response by partial fractions then shows what each pole does in time.`,
+  insights: {
+    eq: r`These two first-order equations are the whole system. The minus signs on the feedback paths are what make it stable: they push the states back toward zero.`,
+    mats: r`\(A\) holds the dynamics (its eigenvalues will be the poles), \(B\) says where the input enters, \(C\) says what you measure. This is the form you would type into MATLAB as <span class="mono">ss(A,B,C,0)</span>.`,
+    H: p => r`The feedback gains ${p.a1} and ${p.a0} became the denominator coefficients directly: in this chain-of-integrators form you can read \(H(s)\) straight off the diagram. DC gain \(H(0)=${n(p.b0 / p.a0)}\).`,
+    poles: (p, A) => r`Two real poles, so no overshoot is possible. The slow one at \(${n(A.p1)}\) (time constant ${n(-1 / A.p1)} s) sets how long the response takes; the fast one at \(${n(A.p2)}\) dies out in ${n(A.p1 / A.p2, 2)} of that time.`,
+    pf: (p, A) => r`Each residue is the size of one mode: \(A=${n(A.rA)}\) is where the output ends up; \(B\) and \(C\) say how much of each exponential is mixed in at the start. The slow pole's term is the one you see longest.`,
+    yt: (p, A) => r`\(y(0)=0\) and \(y(\infty)=${n(A.yinf)}\): the residues are consistent. You have the exact response without simulating, and you can see which pole dominates it.`,
+  },
+
   steps: [
     {
       id: 'eq', title: '(a) Read the state equations off the diagram',

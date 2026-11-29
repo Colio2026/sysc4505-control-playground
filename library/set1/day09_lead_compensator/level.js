@@ -70,6 +70,23 @@ export default {
       Find <b>(a)</b> the desired poles, <b>(b)</b> the angle deficiency, <b>(c)</b> ${given(p) ? r`\(p\)` : r`\(z\) and \(p\)`}, <b>(d)</b> \(K_c\) from the magnitude condition,
       <b>(e)</b> the third closed-loop pole, <b>(f)</b> the new \(K_v\) and the old \(K_v\). Then sketch the compensated root locus.</p>`,
 
+  intro: (p, A) => r`With gain alone, the complex closed-loop poles of \(\dfrac{${p.Kg}}{s(s+${p.a})}\) are stuck on the vertical line \(\sigma=-${n(p.a / 2)}\): you can choose \(\zeta\) or \(\omega_n\), never both.
+    The spec (\(\zeta=${p.zeta},\ \omega_n=${p.wn}\)) asks for poles at \(${n(A.s1re)}\pm j${n(A.s1im)}\), which is off that line. <b>No gain can put them there.</b>
+    A lead compensator adds the missing angle so the root locus bends through the target.`,
+  insights: {
+    desired: (p, A) => r`This is the target. The gain-alone locus passes at \(\sigma=-${n(p.a / 2)}\), not through \(\sigma=${n(A.s1re)}\): the plant alone cannot meet the spec.`,
+    plantAngle: (p, A) => r`\(\angle G(s_1)=${n(A.angG)}^\circ\), not \(-180^\circ\): the angle condition fails. That is the precise meaning of "no gain can put a pole here".`,
+    phi: (p, A) => r`The compensator must add \(+${n(A.phi)}^\circ\) at \(s_1\). A zero closer to the origin than its pole adds positive angle: that is why it is called a <i>lead</i>.`,
+    zeroAngle: (p, A) => r`The zero contributes \(+${n(A.thz)}^\circ\); the pole may take back only \(${n(A.thp)}^\circ\), so the net is the \(+${n(A.phi)}^\circ\) you need.`,
+    pole: (p, A) => r`With the pole at \(-${n(A.pp)}\) the angles at \(s_1\) add to \(-180^\circ\): <b>the compensated locus now passes through the target.</b>`,
+    bisect: r`The bisector is the axis the zero and pole are placed symmetrically about. It keeps them as close together as the geometry allows, which keeps the extra gain the compensator needs small.`,
+    bzp: (p, A) => r`Zero at \(-${n(A.z)}\), pole at \(-${n(A.pp)}\): between them they add exactly \(${n(A.phi)}^\circ\) at \(s_1\), so the locus bends through the target.`,
+    Kc: (p, A) => r`\(K_c=${n(A.Kc)}\) puts the closed-loop pair exactly at the spec, \(\zeta=${p.zeta}\) and \(\omega_n=${p.wn}\). The step response shows it: the same damping as before, much faster.`,
+    third: (p, A) => r`The third pole at \(${n(A.third)}\) sits near the zero at \(-${n(A.z)}\), so their effects nearly cancel: the response stays close to second order, with a little extra overshoot.`,
+    Kv: (p, A) => r`\(K_v\) went from ${n(A.KvOld)} to ${n(A.KvNew)}: the lead made the loop faster <i>and</i> cut the ramp error by ${n(A.KvNew / A.KvOld, 2)}×. If \(K_v\) were still too small, a lag would be added on top (lead-lag).`,
+    sketch: r`The compensated locus passes through \(s_1\): the design is proven on the same picture the exam asks you to draw.`,
+  },
+
   steps: [
     {
       id: 'desired', title: '(a) Desired closed-loop poles',

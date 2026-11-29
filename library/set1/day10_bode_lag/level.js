@@ -55,6 +55,23 @@ export default {
       Use a \(5^\circ\) allowance and put the zero one decade below the new gain crossover. Find the new \(\omega_{gc}\), \(\beta=z/p\), \(z\) and \(p\).</p>
       <p><b>(d)</b> Find the compensated PM and GM.</p>`,
 
+  intro: (p, A) => r`Two specs: a ramp error (\(K_v=${p.Kv}\)) and a phase margin of at least \(${p.PM}^\circ\).
+    The gain that meets \(K_v\) leaves only about \(${n(A.pm, 2)}^\circ\) of phase margin, so the loop is far too oscillatory.
+    A lag compensator keeps the low-frequency gain (so \(K_v\) is untouched) and lowers the gain around crossover, where the phase is better. Everything is read off the Bode plot, as on graph paper.`,
+  insights: {
+    K: (p, A) => r`\(K=${A.K}\) meets the \(K_v\) spec. Whatever comes next must leave the low-frequency gain alone, or the ramp error comes back.`,
+    corners: r`The straight lines give the shape at a glance: \(-20\) dB/dec at low frequency (the integrator, which is what gives \(K_v\)), steeper after each corner.`,
+    wgc: (p, A) => r`The loop gain is 1 at ${n(A.wgc)} rad/s. That is roughly the closed-loop bandwidth, so it sets how fast the response is.`,
+    pm: (p, A) => r`PM = \(${n(A.pm)}^\circ\): where the gain is 1, the phase is only \(${n(A.pm)}^\circ\) away from \(-180^\circ\). Far too little: by the rule of thumb \(\zeta\approx PM/100\approx${n(A.pm / 100, 2)}\), so expect heavy overshoot, as the step response shows.`,
+    wpc: (p, A) => r`At ${n(A.wpc)} rad/s the phase reaches \(-180^\circ\): with gain 1 here the loop would oscillate at this frequency. Routh's auxiliary equation gives the same \(\omega\).`,
+    gm: (p, A) => r`GM = ${n(A.gm)} dB: the gain could rise ${n(Math.pow(10, A.gm / 20), 3)}× before instability. Routh agrees: \(K_{crit}/K=${n((p.p1 + p.p2) * p.p1 * p.p2 / A.K, 3)}\).`,
+    target: (p, A) => r`A lag adds no phase. The trick is to move the crossover down to a frequency where the plant <i>already</i> has \(${n(A.target)}^\circ\) of phase.`,
+    wNew: (p, A) => r`If the gain were 1 at ${n(A.wNew)} rad/s the phase margin would be \(${p.PM + 5}^\circ\). The crossover drops from ${n(A.wgc)} to ${n(A.wNew)} rad/s: the price of the extra damping is a slower response.`,
+    beta: (p, A) => r`The plant is ${n(A.betaDb)} dB too high there. The lag must pull the high frequencies down by \(\beta=${n(A.beta)}\) while leaving low frequencies alone, so \(K_v\) stays ${p.Kv}.`,
+    zp: (p, A) => r`Zero a decade below the new crossover, pole \(\beta\) times lower still: both sit far below crossover, so the lag's own phase lag there is only about \(${n(Math.atan(10 * A.beta) * 180 / Math.PI - Math.atan(10) * 180 / Math.PI, 2)}^\circ\), which the \(5^\circ\) allowance covers.`,
+    margC: (p, A) => r`PM \(${n(A.pmC)}^\circ\ge${p.PM}^\circ\) with \(K_v\) still ${p.Kv}: <b>both specs met.</b> The overshoot drops sharply; the response is slower because the crossover moved down.`,
+  },
+
   steps: [
     {
       id: 'K', title: '(a) Gain for the Kv spec',

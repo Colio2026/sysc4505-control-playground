@@ -46,6 +46,24 @@ export default {
     + r`<p><b>(b)</b> The input is the ramp \(r(t)=at\). Find \(k_i\) so that the steady-state error \(r(t)-c(t)\) is zero.</p>`
     + dg.loop({ pre: 'kᵢs + 1', blocks: [{ n: `${p.Kpl}`, d: `s(${p.tau}s+1)` }] }),
 
+  intro: r`A loop can be perfectly stable and still be <b>inaccurate</b>: it can settle at the wrong value, or chase a moving target and never catch it.
+    This level measures that steady-state error without simulating anything, straight from the open loop: count its integrators (the system type), take one limit (an error constant), read the error.
+    Part (b) then removes a ramp error with a block <i>outside</i> the loop, so stability is not touched at all.`,
+  insights: {
+    type: (p, A) => r`Type ${A.type}: one integrator in the loop. Before computing anything you already know the story: a constant command is followed with zero error, a ramp with a fixed lag, and a parabola is lost for good.`,
+    Kp: r`\(K_p=\infty\) means the step error is zero: the integrator keeps pushing as long as any error remains, so the only place the loop can settle is exactly on target. <b>Position commands are tracked perfectly.</b>
+      (This \(K_p\) is the position error <i>constant</i>, not the proportional gain of a PID controller. Same letter, different thing.)`,
+    Kv: (p, A) => r`\(K_v=${n(A.Kv)}\ \text{s}^{-1}\) is the loop's "speed gain": the bigger it is, the smaller the lag when following a ramp. It is set by the loop gain, so doubling the gain halves the ramp error, as long as the loop stays stable (Day 6 says how far you can push it).`,
+    Ka: r`\(K_a=0\): a type 1 loop cannot keep up with an accelerating command. Following a parabola would need a second integrator (type 2).`,
+    essStep: r`Zero step error confirmed: the output lands exactly on a constant command. For a positioning system (a motor turning to an angle) that is the property you want.`,
+    essRamp: (p, A) => r`A ramp of slope ${n(p.A)} is followed at the same slope, but always ${n(A.essRamp)} behind. If the spec demanded less lag, you would raise \(K_v\): more gain, or a lag compensator that adds low-frequency gain without hurting stability (Day 10).`,
+    essPara: r`The error grows without bound: this loop cannot follow an accelerating target. That is a hard limit of the system type, not something a gain can fix.`,
+    bT: r`The block \(k_is+1\) sits <i>outside</i> the loop: it shapes the input, not the closed-loop poles. Stability, damping and settling time stay exactly as they were.`,
+    essB0: (p, A) => r`Without the block the ramp lag is \(1/K_v=${n(A.essB0)}\) per unit of slope: the ordinary type 1 lag you found in part (a), in a new loop.`,
+    ki: (p, A) => r`\(k_i=${n(A.ki)}\) s feeds forward exactly the extra input the loop needs to keep pace with the ramp: <b>zero ramp error without touching stability.</b>
+      Feedforward fixes tracking of a known command; feedback is still what fights disturbances and model errors.`,
+  },
+
   steps: [
     {
       id: 'type', title: 'Find the system type',

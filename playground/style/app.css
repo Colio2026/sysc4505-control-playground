@@ -154,3 +154,11 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .fcard.locked .body{filter:blur(6px);user-select:none}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;z-index:9;max-width:90vw}
 #toast.on{opacity:1;transform:translateX(-50%)}
+
+/* "Why this problem" and "What this means for the design" */
+.intro{background:color-mix(in srgb,var(--a) 8%,var(--bg));border-left:3px solid var(--a);border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14px}
+.intro .lbl{font-size:12px;font-weight:700;color:var(--a);margin:0 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.step.done .means{font-size:13px;line-height:1.5;margin:6px 0 0 36px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--c) 7%,var(--bg));color:var(--ink)}
+.step.done .means .means-h{display:block;font-weight:700;font-size:11px;color:var(--c);text-transform:uppercase;letter-spacing:.04em;margin-bottom:1px}
+.step.done .means.fresh{background:color-mix(in srgb,var(--c) 16%,var(--bg));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent);animation:fresh 1.2s ease-out}
+@keyframes fresh{0%{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 40%,transparent)}100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}}

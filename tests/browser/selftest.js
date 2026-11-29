@@ -56,12 +56,19 @@ function checkSchema(level, where) {
     for (const grp of s.unordered || []) for (const id of grp) if (!fieldsOf(s).some(f => f.id === id)) fail(w, `unordered names unknown field ${id}`);
   });
   for (const c of level.controls || []) if (c.after && !stepIds.has(c.after)) fail(where, `control ${c.id} waits for unknown step ${c.after}`);
+  // Every level says why it exists, and every step says what its answer means for the design.
+  if (!level.intro) fail(where, 'missing intro ("Why this problem")');
+  for (const id of stepIds) if (!level.insights?.[id]) fail(where, `step ${id} has no insight ("What this means for the design")`);
+  for (const id of Object.keys(level.insights || {})) if (!stepIds.has(id)) fail(where, `insight for unknown step ${id}`);
   for (const pl of level.plots || []) if (!pl.id || !pl.title || !(pl.draw || pl.svg)) fail(where, `plot ${pl.id} needs id, title and draw or svg`);
 }
 
 function checkTexts(level, run, where) {
   const s = level.problem(run.p, run.A);
   if (typeof s !== 'string' || !s) fail(where, 'problem() gave nothing');
+  for (const [k, t] of [['intro', call(level.intro, run)], ...Object.entries(level.insights || {}).map(([id, v]) => [`insight ${id}`, call(v, run)])]) {
+    if (typeof t !== 'string' || !t || /undefined|NaN|Infinity/.test(t)) fail(where, `${k} text is broken: ${String(t).slice(0, 90)}`);
+  }
   level.steps.forEach((st, i) => {
     if (st.when && !st.when(run.p)) return;            // the other method's step
     for (const k of ['title', 'do', 'working', 'derivation', 'draws']) {

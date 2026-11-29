@@ -48,6 +48,19 @@ export default {
     + r`<p><b>(b)</b> Find the range of \(K\) for stability. What happens to the closed-loop poles at the upper limit?</p>`
     + dg.loop({ blocks: ['K', { n: `s − ${p.z}`, d: `(s+${p.a})(s²+${p.b}s+${p.c})` }] }),
 
+  intro: r`More gain makes a loop faster and more accurate (Day 5), but past some point it goes unstable.
+    Routh finds that exact gain, and the frequency the loop would oscillate at, without solving for a single pole.
+    Part (b) adds a zero in the right half-plane, which caps the usable gain far more severely: a plant that is hard to control no matter what.`,
+  insights: {
+    char: r`The closed-loop poles are the roots of this polynomial, and \(K\) only appears in the constant term. Turning the gain knob moves all three poles at once.`,
+    routh: r`The only entry that can change sign as \(K\) grows is the \(s^1\) row, \((c-K)/d\). That is where the stability limit will come from.`,
+    Kmax: (p, A) => r`Any gain between 0 and ${n(A.Kmax)} is stable. A real design sits well below the limit: the ratio \(K_{max}/K\) is the <b>gain margin</b> you will read off the Bode plot on Day 10.`,
+    w: (p, A) => r`At \(K=${n(A.Kmax)}\) the loop oscillates by itself at ${n(A.w)} rad/s. That frequency is the Bode phase crossover (Day 10), and the Ziegler-Nichols ultimate-cycle test (notes p.52) measures exactly this gain and period on a real plant.`,
+    charB: (p, A) => r`The zero at \(s=+${p.z}\) puts a minus sign in front of \(K\) in the constant term: here more gain actively pushes the loop toward instability.`,
+    KmaxB: (p, A) => r`Only \(K<${n(A.KmaxB)}\) is stable. A right-half-plane zero limits the gain whatever you do with the poles; plants like this (non-minimum phase) are fundamentally harder to control.`,
+    poleB: r`The pole leaves through \(s=0\) along the real axis: the instability is a slow drift, not an oscillation. The zero constant term in the Routh array warned you: a root at the origin.`,
+  },
+
   steps: [
     {
       id: 'char', title: 'Write the characteristic equation',

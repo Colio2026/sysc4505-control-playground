@@ -45,6 +45,17 @@ export default {
     + r`<p>Sketch the root locus. Find the dominant closed-loop poles with \(\zeta=${p.zeta}\), and find their \(K\) graphically from the product of distances on the \(s\)-plane
       (as the final exam requires). Find the third closed-loop pole. Find the \(K\) and \(\omega\) where the locus crosses the \(j\omega\) axis.</p>`,
 
+  intro: p => r`The spec is \(\zeta=${p.zeta}\) (about ${n(100 * Math.exp(-p.zeta * Math.PI / Math.sqrt(1 - p.zeta * p.zeta)), 2)}% overshoot). Which gain gives it?
+    The answer is wherever the root locus crosses the \(\zeta\) line, and the exam wants it found the way the notes do it (p.42): a test point, a protractor for the angles, a ruler for the gain.`,
+  insights: {
+    sketch: r`The locus shows the dominant pair sweeping through every damping ratio as \(K\) grows. Somewhere on it is exactly the \(\zeta\) you want.`,
+    zline: p => r`Every point on this line has \(\zeta=${p.zeta}\), so about ${n(100 * Math.exp(-p.zeta * Math.PI / Math.sqrt(1 - p.zeta * p.zeta)), 2)}% overshoot. Where the locus crosses it is the design point.`,
+    probe: (p, A) => r`\(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\) is the only pole position with this \(\zeta\) the loop can reach: \(\omega_n=${n(A.r)}\) rad/s, settling in about \(4/${n(-A.s1re)}=${n(4 / -A.s1re, 3)}\) s.`,
+    dist: (p, A) => r`\(K=${n(A.K)}\) is the design gain: the loop now has exactly \(\zeta=${p.zeta}\). If a ramp spec comes up, \(K_v=K/(${p.p1}\cdot${p.p2})=${n(A.K / (p.p1 * p.p2), 3)}\).`,
+    third: (p, A) => r`The third pole at \(${n(A.third)}\) is ${n(Math.abs(A.third / A.s1re), 2)}× further left than the pair: it dies out quickly, so the second-order specs hold. This is the dominant-pole assumption, checked.`,
+    cross: (p, A) => r`Gain margin ${n(A.Kc / A.K, 3)}: the gain could grow ${n(A.Kc / A.K, 3)}-fold (${n(20 * Math.log10(A.Kc / A.K), 3)} dB) before the loop goes unstable. That is how robust the design is.`,
+  },
+
   steps: [
     {
       id: 'sketch', title: 'Sketch the root locus',
