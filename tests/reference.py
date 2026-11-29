@@ -236,3 +236,22 @@ REFERENCE = {
     "set1/day01": day01, "set1/day02": day02, "set1/day03": day03, "set1/day04": day04, "set1/day05": day05,
     "set1/day06": day06, "set1/day07": day07, "set1/day08": day08, "set1/day09": day09, "set1/day10": day10,
 }
+
+
+def bisector_example():
+    """Notes p.59-61: lead by the bisector method for 4/(s(s+2)), zeta 0.5, wn 4. Computed by intersecting lines, in numpy."""
+    s1 = np.array([-2.0, 2.0 * math.sqrt(3)])
+    phi = math.degrees(np.angle(complex(*s1))) + math.degrees(np.angle(complex(*s1) + 2)) - 180     # angle deficiency
+    to_origin = -s1 / np.linalg.norm(s1)
+    left = np.array([-1.0, 0.0])
+    bis = (to_origin + left) / np.linalg.norm(to_origin + left)                                     # unit bisector
+    def rotate(u, deg):
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        return np.array([c * u[0] - s * u[1], s * u[0] + c * u[1]])
+    def on_axis(u):                                                                                  # where s1 + t u meets Im = 0
+        return s1[0] + (-s1[1] / u[1]) * u[0]
+    z = -on_axis(rotate(bis, +phi / 2))       # rotate toward the origin line
+    p = -on_axis(rotate(bis, -phi / 2))
+    s = complex(*s1)
+    K = abs(s) * abs(s + 2) * abs(s + p) / (4 * abs(s + z))
+    return {"phi": phi, "z": z, "pp": p, "Kc": K}

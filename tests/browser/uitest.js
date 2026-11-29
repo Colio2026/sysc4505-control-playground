@@ -206,6 +206,38 @@ async function main() {
     expect(/product of distances/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
   });
 
+  await test('Day 9 (zero given): the pole is placed with the protractor at s₁', async () => {
+    await open('/level/set1/day09?auto=4');
+    const sp = await plotOf('sp');
+    sp.click(-5.6, 0.4);
+    const out = sp.card.querySelector('.measureout').textContent;
+    expect(/σ = −5\.6/.test(out) && /protractor: 3\d\.\d°/.test(out), `placing the pole said "${out}"`);
+    await check();
+    expect(/Kc from the magnitude/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
+  await test('Day 9 (bisector method): drag the bisector, then place zero and pole', async () => {
+    const lvl = (await import('/library/set1/day09_lead_compensator/level.js')).default;
+    const { startRun } = await import('/playground/engine/run.js');
+    let seed = 0, run;
+    do { run = startRun(lvl, { seed: ++seed }); } while (run.p.method !== 'bisector' && seed < 50);
+    const A = run.A, s1 = [A.s1re, A.s1im], g = A.bis * Math.PI / 180;
+    await open(`/level/set1/day09?seed=${seed}&auto=3`);
+    const sp = await plotOf('sp');
+    expect(/Bisect/.test(curTitle()), `seed ${seed} is on "${curTitle()}"`);
+    sp.drag([s1, [s1[0] + Math.cos(g), s1[1] + Math.sin(g)], [s1[0] + 2 * Math.cos(g), s1[1] + 2 * Math.sin(g)]]);
+    await check();
+    expect(/Zero and pole/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+    click($('.step.cur [data-pick="bz"]')); sp.click(-A.pp, 0);       // zero and pole swapped on purpose
+    click($('.step.cur [data-pick="bp"]')); sp.click(-A.z, 0);
+    await check();
+    expect(/swapped/.test(feedback()), `swapping them got "${feedback()}"`);
+    click($('.step.cur [data-pick="bz"]')); sp.click(-A.z, 0);
+    click($('.step.cur [data-pick="bp"]')); sp.click(-A.pp, 0);
+    await check();
+    expect(/Kc from the magnitude/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
   await test('Day 8: Learn gauges show ∠G before K is found, and K only after', async () => {
     await open('/level/set1/day08?auto=3');
     let sp = await plotOf('sp');

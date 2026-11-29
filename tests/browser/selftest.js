@@ -9,7 +9,7 @@ import { formulasOf, blanksOf, fullTex } from '/playground/engine/formula.js';
 import { parseValue } from '/playground/engine/parse.js';
 import { scoreSketch } from '/playground/engine/sketch.js';
 
-const fails = [], answers = {}, keys = {}, counts = { levels: 0, steps: 0, formulas: 0, remixes: 0, draws: 0 };
+const fails = [], answers = {}, keys = {}, examples = {}, counts = { levels: 0, steps: 0, formulas: 0, remixes: 0, draws: 0 };
 const fail = (where, msg) => fails.push(`${where}: ${msg}`);
 const call = (v, run) => (typeof v === 'function' ? v(run.p, run.A) : v);
 // The PDF key is rounded to 3 or 4 figures.
@@ -47,7 +47,7 @@ function checkSchema(level, where) {
       if (GRAPHICAL.has(f.type)) {
         const pl = (level.plots || []).find(p => p.id === f.plot);
         if (!pl || pl.svg) fail(w, `plot answer ${f.id} names no canvas plot (plot: ${f.plot})`);
-        if (f.type === 'point' && f.tol?.r == null && f.tol?.xrel == null) fail(w, `point ${f.id} needs tol.r (or tol.xrel on a log axis)`);
+        if (f.type === 'point' && typeof f.tol !== 'function' && f.tol?.r == null && f.tol?.xrel == null) fail(w, `point ${f.id} needs tol.r (or tol.xrel on a log axis)`);
         if (f.type === 'dir' && typeof f.anchor !== 'function') fail(w, `dir ${f.id} needs anchor()`);
         if (f.type === 'segments' && typeof f.cuts !== 'function') fail(w, `segments ${f.id} needs cuts()`);
         if (f.type === 'sketch' && typeof f.view !== 'function') fail(w, `sketch ${f.id} needs view()`);
@@ -91,8 +91,8 @@ function wrongAnswers(run, step) {
   const r = rightAnswers(run, step), f = fieldsOf(step)[0], a = r[f.id];
   if (f.type === 'choice') r[f.id] = (a + 1) % f.options.length;
   else if (f.type === 'point') {
-    const d = 10 * (f.tol?.r ?? 0.05) + 1;
-    r[f.id] = f.compare === 'x' && f.tol?.xrel ? [a[0] * 3, a[1]] : [a[0] + d, a[1] + d];
+    const tol = typeof f.tol === 'function' ? f.tol(run.p, run.A) : f.tol || {}, d = 10 * (tol.r ?? 0.05) + 1;
+    r[f.id] = f.compare === 'x' && tol.xrel ? [a[0] * 3, a[1]] : [a[0] + d, a[1] + d];
   } else if (f.type === 'dir') r[f.id] = a + 90;
   else if (f.type === 'segments') r[f.id] = a.map((b, i) => (i === a.findIndex(Boolean) ? !b : !!b));
   else if (f.type === 'sketch') {
@@ -122,6 +122,7 @@ function checkSketchGrader() {
 function checkExamples(level, where) {
   for (const ex of level.examples || []) {
     const A = level.solve(ex.params);
+    examples[`${where} ${ex.source}`] = Object.fromEntries(Object.keys(ex.expect).map(k => [k, A[k]]));
     for (const [k, want] of Object.entries(ex.expect)) {
       const got = A[k], tol = Math.max(0.02, 0.02 * Math.abs(want));
       if (!(typeof got === 'number' && Math.abs(got - want) <= tol)) fail(where, `example (${ex.source}) ${k}: computed ${got}, the notes say ${want}`);
@@ -234,7 +235,7 @@ async function main() {
       } catch (e) { fail(where, `threw: ${e.stack || e}`); }
     }
   }
-  return { ok: fails.length === 0, counts, failures: fails.slice(0, 80), answers, keys };
+  return { ok: fails.length === 0, counts, failures: fails.slice(0, 80), answers, keys, examples };
 }
 
 const safe = (k, v) => (typeof v === 'number' && !isFinite(v) ? (Number.isNaN(v) ? 'nan' : v > 0 ? 'inf' : '-inf') : v);

@@ -126,7 +126,7 @@ const wrapDeg = (x, m = 360) => ((x % m) + m * 1.5) % m - m / 2;
 
 // Does one answer match? true (exact), 'graph' (within graph-paper precision only) or false. sketch also returns its grade.
 function judge(run, f, val, ans) {
-  const tol = f.tol || {};
+  const tol = call(f.tol, run) || {};               // a tolerance may scale with the problem: (p, A) => ({r: ...})
   switch (f.type) {
     case 'choice': return val === ans;
     case 'point': {

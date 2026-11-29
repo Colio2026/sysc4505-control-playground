@@ -68,3 +68,9 @@ def selftest(port) -> dict:
 def uitest(port) -> dict:
     """tests/browser/ui.html: the real app driven by clicks and typing."""
     return _page_result(port, "ui.html", 240_000)
+
+
+@pytest.fixture(scope="session")
+def selftest_level_examples(selftest) -> dict:
+    """The app's values for the Day 9 bisector example (notes p.60-61)."""
+    return selftest["examples"]["set1/day09 notes p.60-61"]

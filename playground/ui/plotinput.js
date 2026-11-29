@@ -205,7 +205,10 @@ export function attachPlotInput(card, pl, api) {
   function answerText(field, value) {
     if (field.type === 'point') {
       if (!Array.isArray(value)) return 'Click on the plot to place it. Drag to adjust; arrow keys nudge it.';
-      const k = field.compare === 'x' ? `ω = ${fmt(value[0])}` : field.compare === 'y' ? (pl.hover === 'bode-ph' ? `${value[1].toFixed(1)}°` : pl.hover === 'bode-mag' ? `${value[1].toFixed(2)} dB` : fmt(value[1])) : `s = ${cplx(value[0], value[1])}`;
+      const bode = (pl.hover || '').startsWith('bode');
+      const k = field.compare === 'x' ? `${bode ? 'ω' : 'σ'} = ${fmt(value[0])}${bode ? ' rad/s' : ''}`
+        : field.compare === 'y' ? (pl.hover === 'bode-ph' ? `${value[1].toFixed(1)}°` : pl.hover === 'bode-mag' ? `${value[1].toFixed(2)} dB` : fmt(value[1]))
+          : `s = ${cplx(value[0], value[1])}`;
       const pr = protractorAngle(field, value);
       return `Placed: <b>${k}</b>${pr == null ? '' : ` · protractor: <b>${pr.toFixed(1)}°</b> from the reference line`}`;
     }
