@@ -1,19 +1,51 @@
 // The level screen: the problem, the step cards on the left, the plots your answers build on the right.
 import {
   startRun, submitStep, submitFormula, submitBuild, takeHint, reveal, pendingFormula, fieldsOf, answerOf,
-  totals, drawContext, controlOpen, controlValue, controlRange,
+  totals, drawContext, controlOpen, controlValue, controlRange, GRAPHICAL, gaugesOpen, rightRaw,
 } from '../engine/run.js';
 import { formulasOf, fullTex, formulaKey, blanksOf } from '../engine/formula.js';
 import * as progress from '../engine/progress.js';
 import { mountBuilder } from './builder.js';
+import { attachPlotInput } from './plotinput.js';
 import { esc, typeset, toast, starsHtml } from './util.js';
-import { nt, css } from '../kit.js';
+import { nt } from '../kit.js';
 
 export function showLevel(root, { setId, set, entry, level, next, config, query }) {
   const key = `${setId}/${entry.id}`;
-  let run, raw = {}, armShow = false, lastShown = -1, shuffle = 1;
-  const frames = {}, measure = {};
+  let run, raw = {}, armShow = false, lastShown = -1, shuffle = 1, pickSel = null;
+  const frames = {}, inputs = {};
   const H = v => (typeof v === 'function' ? v(run.p, run.A) : v ?? '');
+  const plotTitle = id => (level.plots.find(p => p.id === id) || {}).title || 'plot';
+
+  // The plot answers the current step is waiting for, and which one a plot's clicks go to.
+  const graphFields = () => (run.finished || pendingFormula(run) >= 0 ? [] : fieldsOf(level.steps[run.i]).filter(f => GRAPHICAL.has(f.type)));
+  function activeFor(plotId) {
+    const fs = graphFields().filter(f => f.plot === plotId);
+    if (!fs.length) return null;
+    const f = fs.find(x => x.id === pickSel) || fs.find(x => raw[x.id] == null) || fs[0];
+    return { field: f, value: raw[f.id] };
+  }
+
+  // How an answer reads in a step card: typed numbers, choices and plot answers alike.
+  function fmtAnswer(f, val) {
+    const unit = f.unit ? ` ${H(f.unit)}` : '';
+    switch (f.type) {
+      case 'choice': return esc(f.options[val]);
+      case 'point': {
+        if (f.compare === 'x') return nt(val[0]) + unit;
+        if (f.compare === 'y') return nt(val[1]) + unit;
+        return Math.abs(val[1]) < 1e-9 ? nt(val[0]) : `${nt(val[0])} ${val[1] < 0 ? '−' : '+'} j${nt(Math.abs(val[1]))}`;
+      }
+      case 'dir': return `${nt(val)}°`;
+      case 'segments': {
+        const cuts = H(f.cuts), ends = ['−∞', ...cuts.map(c => nt(c)), '+∞'];
+        const on = val.map((b, k) => (b ? `${ends[k]} to ${ends[k + 1]}` : null)).filter(Boolean);
+        return on.length ? on.join(', ') : 'none';
+      }
+      case 'sketch': return 'sketched';
+      default: return nt(val) + unit;
+    }
+  }
 
   root.innerHTML = `
     <div class="lvhead">
@@ -33,14 +65,30 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   // ---------- right column: plots and sliders ----------
   function buildRight() {
     right.innerHTML = level.plots.map(pl => `
-      <div class="card plotcard" data-plot="${pl.id}"><h3>${pl.title}</h3>
+      <div class="card plotcard" data-plot="${pl.id}"><div class="plothead"><h3>${pl.title}</h3>${pl.svg ? '' : '<div class="plotbar" hidden></div>'}</div>
         ${pl.svg ? '<div class="svgbox"></div>'
-    : `<div style="position:relative"><canvas class="main" height="${pl.h || 260}"></canvas>${pl.measure ? '<canvas class="measure" style="position:absolute;inset:0;background:none"></canvas>' : ''}</div>`}
-        ${pl.measure ? '<div class="measureout">Ruler and protractor: drag from one point to another. It snaps to marked points.</div>' : ''}
+    : `<div class="plotwrap"><canvas class="main" height="${pl.h || 260}"></canvas><canvas class="over" tabindex="0"></canvas></div>
+        <div class="hoverout"></div><div class="measureout"></div>`}
         ${pl.legend ? `<div class="legend">${pl.legend.map(([c, t]) => `<span><i style="background:var(${c})"></i>${t}</span>`).join('')}</div>` : ''}
         ${pl.note ? `<div class="note">${pl.note}</div>` : ''}
       </div>`).join('') + '<div class="card" id="controls" hidden></div>';
-    level.plots.filter(pl => pl.measure).forEach(pl => attachMeasure(pl, right.querySelector(`[data-plot="${pl.id}"]`)));
+    for (const k of Object.keys(inputs)) delete inputs[k];
+    level.plots.filter(pl => !pl.svg).forEach(pl => {
+      inputs[pl.id] = attachPlotInput(right.querySelector(`[data-plot="${pl.id}"]`), pl, {
+        frame: () => frames[pl.id],
+        run: () => run,
+        ctx: () => drawContext(run),
+        active: () => activeFor(pl.id),
+        gauges: () => gaugesOpen(run, pl),
+        set: value => {
+          const act = activeFor(pl.id);
+          if (!act) return;
+          if (value === undefined) delete raw[act.field.id]; else raw[act.field.id] = value;
+          pickSel = act.field.id;
+          syncPicks(false);
+        },
+      });
+    });
     typeset(right);
   }
 
@@ -54,45 +102,28 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
           const cv = card.querySelector('canvas.main');
           frames[pl.id] = pl.draw(cv, c) || null;
           cv.plotFrame = frames[pl.id];   // lets the UI test find where a data point is on screen
-          if (pl.measure) drawMeasure(pl, card);
+          inputs[pl.id].draw();
         }
       } catch (e) { console.error(`plot ${pl.id}`, e); }
     }
   }
 
-  function attachMeasure(pl, card) {
-    const ov = card.querySelector('canvas.measure');
-    let drag = false;
-    const at = e => {
-      const f = frames[pl.id];
-      if (!f) return null;
-      const r = ov.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-      let best = null, bd = 13;
-      for (const s of f.snaps) { const d = Math.hypot(f.X(s[0]) - px, f.Y(s[1]) - py); if (d < bd) { bd = d; best = s; } }
-      if (best) return [best[0], best[1]];
-      return [f.invX(px), Math.abs(f.Y(0) - py) < 6 ? 0 : f.invY(py)];
-    };
-    ov.addEventListener('pointerdown', e => { const a = at(e); if (!a) return; drag = true; ov.setPointerCapture(e.pointerId); measure[pl.id] = { a, b: a }; drawMeasure(pl, card); });
-    ov.addEventListener('pointermove', e => { if (!drag) return; const b = at(e); if (b) { measure[pl.id].b = b; drawMeasure(pl, card); } });
-    ov.addEventListener('pointerup', () => { drag = false; });
+  // Refresh the "placed at ..." chips of the current step (and the overlays) without re-rendering the typed boxes.
+  function syncPicks(overlays = true) {
+    for (const f of graphFields()) {
+      const chip = left.querySelector(`.pickfld[data-f="${f.id}"]`);
+      if (!chip) continue;
+      chip.classList.toggle('sel', (activeFor(f.plot) || {}).field === f);
+      chip.querySelector('.pickval').innerHTML = pickText(f);
+    }
+    if (overlays) Object.values(inputs).forEach(i => i.draw());
   }
-
-  function drawMeasure(pl, card) {
-    const ov = card.querySelector('canvas.measure'), cv = card.querySelector('canvas.main'), f = frames[pl.id];
-    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-    ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px';
-    const g = ov.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const m = measure[pl.id];
-    if (!m || !f) return;
-    const [ax, ay] = m.a, [bx, by] = m.b, col = css('--d');
-    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(f.X(ax), f.Y(ay)); g.lineTo(f.X(bx), f.Y(by)); g.stroke();
-    g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(f.X(ax), f.Y(ay)); g.lineTo(f.X(ax) + 46, f.Y(ay)); g.stroke(); g.setLineDash([]);
-    [[ax, ay], [bx, by]].forEach(([x, y]) => { g.beginPath(); g.arc(f.X(x), f.Y(y), 3.5, 0, 7); g.fill(); });
-    const len = Math.hypot(bx - ax, by - ay), ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
-    card.querySelector('.measureout').innerHTML = len < 1e-9 ? 'Drag to a second point.'
-      : `from (${nt(ax, 3)}, ${nt(ay, 3)}) to (${nt(bx, 3)}, ${nt(by, 3)}): <b>length ${len.toFixed(3)}</b>, <b>angle ${ang.toFixed(1)}°</b> from the +real direction`;
+  function pickText(f) {
+    const v = raw[f.id], where = `on the plot “${esc(plotTitle(f.plot))}”`;
+    if (f.type === 'segments') { const n = (v || []).filter(Boolean).length; return `${n} stretch${n === 1 ? '' : 'es'} on · click the real axis ${where}`; }
+    if (f.type === 'sketch') return v && v.length ? `${v.length} stroke${v.length === 1 ? '' : 's'} drawn` : `draw ${where}`;
+    if (v == null) return `not placed yet · ${f.type === 'dir' ? 'drag' : 'click'} ${where}`;
+    return `<b>${fmtAnswer(f, v)}</b>`;
   }
 
   function renderControls() {
@@ -117,6 +148,10 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
 
   function fieldHtml(f) {
     const lab = H(f.label);
+    if (GRAPHICAL.has(f.type)) {
+      const verb = { point: 'Place', dir: 'Aim', segments: 'Toggle', sketch: 'Draw' }[f.type];
+      return `<div class="fld pickfld" data-f="${f.id}"><button type="button" data-pick="${f.id}">✎ ${lab || verb}</button><span class="pickval">${pickText(f)}</span></div>`;
+    }
     if (f.type === 'choice') {
       return `<label class="fld" data-f="${f.id}">${lab ? `<span>${lab}</span>` : ''}<select data-in="${f.id}"><option value="">choose…</option>${
         f.options.map((o, i) => `<option value="${i}"${String(raw[f.id]) === String(i) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
@@ -135,9 +170,13 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     return `<div class="gridbox${g.matrix ? ' matrix' : ''}">${g.label ? `<span>${H(g.label)}</span>` : ''}<div class="cells" style="grid-template-columns:repeat(${g.cols + (rows ? 1 : 0)},auto)">${cells}</div>${g.after ? `<span>${H(g.after)}</span>` : ''}</div>`;
   }
 
-  const valText = f => (f.type === 'choice' ? esc(f.options[answerOf(run, f)]) : nt(answerOf(run, f)) + (f.unit ? ` ${H(f.unit)}` : ''));
-  function answerSummary(step) {
+  function answerSummary(step, st) {
     if (step.build) return `\\(${fullTex(step.build.tex)}\\)`;
+    const valText = f => {
+      let s = fmtAnswer(f, answerOf(run, f));
+      if (st.graph && f.id in st.graph) s += ` <span class="ok">(yours ${fmtAnswer(f, st.values[f.id])}: graph-paper ✓)</span>`;
+      return s;
+    };
     return (step.fields || []).map(f => {
       if (f.group) return `${f.short ?? H(f.label) ?? ''} [${f.fields.map(c => (c.given != null ? H(c.given) : valText(c))).join(', ')}]`;
       const lab = f.short ?? H(f.label);
@@ -147,18 +186,20 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   function stepHtml(step, k) {
-    const st = run.steps[k], fs = formulasOf(step), title = H(step.title);
+    const st = run.steps[k], fs = formulasOf(step);
+    if (st.skipped) return '';                       // the other method's step (Day 9: zero given / bisector)
+    const title = H(step.title), num = run.steps.slice(0, k + 1).filter(s => !s.skipped).length;
     const deriv = step.derivation ? `<details class="deriv"><summary>Where this comes from</summary>${H(step.derivation)}</details>` : '';
     if (st.done) {
       return `<details class="card step done" data-step="${k}"${k === lastShown ? ' open' : ''}>
         <summary><div class="head"><span class="num">✓</span><h3>${title}</h3></div>
-        <div class="ans">${answerSummary(step)}${st.revealed ? ' <span class="warn">(shown)</span>' : ''}</div>
+        <div class="ans">${answerSummary(step, st)}${st.revealed ? ' <span class="warn">(shown)</span>' : ''}</div>
         ${step.draws ? `<div class="drew">▸ ${H(step.draws)}</div>` : ''}</summary>
         <div class="do">${H(step.do)}</div>${fs.map(formulaHtml).join('')}${deriv}
         <div class="working"><div class="lbl">Working</div>${H(step.working)}</div></details>`;
     }
     if (k !== run.i) {
-      return `<div class="card step locked"><div class="head"><span class="num">${k + 1}</span><h3>${run.mode === 'exam' ? 'What comes next? Hidden in Exam mode' : title}</h3></div></div>`;
+      return `<div class="card step locked"><div class="head"><span class="num">${num}</span><h3>${run.mode === 'exam' ? 'What comes next? Hidden in Exam mode' : title}</h3></div></div>`;
     }
     const pend = pendingFormula(run);
     let fhtml = '';
@@ -170,7 +211,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
       : `<div class="fields">${(step.fields || []).map(f => (f.group ? groupHtml(f) : fieldHtml(f))).join('')}</div>`;
     const nh = (step.hints || []).length, shown = (step.hints || []).slice(0, st.hints);
     return `<div class="card step cur" data-step="${k}">
-      <div class="head"><span class="num">${k + 1}</span><h3>${title}</h3></div>
+      <div class="head"><span class="num">${num}</span><h3>${title}</h3></div>
       <div class="do">${H(step.do)}</div>${fhtml}${run.mode === 'learn' ? deriv : ''}
       ${pend >= 0 ? '<p class="lockmsg">Exam mode: rebuild the formula from memory to unlock the answer boxes.</p>' : body}
       <div class="btns">${pend >= 0 || step.build ? '' : '<button class="go" data-act="check">Check</button>'}
@@ -200,7 +241,9 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   function renderLeft() {
-    left.innerHTML = `<div class="card problem"><h3>The problem${run.seed === null ? '' : ' <span class="warn">· new numbers</span>'}</h3>${level.problem(run.p, run.A)}</div>`
+    // Real-axis stretches start all off, so a toggle is never "empty".
+    for (const f of graphFields()) if (f.type === 'segments' && raw[f.id] == null) raw[f.id] = H(f.cuts).concat([0]).map(() => false);
+    left.innerHTML =`<div class="card problem"><h3>The problem${run.seed === null ? '' : ' <span class="warn">· new numbers</span>'}</h3>${level.problem(run.p, run.A)}</div>`
       + level.steps.map(stepHtml).join('') + (run.finished ? finishHtml() : '');
     left.querySelectorAll('.buildhost').forEach(host => {
       const step = level.steps[run.i], seed = shuffle + run.i * 31 + (+host.dataset.fj || 0) * 7;
@@ -208,17 +251,18 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
         mountBuilder(host, step.build, { seed, check: c => submitBuild(run, c), onDone: () => setTimeout(afterStep, 450) });
       } else {
         const j = +host.dataset.fj, f = formulasOf(step)[j];
-        mountBuilder(host, f, { seed, check: c => submitFormula(run, j, c), onDone: () => { progress.recordFormula(formulaKey(f)); setTimeout(renderLeft, 450); } });
+        mountBuilder(host, f, { seed, check: c => submitFormula(run, j, c), onDone: () => { progress.recordFormula(formulaKey(f)); setTimeout(() => { renderLeft(); syncPicks(); }, 450); } });
       }
     });
     typeset(left);
   }
 
   function afterStep() {
-    const step = level.steps[run.i - 1];
-    raw = {}; armShow = false;
+    const k = run.steps.map(s => s.done && !s.skipped).lastIndexOf(true), step = level.steps[k], st = run.steps[k];
+    raw = {}; armShow = false; pickSel = null;
     if (run.finished) progress.recordLevel(key, run.stars);
-    toast(`✓ ${H(step.draws) || 'Correct'}`);
+    const g = Object.keys(st.graph || {});
+    toast(`✓ ${H(step.draws) || 'Correct'}${g.length ? ' <span style="opacity:.75">(graph-paper precision: exact values in the step card)</span>' : ''}`);
     renderLeft(); redraw(); renderControls();
     right.querySelectorAll('.plotcard').forEach(c => {
       if (step.pulse && !step.pulse.includes(c.dataset.plot)) return;
@@ -233,7 +277,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     if (res.ok) { afterStep(); return; }
     left.querySelectorAll('.step.cur .fld').forEach(l => {
       const id = l.dataset.f;
-      l.classList.toggle('good', res.results[id] === true);
+      l.classList.toggle('good', !!res.results[id]);
       l.classList.toggle('wrong', res.results[id] === false || (res.missing || []).includes(id));
     });
     const fb = left.querySelector('.step.cur .feedback');
@@ -245,6 +289,14 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   left.addEventListener('change', e => { if (e.target.dataset.in) raw[e.target.dataset.in] = e.target.value; });
   left.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.in) { e.preventDefault(); doCheck(); } });
   left.addEventListener('click', e => {
+    const pk = e.target.closest('[data-pick]');
+    if (pk) {
+      pickSel = pk.dataset.pick;
+      const f = graphFields().find(x => x.id === pickSel);
+      if (f && inputs[f.plot]) inputs[f.plot].useAnswer();
+      syncPicks();
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
@@ -266,8 +318,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
 
   function start(mode, seed) {
     run = startRun(level, { mode, seed, config });
-    raw = {}; armShow = false; lastShown = -1; shuffle = 1 + Math.floor(Math.random() * 1e6);
-    Object.keys(measure).forEach(k => delete measure[k]);
+    raw = {}; armShow = false; lastShown = -1; pickSel = null; shuffle = 1 + Math.floor(Math.random() * 1e6);
     root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     root.querySelector('[data-num="pdf"]').disabled = seed === null;
     buildRight(); renderLeft(); redraw(); renderControls();
@@ -280,7 +331,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
       const step = level.steps[run.i];
       formulasOf(step).forEach((f, j) => { if (run.mode === 'exam') submitFormula(run, j, blanksOf(f.tex)); });
       if (step.build) submitBuild(run, blanksOf(step.build.tex));
-      else { const r = {}; fieldsOf(step).forEach(f => { r[f.id] = answerOf(run, f); }); submitStep(run, r); }
+      else submitStep(run, rightRaw(run, step));
     }
     if (run.finished) progress.recordLevel(key, run.stars);
     renderLeft(); redraw(); renderControls();

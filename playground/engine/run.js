@@ -2,6 +2,11 @@
 // so the browser self-test can play every level through exactly the code the screen uses.
 import { parseValue } from './parse.js';
 import { formulasOf, checkBuild, blanksOf } from './formula.js';
+import { scoreSketch } from './sketch.js';
+
+// Answer types placed on a plot instead of typed into a box.
+export const GRAPHICAL = new Set(['point', 'dir', 'segments', 'sketch']);
+const call = (x, run) => (typeof x === 'function' ? x(run.p, run.A) : x);
 
 export const DEFAULTS = { tol: { rel: 0.015, abs: 0.0005, absZero: 0.005 }, stars: { maxWrongFor3: 3 } };
 
@@ -38,13 +43,32 @@ export function startRun(level, { mode = 'learn', seed = null, config = DEFAULTS
   }
   const run = {
     level, mode, seed, p, A: level.solve(p), config, i: 0, finished: false, stars: 0, v: {},
-    steps: level.steps.map(() => ({ tries: 0, hints: 0, revealed: false, done: false, fdone: [], values: {} })),
+    // step.when(p) false: the step belongs to the other method (Day 9: zero given / bisector) and is skipped.
+    steps: level.steps.map(s => ({ tries: 0, hints: 0, revealed: false, done: false, skipped: !!(s.when && !s.when(p)), fdone: [], values: {}, graph: {} })),
   };
+  skipAhead(run);
   return run;
 }
 
+function skipAhead(run) {
+  while (run.i < run.level.steps.length && run.steps[run.i].skipped) run.i++;
+  if (run.i >= run.level.steps.length) { run.finished = true; run.stars = stars(run); }
+}
+
 export const answerOf = (run, field) => field.ans(run.p, run.A);
-export const stepDone = (run, id) => { const k = run.level.steps.findIndex(s => s.id === id); return k >= 0 && run.steps[k].done; };
+// A skipped step is never "done": plots must not draw what that method's steps would have found.
+export const stepDone = (run, id) => { const k = run.level.steps.findIndex(s => s.id === id); return k >= 0 && run.steps[k].done && !run.steps[k].skipped; };
+export const stepSkipped = (run, id) => { const k = run.level.steps.findIndex(s => s.id === id); return k >= 0 && run.steps[k].skipped; };
+
+// Live ∠G and K under the cursor: Learn mode only. plot.gauges = {after, gainAfter}: the angle gauge opens after step
+// `after` (from the start if absent), the gain gauge after `gainAfter` (default: same as after). K stays hidden until
+// the player has found it themselves.
+export function gaugesOpen(run, plot) {
+  if (run.mode !== 'learn' || !plot.loop) return { angle: false, gain: false };
+  const open = id => run.finished || !id || stepDone(run, id), g = plot.gauges || {};
+  const angle = open(g.after);
+  return { angle, gain: angle && open(g.gainAfter ?? g.after) };
+}
 
 // Index of the first formula the current step still needs built (Exam mode only), or -1.
 export function pendingFormula(run) {
@@ -56,10 +80,7 @@ export function pendingFormula(run) {
 function advance(run) {
   run.steps[run.i].done = true;
   run.i++;
-  if (run.i >= run.level.steps.length) {
-    run.finished = true;
-    run.stars = stars(run);
-  }
+  skipAhead(run);
 }
 
 export function submitFormula(run, k, chosen) {
@@ -89,21 +110,62 @@ function genericMistake(v, a, field) {
   return null;
 }
 
-// raw: {fieldId: typed string}. Returns {ok, incomplete, results: {id: bool}, message}.
+// What was entered, as the checker wants it; NaN when the box or plot answer is still empty.
+function readValue(f, r) {
+  switch (f.type) {
+    case 'choice': return r === '' || r == null ? NaN : +r;
+    case 'point': return Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) ? r : NaN;
+    case 'dir': return typeof r === 'number' && isFinite(r) ? r : NaN;
+    case 'segments': return Array.isArray(r) ? r.map(Boolean) : NaN;
+    case 'sketch': return Array.isArray(r) && r.some(s => Array.isArray(s) && s.length > 1) ? r : NaN;
+    default: return parseValue(r);
+  }
+}
+const isEmpty = v => typeof v === 'number' && Number.isNaN(v);
+const wrapDeg = (x, m = 360) => ((x % m) + m * 1.5) % m - m / 2;
+
+// Does one answer match? true (exact), 'graph' (within graph-paper precision only) or false. sketch also returns its grade.
+function judge(run, f, val, ans) {
+  const tol = f.tol || {};
+  switch (f.type) {
+    case 'choice': return val === ans;
+    case 'point': {
+      if (f.compare === 'x' || f.compare === 'y') {
+        const k = f.compare === 'x' ? 0 : 1;
+        if (f.compare === 'x' && tol.xrel) return Math.abs(Math.log(val[0] / ans[0])) <= Math.log(1 + tol.xrel);
+        return Math.abs(val[k] - ans[k]) <= (tol.r ?? 0.05);
+      }
+      return Math.hypot(val[0] - ans[0], val[1] - ans[1]) <= (tol.r ?? 0.05);
+    }
+    case 'dir': return Math.abs(wrapDeg(val - ans)) <= (tol.abs ?? 3);
+    case 'segments': return val.length === ans.length && val.every((b, i) => b === !!ans[i]);
+    case 'sketch': return scoreSketch(val, ans, call(f.view, run), { d: call(f.d, run) });
+    default: {
+      // f.mod: angles that are the same direction count as equal (225 deg and -135 deg).
+      if (f.mod && isFinite(val)) val = ans + wrapDeg(val - ans, f.mod);
+      if (close(val, ans, tol, run.config)) return true;
+      return f.graph && close(val, ans, f.graph, run.config) ? 'graph' : false;
+    }
+  }
+}
+
+// raw: {fieldId: typed string, or the plot answer}. Returns {ok, incomplete, results: {id: true|'graph'|false}, message}.
 export function submitStep(run, raw) {
   const step = run.level.steps[run.i], st = run.steps[run.i], fields = fieldsOf(step);
-  const v = {}, a = {}, results = {};
+  const v = {}, a = {}, results = {}, grades = {};
   for (const f of fields) {
-    v[f.id] = f.type === 'choice' ? (raw[f.id] === '' || raw[f.id] == null ? NaN : +raw[f.id]) : parseValue(raw[f.id]);
+    v[f.id] = readValue(f, raw[f.id]);
     a[f.id] = answerOf(run, f);
   }
-  const missing = fields.filter(f => Number.isNaN(v[f.id])).map(f => f.id);
-  if (missing.length) return { ok: false, incomplete: true, missing, results, message: 'Fill every box first (numbers like 0.833, 5/6, sqrt(15) or inf).' };
+  const missing = fields.filter(f => isEmpty(v[f.id])).map(f => f.id);
+  if (missing.length) {
+    const onPlot = missing.some(id => GRAPHICAL.has(fields.find(f => f.id === id).type));
+    return { ok: false, incomplete: true, missing, results, message: onPlot ? 'Answer on the plot first (the step says what to place or draw).' : 'Fill every box first (numbers like 0.833, 5/6, sqrt(15) or inf).' };
+  }
   const isOk = (f, val, ans) => {
-    if (f.type === 'choice') return val === ans;
-    // f.mod: angles that are the same direction count as equal (225 deg and -135 deg).
-    if (f.mod && isFinite(val)) val = ans + ((val - ans) % f.mod + f.mod * 1.5) % f.mod - f.mod / 2;
-    return close(val, ans, f.tol, run.config);
+    const r = judge(run, f, val, ans);
+    if (r && typeof r === 'object') { grades[f.id] = r; return r.ok; }
+    return r;
   };
   fields.forEach(f => { results[f.id] = isOk(f, v[f.id], a[f.id]); });
   // Boxes that may be answered in any order.
@@ -119,8 +181,10 @@ export function submitStep(run, raw) {
   const bad = fields.filter(f => !results[f.id]);
   if (!bad.length) {
     st.values = v;
+    // Answers accepted at graph-paper precision: remember the exact value so the step card can show it.
+    st.graph = Object.fromEntries(fields.filter(f => results[f.id] === 'graph').map(f => [f.id, a[f.id]]));
     advance(run);
-    return { ok: true, results };
+    return { ok: true, results, graph: st.graph };
   }
   st.tries++;
   let message = null;
@@ -129,10 +193,20 @@ export function submitStep(run, raw) {
     try { hit = m.when(v, run.p, run.A); } catch { hit = false; }
     if (hit) { message = typeof m.say === 'function' ? m.say(v, run.p, run.A) : m.say; break; }
   }
-  if (!message && bad.length === 1) message = genericMistake(v[bad[0].id], a[bad[0].id], bad[0]);
-  if (!message) message = `${fields.length - bad.length} of ${fields.length} right. Rework the red ${bad.length === 1 ? 'box' : 'boxes'}.`;
+  const badSketch = bad.find(f => grades[f.id]);
+  if (!message && badSketch) message = grades[badSketch.id].message;
+  if (!message && bad.length === 1) {
+    const f = bad[0];
+    if (f.type === 'segments') {
+      const n = a[f.id].filter((b, i) => !!b !== v[f.id][i]).length;
+      message = `${n} stretch${n === 1 ? ' is' : 'es are'} wrong. Count the real poles and zeros to the right of each stretch.`;
+    } else if (f.type === 'point') message = 'Not within graph-paper precision yet. Measure again.';
+    else if (f.type === 'dir') message = 'That direction is off by more than a protractor reading. Measure again.';
+    else if (f.type === 'number' || !f.type) message = genericMistake(v[f.id], a[f.id], f);
+  }
+  if (!message) message = `${fields.length - bad.length} of ${fields.length} right. Rework the red ${bad.length === 1 ? 'one' : 'ones'}.`;
   if (st.tries >= 2 && st.hints < (step.hints || []).length) message += ' A hint is free.';
-  return { ok: false, results, message };
+  return { ok: false, results, message, grades };
 }
 
 export function takeHint(run) {
@@ -150,8 +224,11 @@ export function reveal(run) {
   advance(run);
 }
 
+// The right answer in the form the player would have entered it (the true locus stands in for a sketch).
+export const rightRaw = (run, step) => Object.fromEntries(fieldsOf(step).map(f => [f.id, answerOf(run, f)]));
+
 export function totals(run) {
-  return run.steps.reduce((t, s) => ({ wrong: t.wrong + s.tries, hints: t.hints + s.hints, reveals: t.reveals + (s.revealed ? 1 : 0) }), { wrong: 0, hints: 0, reveals: 0 });
+  return run.steps.filter(s => !s.skipped).reduce((t, s) => ({ wrong: t.wrong + s.tries, hints: t.hints + s.hints, reveals: t.reveals + (s.revealed ? 1 : 0) }), { wrong: 0, hints: 0, reveals: 0 });
 }
 
 // Stars only count in Exam mode: 3 clean, 2 if hints or many wrong tries, 1 if anything was revealed.
@@ -177,5 +254,11 @@ export function controlValue(run, c) {
 export function drawContext(run) {
   const v = {};
   (run.level.controls || []).forEach(c => { v[c.id] = controlValue(run, c); });
-  return { p: run.p, A: run.A, v, fin: run.finished, done: id => stepDone(run, id), mode: run.mode };
+  const cur = run.finished ? null : run.level.steps[run.i];
+  return {
+    p: run.p, A: run.A, v, fin: run.finished, done: id => stepDone(run, id), skipped: id => stepSkipped(run, id),
+    mode: run.mode, exam: run.mode === 'exam', current: cur ? cur.id : null,
+    // What the player entered for a field in a finished step (to draw their sketch under the true locus, say).
+    answer: fid => { for (const s of run.steps) if (s.done && s.values && fid in s.values) return s.values[fid]; return undefined; },
+  };
 }

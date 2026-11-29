@@ -41,6 +41,22 @@ export const Choice = (id, label, options, ans) => ({ id, label, type: 'choice',
 // A grid of boxes (a matrix, a coefficient row, a Routh array). opts: {heads, rows, matrix}.
 export const Grid = (label, cols, fields, opts = {}) => ({ group: true, label, cols, fields, ...opts });
 
+// ---- Answers given on a plot (see docs/AUTHORING.md) ----
+// A point clicked on plot `plot`. ans: (p, A) => [re, im]. opts: tol {r} in data units (or {xrel} for a log x axis),
+// compare 'x'|'y' (only one coordinate counts), constrain (p, A) => {x}|{y}|{line: [[re, im], deg]}, protractor (p, A) => {at, ref}.
+export const Pt = (id, label, plot, ans, opts = {}) => ({ id, label, plot, ans, type: 'point', ...opts });
+// A direction dragged from `anchor` (p, A) => [re, im]. ans in degrees from the +real direction. tol {abs} degrees (default 3).
+export const Dir = (id, label, plot, anchor, ans, opts = {}) => ({ id, label, plot, anchor, ans, type: 'dir', ...opts });
+// Real-axis stretches toggled on or off. cuts: (p, A) => sorted real-axis points; ans: (p, A) => one boolean per stretch
+// (cuts.length + 1 of them, from −∞ to the first cut, ..., from the last cut to +∞).
+export const Segs = (id, label, plot, cuts, ans, opts = {}) => ({ id, label, plot, cuts, ans, type: 'segments', ...opts });
+// A freehand sketch, graded against ans: (p, A) => locus branches, inside view: (p, A) => {x: [lo, hi], y: [lo, hi]}.
+export const Sketch = (id, label, plot, ans, view, opts = {}) => ({ id, label, plot, ans, view, type: 'sketch', ...opts });
+
+// Graph-paper tolerances for numbers read off a plot with a ruler or protractor: inside these an answer is accepted,
+// with the exact value shown beside it.
+export const GRAPH = { angle: { abs: 2 }, length: { rel: 0.04 }, gain: { rel: 0.08 }, dB: { abs: 0.5 } };
+
 // Integer from lo to hi inclusive.
 export const randInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
 export const range = (a, b, nPts) => Array.from({ length: nPts + 1 }, (_, i) => a + (b - a) * i / nPts);

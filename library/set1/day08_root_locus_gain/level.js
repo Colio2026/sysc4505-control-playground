@@ -1,6 +1,6 @@
 // Day 8: root locus gain for a given damping ratio. K / (s (s+p1) (s+p2)): zeta line, angle condition, K from distances.
 import {
-  F, n, nt, dg, pick, C, pmul, padd, roots, sim, memo, deg, rad, cabs, csub, wrap180,
+  F, Pt, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, roots, sim, memo, deg, rad, cabs, csub, wrap180,
   angleFrom, angleSum, pointOnZetaLine, locusBranches,
   frame, line, text, note, mark, zetaRay, css, timePlot, drawBranches,
 } from '../../../playground/kit.js';
@@ -11,6 +11,8 @@ const polesOf = p => [C(0), C(-p.p1), C(-p.p2)];
 const Gtex = p => r`\dfrac{K}{s(s+${p.p1})(s+${p.p2})}`;
 const dirOf = z => [-z, Math.sqrt(1 - z * z)];
 const branches = p => memo(`d8${p.p1},${p.p2}`, () => locusBranches([1], den(p), 1e-2, 40 * (p.p1 + p.p2) * p.p1 * p.p2, 500));
+// The s-plane window: the plot shows it and the sketch is graded inside it.
+const VIEW = p => { const wc = Math.sqrt(p.p1 * p.p2); return { x: [-p.p2 - 1.5, 1.8], y: [-wc - 1, wc + 1] }; };
 const pol = rs => rs.map(q => (Math.abs(q[1]) < 1e-9 ? nt(q[0], 3) : `${nt(q[0], 3)}${q[1] < 0 ? '−' : '+'}j${nt(Math.abs(q[1]), 3)}`)).join(',  ');
 
 function solve(p) {
@@ -45,6 +47,23 @@ export default {
 
   steps: [
     {
+      id: 'sketch', title: 'Sketch the root locus',
+      do: p => r`First the sketch, as the question asks: everything after this is read off it. Use the Day 7 rules on \(G=${Gtex(p)}\)
+        (real-axis stretches, asymptotes, breakaway, the \(j\omega\) crossing roughly), then hold the mouse button down and trace every branch on the s-plane.`,
+      formula: { name: 'Asymptotes', tex: r`\sigma_a=\dfrac{\sum\text{poles}-\sum\text{zeros}}{[[n-m]]},\qquad\theta_k=\dfrac{(2k+1)\,180^\circ}{[[n-m]]}`, wrong: ['n+m', 'n', 'm'] },
+      derivation: p => r`Three poles, no zeros: three branches, three asymptotes at \(\pm60^\circ\) and \(180^\circ\) from \(\sigma_a=\dfrac{0-${p.p1}-${p.p2}}{3}=${n(-(p.p1 + p.p2) / 3)}\).
+        The real axis is on the locus between \(0\) and \(-${p.p1}\), and left of \(-${p.p2}\). The two branches from \(0\) and \(-${p.p1}\) meet, break away,
+        and bend up and down onto the \(\pm60^\circ\) asymptotes, crossing the \(j\omega\) axis. The third runs from \(-${p.p2}\) to \(-\infty\).`,
+      fields: [Sketch('locus', 'Draw the locus', 'sp', p => branches(p), VIEW)],
+      hints: [
+        p => r`Real axis: on the locus from \(0\) to \(-${p.p1}\) and left of \(-${p.p2}\). Asymptotes: \(\pm60^\circ\) and \(180^\circ\) from \(\sigma_a=${n(-(p.p1 + p.p2) / 3)}\).`,
+        p => r`The breakaway lies between \(0\) and \(-${p.p1}\), nearer the origin. The pair crosses the \(j\omega\) axis at about \(\pm j${n(Math.sqrt(p.p1 * p.p2), 2)}\) (Routh, last step). Do not forget the branch from \(-${p.p2}\) heading left.`,
+        'In Learn mode the hover readout shows ∠G under the cursor: it says "on the locus" when you are on it.',
+      ],
+      working: p => r`Branches: \(0\to\) breakaway \(\to\) up along \(+60^\circ\); \(-${p.p1}\to\) breakaway \(\to\) down along \(-60^\circ\); \(-${p.p2}\to-\infty\) along the real axis.`,
+      draws: 'The true locus is laid over your sketch.', pulse: ['sp'],
+    },
+    {
       id: 'zline', title: 'Draw the ζ line',
       do: p => r`Poles with damping ratio \(\zeta=${p.zeta}\) lie on a ray from the origin. Give its angle \(\theta\), measured from the <b>negative real axis</b>.`,
       formula: { name: 'Damping ratio as an angle', tex: r`\begin{gathered}\zeta=[[\cos]]\,\theta\ \ (\theta\text{ from the negative real axis})\\\zeta=[[\sin]]\,\beta\ \ (\beta\text{ from the }j\omega\text{ axis})\end{gathered}`, wrong: [r`\tan`, r`\sec`] },
@@ -54,33 +73,43 @@ export default {
       mistakes: [{ when: (v, p, A) => Math.abs(v.theta - (90 - A.theta)) < 0.5 && Math.abs(A.theta - 45) > 1, say: r`That is \(\sin^{-1}\zeta\), the angle from the \(j\omega\) axis. This box wants the angle from the negative real axis.` }],
       hints: [p => r`\(\theta=\cos^{-1}(${p.zeta})\)`],
       working: (p, A) => r`\[\theta=\cos^{-1}(${p.zeta})=${n(A.theta)}^\circ\] On the exam: lay the protractor on the negative real axis and rule a line at ${n(A.theta)}° through the origin.`,
-      draws: 'The ζ line is ruled. A test point on it is unlocked under the plot.', pulse: ['sp'],
+      draws: 'The ζ line is ruled.', pulse: ['sp'],
     },
     {
       id: 'probe', title: 'Find the point on the locus',
-      do: r`Slide the test point along the ζ line (slider under the plots). At each position the plot shows the angle from every pole.
-        Stop where they add to \(180^\circ\): that point satisfies the angle condition, so it is on the locus. Type it in.`,
+      do: r`This is Prof. Schwartz's method (notes p.42). <b>Place a test point on the ζ line</b> (it slides along the line), measure the angle from each pole to it
+        with the protractor, and add them. Move it until the sum is \(180^\circ\): that point satisfies the angle condition, so it is a closed-loop pole.
+        Within a degree or two is graph-paper accuracy.`,
       formula: { name: 'Angle condition', tex: r`\begin{gathered}\sum\angle(\text{from zeros})-\sum\angle(\text{from poles})\\=[[\pm180^\circ]]\end{gathered}`, wrong: [r`0^\circ`, r`\pm90^\circ`, r`\pm360^\circ`] },
-      derivation: r`\(1+KG=0\) means \(KG(s)=-1\). The number \(-1\) has magnitude 1 and angle \(\pm180^\circ\). The angle part does not involve \(K\) at all, so it decides <i>which points</i> are on the locus. The magnitude part then says <i>what K</i> puts a pole there.`,
-      fields: [F('s1re', 'dominant pole: Re', (p, A) => A.s1re, { tol: { abs: 0.04 } }), F('s1im', 'Im', (p, A) => A.s1im, { tol: { abs: 0.05 } })],
-      mistakes: [{ when: (v, p, A) => Math.abs(v.s1re + A.s1re) < 0.04, say: 'The pole is in the left half plane: its real part is negative.' }],
+      derivation: r`\(1+KG=0\) means \(KG(s)=-1\). The number \(-1\) has magnitude 1 and angle \(\pm180^\circ\). The angle part does not involve \(K\) at all, so it decides <i>which points</i> are on the locus. The magnitude part then says <i>what K</i> puts a pole there.
+        <p>Your sketch already shows roughly where the locus cuts the ζ line: start there.</p>`,
+      fields: [Pt('s1', 'Test point', 'sp', (p, A) => [A.s1re, A.s1im], {
+        tol: { r: 0.06 }, constrain: (p, A) => ({ line: [[0, 0], 180 - A.theta] }),
+        rays: p => polesOf(p),           // Learn mode draws each pole's ray and angle; Exam mode leaves it to your protractor
+      })],
+      // On the ζ line the angle from the origin is fixed and the other two grow as the point moves out.
+      mistakes: [{ when: (v, p, A) => Math.hypot(v.s1[0], v.s1[1]) < Math.hypot(A.s1re, A.s1im), say: 'The angles add to less than 180° there: the locus crosses the ζ line further out. Slide the point away from the origin.' },
+        { when: () => true, say: 'The angles add to more than 180° there: the locus crosses the ζ line closer in. Slide the point toward the origin.' }],
       hints: [
-        'On paper you would pick a point on the line, measure the three angles with the protractor, add them, and move the point until the sum is 180°.',
-        p => r`By calculation: put \(s=x\,(-${p.zeta}+j${n(Math.sqrt(1 - p.zeta * p.zeta))})\) into \(\angle s+\angle(s+${p.p1})+\angle(s+${p.p2})=180^\circ\) and try values of \(x\).`,
+        'Start where your sketch crosses the ζ line. Measure three angles from the +real direction (the ruler reads them), add, adjust, repeat. Notes p.42 stops at −178°: that is close enough.',
+        'Too much angle means the point is too far out (the poles look at it more steeply); too little means it is too close in.',
       ],
       working: (p, A) => r`At \(s_1=${n(A.s1re)}+j${n(A.s1im)}\): \[${n(A.a0)}^\circ+${n(A.a1)}^\circ+${n(A.a2)}^\circ=${n(A.a0 + A.a1 + A.a2)}^\circ\]`,
       draws: 'The dominant poles are fixed on the locus.', pulse: ['sp'],
     },
     {
       id: 'dist', title: 'K from the product of distances',
-      do: p => r`Measure (or calculate) the distance from each open-loop pole to \(s_1\), then use the magnitude condition. The ruler on the plot snaps to the marked points.`,
+      do: p => r`Measure the distance from each open-loop pole to \(s_1\) with the ruler (it snaps to the poles and to \(s_1\)), then use the magnitude condition.
+        Graph-paper readings are accepted.`,
       formula: { name: 'Magnitude condition', tex: r`K=\dfrac{\prod[[\text{distances from the poles}]]}{\prod[[\text{distances from the zeros}]]}`, wrong: [r`\text{angles from the poles}`, r`\text{real parts of the poles}`] },
-      derivation: r`\(|KG(s_1)|=1\) with \(G=\dfrac{1}{s(s+p_1)(s+p_2)}\) gives \(K=|s_1|\,|s_1+p_1|\,|s_1+p_2|\). Each factor is the length of the vector from a pole to \(s_1\). With no zeros the bottom is 1.`,
+      derivation: r`\(|KG(s_1)|=1\) with \(G=\dfrac{1}{s(s+p_1)(s+p_2)}\) gives \(K=|s_1|\,|s_1+p_1|\,|s_1+p_2|\). Each factor is the length of the vector from a pole to \(s_1\). With no zeros the bottom is 1.
+        <p>Notes p.42: \(K=0.5\times0.75\times1.7=0.64\), read straight off the ruler.</p>`,
       fields: [
-        F('d0', 'from 0', (p, A) => A.d0, { tol: { rel: 0.025 } }), F('d1', p => `from −${p.p1}`, (p, A) => A.d1, { tol: { rel: 0.025 } }),
-        F('d2', p => `from −${p.p2}`, (p, A) => A.d2, { tol: { rel: 0.025 } }), F('K', r`\(K\)`, (p, A) => A.K, { tol: { rel: 0.04 } }),
+        F('d0', 'from 0', (p, A) => A.d0, { tol: { rel: 0.01 }, graph: GRAPH.length }), F('d1', p => `from −${p.p1}`, (p, A) => A.d1, { tol: { rel: 0.01 }, graph: GRAPH.length }),
+        F('d2', p => `from −${p.p2}`, (p, A) => A.d2, { tol: { rel: 0.01 }, graph: GRAPH.length }), F('K', r`\(K\)`, (p, A) => A.K, { tol: { rel: 0.02 }, graph: GRAPH.gain }),
       ],
-      hints: [(p, A) => r`\(|s_1+${p.p1}|=\sqrt{(${p.p1}${n(A.s1re)})^2+${n(A.s1im)}^2}\)`, 'Multiply the three lengths.'],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.K - v.d0 * v.d1 * v.d2) > 0.08 * v.d0 * v.d1 * v.d2, say: 'K is the product of your three lengths: multiply them.' }],
+      hints: ['Ruler from each pole to s₁. Read the length; it snaps at both ends.', (p, A) => r`Check one: \(|s_1+${p.p1}|=\sqrt{(${p.p1}${n(A.s1re)})^2+${n(A.s1im)}^2}\).`],
       working: (p, A) => r`\[K=${n(A.d0)}\times${n(A.d1)}\times${n(A.d2)}=${n(A.K)}\]`,
       draws: 'The three distances are drawn, and the loop is closed with your K.', pulse: ['sp', 'step'],
     },
@@ -108,27 +137,30 @@ export default {
 
   plots: [
     {
-      id: 'sp', title: 's-plane: the locus, the ζ line and your test point', h: 400, measure: true,
-      legend: [['--b', 'open-loop poles'], ['--locus', 'root locus'], ['--a', 'test point'], ['--d', 'closed-loop poles']],
-      draw(cv, { p, A, v, done, fin }) {
-        const f = frame(cv, [-p.p2 - 1.5, 1.8], [-A.wc - 1, A.wc + 1], { xl: 'σ', equal: true });
-        drawBranches(f, branches(p), css('--locus'), 3);
+      id: 'sp', title: 's-plane: your sketch, the ζ line and the test point', h: 400, measure: true, hover: 's',
+      // Learn mode: ∠G under the cursor from the start (it helps with the sketch); K only once you have measured it.
+      loop: ({ p }) => ({ poles: polesOf(p), zeros: [], k: 1 }), gauges: { gainAfter: 'dist' },
+      legend: [['--b', 'open-loop poles'], ['--a', 'your sketch'], ['--locus', 'true locus'], ['--d', 'closed-loop poles']],
+      draw(cv, { p, A, v, done, fin, answer }) {
+        const vw = VIEW(p), f = frame(cv, vw.x, vw.y, { xl: 'σ', equal: true });
+        if (done('sketch')) {
+          const mine = answer('locus');
+          (Array.isArray(mine) ? mine : []).forEach(s => line(f, s.map(q => q[0]), s.map(q => q[1]), css('--a'), 2, [1, 0]));
+          drawBranches(f, branches(p), css('--locus'), 3);
+        }
         polesOf(p).forEach(q => mark(f, q[0], q[1], 'x', css('--b')));
         if (!done('zline')) return f;
         zetaRay(f, p.zeta, css('--axis'));
         text(f, -A.r * 1.9 * p.zeta, A.r * 1.9 * Math.sqrt(1 - p.zeta * p.zeta), `ζ = ${p.zeta}`, css('--muted'), 8, 0);
-        const dir = dirOf(p.zeta), t = done('dist') ? [A.s1re, A.s1im] : [v.r * dir[0], v.r * dir[1]];
-        const angs = polesOf(p).map(q => angleFrom(q, t)), col = done('dist') ? css('--b') : css('--a');
-        polesOf(p).forEach((q, i) => {
-          line(f, [q[0], t[0]], [0, t[1]], col, 1.2, [5, 3]);
-          text(f, q[0], 0, done('dist') ? `${nt(cabs(csub(t, q)), 3)}` : `${nt(angs[i], 3)}°`, col, 4, 16);
-        });
-        if (!done('dist')) {
-          mark(f, t[0], t[1], 'dot', css('--a'), 6);
-          const sum = angs.reduce((a, b) => a + b, 0);
-          text(f, f.xr[0], f.yr[1], `Σ angles = ${sum.toFixed(1)}°  (need 180°)`, Math.abs(sum - 180) < 0.6 ? css('--c') : css('--a'), 8, 16);
+        if (done('probe')) {
+          // The rays you measured: angles while finding s1, lengths once K is found.
+          const t = [A.s1re, A.s1im];
+          polesOf(p).forEach(q => {
+            line(f, [q[0], t[0]], [0, t[1]], css('--b'), 1.2, [5, 3]);
+            if (done('dist')) text(f, q[0], 0, `${nt(cabs(csub(t, q)), 3)}`, css('--b'), 4, 16);
+          });
+          [1, -1].forEach(sg => mark(f, A.s1re, sg * A.s1im, 'target', css('--target')));
         }
-        if (done('probe')) [1, -1].forEach(sg => mark(f, A.s1re, sg * A.s1im, 'target', css('--target')));
         if (done('cross')) { [1, -1].forEach(sg => mark(f, 0, sg * A.wc, 'target', css('--target'))); text(f, 0, A.wc, `K = ${nt(A.Kc)}`, css('--target'), 14, 4); }
         if (done('dist')) roots(padd(den(p), [v.K])).forEach(q => { if (done('third') || Math.abs(q[1]) > 1e-6) mark(f, q[0], q[1], 'dot', css('--d'), 6); });
         return f;
@@ -149,12 +181,12 @@ export default {
   ],
 
   controls: [
-    { id: 'r', label: 'test point: distance from the origin along the ζ line', min: 0.05, max: (p, A) => Math.max(2.5 * A.r, 3), step: 0.005, init: (p, A) => +(0.45 * A.r).toFixed(2), after: 'zline' },
     { id: 'K', label: 'K', min: 0.1, max: (p, A) => 1.4 * A.Kc, step: (p, A) => A.Kc / 400, init: (p, A) => A.K },
   ],
-  readout: ({ p, A, v, fin }) => {
-    const dir = dirOf(p.zeta), t = [v.r * dir[0], v.r * dir[1]], sum = -angleSum(polesOf(p), [], t), rs = roots(padd(den(p), [v.K]));
-    return `test point ${nt(t[0], 3)} + j${nt(t[1], 3)}:  Σ angles = ${sum.toFixed(2)}°  ${Math.abs(wrap180(sum - 180)) < 0.6 ? '<span class="ok">on the locus</span>' : '<span class="bad">not on the locus</span>'}${fin ? `\nK = ${nt(v.K)}:  poles ${pol(rs)}` : ''}`;
+  readout: ({ p, A, v }) => {
+    const rs = roots(padd(den(p), [v.K])), top = rs.reduce((m, q) => (q[1] > m[1] ? q : m), [0, -1]);
+    const z = top[1] > 1e-6 ? -top[0] / Math.hypot(top[0], top[1]) : 1;
+    return `K = ${nt(v.K)}   (your design ${nt(A.K)}, limit ${nt(A.Kc)})\npoles: ${pol(rs)}\ndominant ζ = ${nt(z, 3)}`;
   },
   controlsNote: 'The third pole speeds the response up slightly compared with the pure second-order curve, because it is far to the left. Raise K and the pair slides along the locus toward the jω axis: ζ drops and the overshoot grows.',
 

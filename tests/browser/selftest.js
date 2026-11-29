@@ -3,9 +3,11 @@
 import { loadLibrary } from '/playground/engine/library.js';
 import {
   startRun, submitStep, submitFormula, submitBuild, reveal, fieldsOf, answerOf, pendingFormula, drawContext, controlRange, DEFAULTS,
+  GRAPHICAL, rightRaw,
 } from '/playground/engine/run.js';
 import { formulasOf, blanksOf, fullTex } from '/playground/engine/formula.js';
 import { parseValue } from '/playground/engine/parse.js';
+import { scoreSketch } from '/playground/engine/sketch.js';
 
 const fails = [], answers = {}, keys = {}, counts = { levels: 0, steps: 0, formulas: 0, remixes: 0, draws: 0 };
 const fail = (where, msg) => fails.push(`${where}: ${msg}`);
@@ -42,6 +44,14 @@ function checkSchema(level, where) {
       if (!f.id || fieldIds.has(f.id)) fail(w, `field id missing or repeated: ${f.id}`);
       fieldIds.add(f.id);
       if (typeof f.ans !== 'function') fail(w, `field ${f.id} has no ans()`);
+      if (GRAPHICAL.has(f.type)) {
+        const pl = (level.plots || []).find(p => p.id === f.plot);
+        if (!pl || pl.svg) fail(w, `plot answer ${f.id} names no canvas plot (plot: ${f.plot})`);
+        if (f.type === 'point' && f.tol?.r == null && f.tol?.xrel == null) fail(w, `point ${f.id} needs tol.r (or tol.xrel on a log axis)`);
+        if (f.type === 'dir' && typeof f.anchor !== 'function') fail(w, `dir ${f.id} needs anchor()`);
+        if (f.type === 'segments' && typeof f.cuts !== 'function') fail(w, `segments ${f.id} needs cuts()`);
+        if (f.type === 'sketch' && typeof f.view !== 'function') fail(w, `sketch ${f.id} needs view()`);
+      }
     }
     for (const grp of s.unordered || []) for (const id of grp) if (!fieldsOf(s).some(f => f.id === id)) fail(w, `unordered names unknown field ${id}`);
   });
@@ -53,6 +63,7 @@ function checkTexts(level, run, where) {
   const s = level.problem(run.p, run.A);
   if (typeof s !== 'string' || !s) fail(where, 'problem() gave nothing');
   level.steps.forEach((st, i) => {
+    if (st.when && !st.when(run.p)) return;            // the other method's step
     for (const k of ['title', 'do', 'working', 'derivation', 'draws']) {
       const t = call(st[k], run);
       if (st[k] && (typeof t !== 'string' || /undefined|NaN|\?\?/.test(t))) fail(`${where} step ${i + 1}`, `${k} text is broken: ${String(t).slice(0, 90)}`);
@@ -60,17 +71,62 @@ function checkTexts(level, run, where) {
     (st.hints || []).forEach(h => { const t = call(h, run); if (typeof t !== 'string' || /undefined|NaN/.test(t)) fail(`${where} step ${i + 1}`, 'hint text is broken'); });
     for (const f of fieldsOf(st)) {
       const a = answerOf(run, f);
-      if (f.type === 'choice') { if (!(Number.isInteger(a) && a >= 0 && a < f.options.length)) fail(`${where} step ${i + 1}`, `choice ${f.id} answer out of range`); }
-      else if (typeof a !== 'number' || Number.isNaN(a)) fail(`${where} step ${i + 1}`, `field ${f.id} answer is not a number`);
+      const w = `${where} step ${i + 1}`;
+      if (f.type === 'choice') { if (!(Number.isInteger(a) && a >= 0 && a < f.options.length)) fail(w, `choice ${f.id} answer out of range`); }
+      else if (f.type === 'point') { if (!(Array.isArray(a) && a.length === 2 && a.every(Number.isFinite))) fail(w, `point ${f.id} answer is not [re, im]`); }
+      else if (f.type === 'segments') {
+        const n = call(f.cuts, run).length + 1;
+        if (!(Array.isArray(a) && a.length === n && a.some(Boolean))) fail(w, `segments ${f.id} answer needs ${n} booleans, at least one on`);
+      } else if (f.type === 'sketch') {
+        const view = call(f.view, run);
+        if (!(Array.isArray(a) && a.length && view && view.x[0] < view.x[1] && view.y[0] < view.y[1])) fail(w, `sketch ${f.id} needs branches and a view`);
+      } else if (typeof a !== 'number' || Number.isNaN(a)) fail(w, `field ${f.id} answer is not a number`);
     }
   });
 }
 
-const rightAnswers = (run, step) => Object.fromEntries(fieldsOf(step).map(f => [f.id, answerOf(run, f)]));
+const rightAnswers = rightRaw;
+// The first answer of the step, wrong by much more than any tolerance (graph-paper ones included).
 function wrongAnswers(run, step) {
   const r = rightAnswers(run, step), f = fieldsOf(step)[0], a = r[f.id];
-  r[f.id] = f.type === 'choice' ? (a + 1) % f.options.length : (isFinite(a) ? a + Math.max(1, Math.abs(a)) : 12345);
+  if (f.type === 'choice') r[f.id] = (a + 1) % f.options.length;
+  else if (f.type === 'point') {
+    const d = 10 * (f.tol?.r ?? 0.05) + 1;
+    r[f.id] = f.compare === 'x' && f.tol?.xrel ? [a[0] * 3, a[1]] : [a[0] + d, a[1] + d];
+  } else if (f.type === 'dir') r[f.id] = a + 90;
+  else if (f.type === 'segments') r[f.id] = a.map((b, i) => (i === a.findIndex(Boolean) ? !b : !!b));
+  else if (f.type === 'sketch') {
+    const v = call(f.view, run), dx = 0.4 * (v.x[1] - v.x[0]);
+    r[f.id] = a.map(b => b.map(([x, y]) => [x + dx, y + dx]));
+  } else r[f.id] = isFinite(a) ? a + Math.max(1, Math.abs(a)) : 12345;
   return r;
+}
+
+// The sketch grader on its own: the true locus passes, a missing branch fails and is named, a scribble fails.
+function checkSketchGrader() {
+  const view = { x: [-6, 2], y: [-4, 4] };
+  const line = (a, b, n = 60) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+  const branches = [line([0, 0], [-1, 0]).concat(line([-1, 0], [-1, 5]).slice(1)), line([-2, 0], [-1, 0]).concat(line([-1, 0], [-1, -5]).slice(1)), line([-4, 0], [-8, 0])];
+  const good = scoreSketch(branches, branches, view);
+  if (!good.ok) fail('sketch grader', `the true locus failed: ${good.message}`);
+  const part = scoreSketch(branches.slice(0, 2), branches, view);
+  if (part.ok || !/Not drawn yet/.test(part.message) || !/−4/.test(part.message)) fail('sketch grader', `a missing branch was not named: ${part.message}`);
+  const wobble = scoreSketch(branches.map(b => b.map(([x, y]) => [x + 0.12, y - 0.1])), branches, view);
+  if (!wobble.ok) fail('sketch grader', `a slightly shaky but correct sketch failed: ${wobble.message}`);
+  const scribble = scoreSketch([line([-5, 3], [1, -3]), line([-5, -3], [1, 3])], branches, view);
+  if (scribble.ok) fail('sketch grader', 'a scribble passed');
+  if (!scoreSketch([], branches, view).incomplete) fail('sketch grader', 'an empty sketch was not "incomplete"');
+}
+
+// Worked examples from the course notes, checked against the level's own solve().
+function checkExamples(level, where) {
+  for (const ex of level.examples || []) {
+    const A = level.solve(ex.params);
+    for (const [k, want] of Object.entries(ex.expect)) {
+      const got = A[k], tol = Math.max(0.02, 0.02 * Math.abs(want));
+      if (!(typeof got === 'number' && Math.abs(got - want) <= tol)) fail(where, `example (${ex.source}) ${k}: computed ${got}, the notes say ${want}`);
+    }
+  }
 }
 
 // Play a level. style: 'clean' (right first time), 'fumble' (one wrong try per step first), 'reveal' (Show me on step 1).
@@ -79,7 +135,7 @@ function play(level, mode, style, seed, where) {
   let guard = 0;
   while (!run.finished && guard++ < 500) {
     const step = level.steps[run.i], at = run.i;
-    if (style === 'reveal' && at === 0) { reveal(run); continue; }
+    if (style === 'reveal' && !run.steps.some(s => s.revealed)) { reveal(run); continue; }
     if (mode === 'exam') {
       formulasOf(step).forEach((f, j) => {
         if (pendingFormula(run) !== j) fail(where, `step ${at + 1}: formula ${j} should be pending`);
@@ -131,6 +187,7 @@ async function main() {
   // The answer parser first.
   const P = [['0.833', 0.833], ['5/6', 5 / 6], ['-1.5', -1.5], ['sqrt(15)', Math.sqrt(15)], ['inf', Infinity], ['−2', -2], ['2*pi', 2 * Math.PI], ['1e-3', 0.001], ['2^3', 8], ['22.5°', 22.5], ['', NaN], ['abc', NaN], ['1/', NaN]];
   for (const [s, want] of P) { const got = parseValue(s); if (!(Number.isNaN(want) ? Number.isNaN(got) : Math.abs(got - want) < 1e-12 || got === want)) fail('parser', `"${s}" gave ${got}`); }
+  checkSketchGrader();
 
   for (const set of lib.sets) {
     for (const entry of set.levels) {
@@ -140,6 +197,7 @@ async function main() {
       counts.levels++; counts.steps += level.steps.length;
       if (level.id !== entry.id) fail(where, `level.id is ${level.id}`);
       checkSchema(level, where);
+      checkExamples(level, where);
       try {
         // 1. the PDF numbers against the PDF answer key
         const A = level.solve(level.params.pdf);

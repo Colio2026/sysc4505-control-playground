@@ -43,8 +43,28 @@ export function frame(cv, xr, yr, o = {}) {
   const invX = px => { const t = (px - L) / (w - L - R) * (fx(xr[1]) - fx(xr[0])) + fx(xr[0]); return logx ? Math.pow(10, t) : t; };
   const invY = py => yr[1] - (py - Tp) / (h - Tp - B) * (yr[1] - yr[0]);
   ctx.font = '11px "JetBrains Mono", Consolas, monospace';
-  ctx.fillStyle = css('--muted'); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
   const xt = o.xticks || nice(xr), yt = o.yticks || nice(yr);
+  // Graph paper: faint minor lines between the labelled ones, so values can be read off as on paper.
+  // On by default for the s-plane (equal) and for log axes (Bode); 2 to 9 in every decade on a log axis.
+  if (o.paper ?? (o.equal || logx)) {
+    ctx.save(); ctx.strokeStyle = css('--grid'); ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
+    const vline = x => { ctx.beginPath(); ctx.moveTo(X(x), Tp); ctx.lineTo(X(x), h - B); ctx.stroke(); };
+    const hline = y => { ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(w - R, Y(y)); ctx.stroke(); };
+    if (logx) {
+      for (let dec = Math.floor(Math.log10(xr[0])); dec < Math.ceil(Math.log10(xr[1])); dec++) {
+        for (let k = 2; k <= 9; k++) { const x = k * Math.pow(10, dec); if (x > xr[0] && x < xr[1]) vline(x); }
+      }
+    } else if (xt.length > 1) {
+      const s = (xt[1] - xt[0]) / 5;
+      for (let x = Math.ceil(xr[0] / s) * s; x < xr[1]; x += s) vline(x);
+    }
+    if (yt.length > 1) {
+      const s = (yt[1] - yt[0]) / (o.logx ? 2 : 5);
+      for (let y = Math.ceil(yr[0] / s) * s; y < yr[1]; y += s) hline(y);
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = css('--muted'); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
   xt.forEach(v => {
     ctx.beginPath(); ctx.moveTo(X(v), Tp); ctx.lineTo(X(v), h - B); ctx.stroke();
     ctx.textAlign = 'center'; ctx.fillText(o.xfmt ? o.xfmt(v) : +v.toFixed(3), X(v), h - B + 15);
@@ -58,7 +78,7 @@ export function frame(cv, xr, yr, o = {}) {
   if (yr[0] < 0 && yr[1] > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(w - R, Y(0)); ctx.stroke(); }
   if (o.xl) { ctx.textAlign = 'right'; ctx.fillText(o.xl, w - R - 2, h - B - 5); }
   if (o.yl) { ctx.textAlign = 'left'; ctx.fillText(o.yl, L + 5, Tp + 11); }
-  return { ctx, X, Y, invX, invY, w, h, L, R, Tp, B, xr, yr, snaps: [] };
+  return { ctx, X, Y, invX, invY, w, h, L, R, Tp, B, xr, yr, logx, equal: !!o.equal, snaps: [] };
 }
 
 function clip(f) {

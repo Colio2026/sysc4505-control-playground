@@ -1,6 +1,6 @@
 // Day 7: root locus sketch for K / (s (s+a) (s^2 + 2ms + m^2+k^2)). Centroid, asymptotes, breakaway, departure, jw crossing.
 import {
-  F, Grid, n, nt, dg, pick, C, pmul, padd, pderiv, polyval, roots, sim, memo, deg, rad, polyTex,
+  F, Grid, Pt, Dir, Segs, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, pderiv, polyval, roots, sim, memo, deg, rad, polyTex,
   centroid, asymptoteAngles, breakPoints, angleFrom, departureAngle, locusBranches,
   frame, line, text, note, mark, arrow, css, timePlot, drawBranches,
 } from '../../../playground/kit.js';
@@ -11,6 +11,8 @@ const den = p => pmul(pmul([1, 0], [1, p.a]), quad(p));
 const polesOf = p => [C(0), C(-p.a), C(-p.m, p.k), C(-p.m, -p.k)];
 const Gtex = p => r`\dfrac{K}{s(s+${p.a})(s^2+${2 * p.m}s+${p.m * p.m + p.k * p.k})}`;
 const branches = p => memo(`d7${p.a},${p.m},${p.k}`, () => locusBranches([1], den(p), 1e-2, 3e3, 500));
+// The s-plane window: the plot shows it and the sketch is graded inside it.
+const VIEW = p => ({ x: [-Math.max(p.a, p.m) - 2.6, 2], y: [-p.k - 1.4, p.k + 1.4] });
 
 function solve(p) {
   const D = den(p), poles = polesOf(p), dD = pderiv(D);
@@ -61,13 +63,13 @@ export default {
     },
     {
       id: 'real', title: 'Real-axis part of the locus',
-      do: 'Which stretch of the real axis is on the locus? Give its two ends.',
+      do: 'Click each stretch of the real axis that is on the locus to switch it on (click again to switch it off). The real poles cut the axis into stretches.',
       formula: { name: 'Real-axis rule', tex: r`\begin{gathered}\text{on the locus if the number of real poles}\\\text{and zeros to the }[[\text{right}]]\text{ is }[[\text{odd}]]\end{gathered}`, wrong: [r`\text{left}`, r`\text{even}`, r`\text{zero}`] },
       derivation: r`A complex pair contributes angles that cancel for any point on the real axis, so only real poles and zeros count. Each one to the right of the test point adds \(180^\circ\); an odd number gives the \(\pm180^\circ\) the angle condition needs.`,
-      fields: [F('segL', 'from s =', p => -p.a), F('segR', 'to s =', () => 0)],
-      unordered: [['segL', 'segR']],
+      fields: [Segs('seg', 'Toggle the stretches', 'sp', p => [-p.a, 0], () => [false, true, false])],
+      mistakes: [{ when: v => v.seg[0] && !v.seg[1], say: 'Left of both real poles there are two poles to the right: an even count. That stretch is not on the locus.' }],
       hints: ['Stand on the real axis and count real poles to your right. The complex pair does not count.', 'Between the two real poles there is exactly one to the right.'],
-      working: p => r`Between \(s=-${p.a}\) and \(s=0\) there is one real pole to the right (odd): on the locus. Left of \(-${p.a}\) there are two (even): not on the locus.`,
+      working: p => r`Between \(s=-${p.a}\) and \(s=0\) there is one real pole to the right (odd): on the locus. Left of \(-${p.a}\) there are two (even): not on the locus. Right of 0 there are none.`,
       draws: 'The real-axis segment is drawn.',
     },
     {
@@ -107,27 +109,36 @@ export default {
     },
     {
       id: 'break', title: '(b) Breakaway point and its K',
-      do: (p, A) => r`Solve \(${polyTex(A.dD)}=0\) for the root that lies on the real-axis segment, then find \(K=-D(s)\) there.`,
+      do: (p, A) => r`Find the point on the real-axis segment where \(K\) peaks: that is where the two branches meet and leave the axis.
+        <b>Click it on the s-plane</b> (it slides along the real axis), then give \(K\) there. Either solve \(${polyTex(A.dD)}=0\), or measure:
+        \(K=\) product of the distances from the four poles, read with the ruler.`,
       formula: { name: 'Which roots count', tex: r`\begin{gathered}\text{keep the roots of }\tfrac{dK}{ds}=0\text{ that lie }[[\text{on the locus}]]\\\text{where }K\text{ is }[[\text{real and positive}]]\end{gathered}`, wrong: [r`\text{off the locus}`, r`\text{complex}`, r`\text{negative}`] },
-      fields: [F('sb', 'breakaway at s =', (p, A) => A.sb, { tol: { abs: 0.012 } }), F('Kb', 'K there', (p, A) => A.Kb, { tol: { rel: 0.04 } })],
-      mistakes: [{ when: (v, p, A) => Math.abs(v.Kb + A.Kb) < 0.04 * A.Kb, say: r`\(K=-D(s)\). On the segment \(D(s)\) is negative, so \(K\) comes out positive.` }],
-      hints: [
-        p => r`It is a cubic, so use trial and error on your calculator. The root you want is between \(-${p.a}\) and 0.`,
-        (p, A) => r`\(D'\) changes sign across the root. \(D'(-${n(p.a / 2)})=${n(polyval(A.dD, -p.a / 2), 3)}\) and \(D'(0)=${n(A.dD[3])}\). Halve the interval until three figures settle.`,
+      derivation: (p, A) => r`<p class="lbl">two ways to the same point</p>
+        <p><b>Graphical.</b> On the segment, \(K=|s|\,|s+${p.a}|\,|s-s_1|\,|s-\bar s_1|\) (magnitude condition, no zeros). Measure it at two or three points:
+        it is 0 at each end pole and peaks in between. The peak is the breakaway. Graph-paper accuracy is enough.</p>
+        <p><b>Algebraic</b> (Prof. Schwartz, notes p.42): \(K=-D(s)\), so \(dK/ds=-D'(s)=0\). Keep the root that lies on the segment.</p>`,
+      fields: [
+        Pt('sb', 'Breakaway', 'sp', (p, A) => [A.sb, 0], { tol: { r: 0.06 }, compare: 'x', constrain: () => ({ y: 0 }) }),
+        F('Kb', 'K there', (p, A) => A.Kb, { tol: { rel: 0.03 }, graph: GRAPH.gain }),
       ],
-      working: (p, A) => r`\(D'(s)=0\) has one real root on the segment: \(s_b=${n(A.sb)}\).
+      mistakes: [{ when: (v, p, A) => Math.abs(v.Kb + A.Kb) < 0.08 * A.Kb, say: r`\(K\) is a product of lengths, so it is positive. (Algebraically: \(K=-D(s)\), and \(D(s)\) is negative on the segment.)` }],
+      hints: [
+        p => r`Graphical: drag the ruler from each pole to a trial point on the segment and multiply the four lengths. Try \(s=-${n(p.a / 4)}\), \(-${n(p.a / 2)}\), \(-${n(3 * p.a / 4)}\): the biggest product is near the breakaway.`,
+        (p, A) => r`Algebraic: \(D'\) changes sign across the root. \(D'(-${n(p.a / 2)})=${n(polyval(A.dD, -p.a / 2), 3)}\) and \(D'(0)=${n(A.dD[3])}\). Halve the interval until it settles.`,
+      ],
+      working: (p, A) => r`\(D'(s)=0\) has one real root on the segment: \(s_b=${n(A.sb)}\). Graphically, \(K=|s|\,|s+${p.a}|\,|s-s_1|^2\) peaks there.
         \[K=-D(${n(A.sb)})=${n(A.Kb)}\] For \(K<${n(A.Kb)}\) those two poles are real; above it they are a complex pair.`,
       draws: 'The breakaway point is marked with its K.',
     },
     {
       id: 'depAngles', title: '(c) Angles to the complex pole',
-      do: p => r`Find the angle of the vector from each of the other three poles to the upper complex pole \(s=-${p.m}+j${p.k}\).
-        Calculate them, or drag the ruler on the plot from each pole to it.`,
+      do: p => r`Measure the angle of the vector from each of the other three poles to the upper complex pole \(s=-${p.m}+j${p.k}\):
+        drag the ruler from each pole to it (it reads the angle like a protractor), or calculate.`,
       formula: { name: 'Angle of a vector', tex: r`\angle(s_1-p)=\tan^{-1}\dfrac{[[\operatorname{Im}(s_1-p)]]}{[[\operatorname{Re}(s_1-p)]]}`, wrong: ['|s_1-p|', r`\operatorname{Re}(p)`, r`\operatorname{Im}(s_1)`] },
       fields: [
-        F('ang0', 'from the pole at 0', (p, A) => A.ang0, { unit: '°', tol: { abs: 1 }, mod: 360 }),
-        F('anga', p => `from the pole at −${p.a}`, (p, A) => A.anga, { unit: '°', tol: { abs: 1 }, mod: 360 }),
-        F('angc', 'from the conjugate pole', () => 90, { unit: '°', tol: { abs: 1 }, mod: 360 }),
+        F('ang0', 'from the pole at 0', (p, A) => A.ang0, { unit: '°', tol: { abs: 0.6 }, graph: GRAPH.angle, mod: 360 }),
+        F('anga', p => `from the pole at −${p.a}`, (p, A) => A.anga, { unit: '°', tol: { abs: 0.6 }, graph: GRAPH.angle, mod: 360 }),
+        F('angc', 'from the conjugate pole', () => 90, { unit: '°', tol: { abs: 0.6 }, graph: GRAPH.angle, mod: 360 }),
       ],
       hints: ['Angles are measured counter-clockwise from the +real direction. Watch the quadrant: a vector pointing up and left is between 90° and 180°.', 'The conjugate pole is straight below, so its vector points straight up.'],
       working: (p, A) => r`From \(0\): the vector is \((-${p.m},\ ${p.k})\), angle \(${n(A.ang0)}^\circ\).
@@ -136,10 +147,11 @@ export default {
     },
     {
       id: 'dep', title: '(c) Angle of departure',
-      do: 'Combine them to get the direction in which the locus leaves the upper complex pole.',
+      do: 'Combine them to get the direction in which the locus leaves the upper complex pole, then <b>drag the arrow</b> on the s-plane to point that way (the readout shows its angle).',
       formula: { name: 'Angle of departure', tex: r`\begin{gathered}\theta_d=[[180^\circ]]-\sum\angle(\text{from the other }[[\text{poles}]])\\+\sum\angle(\text{from the }[[\text{zeros}]])\end{gathered}`, wrong: [r`360^\circ`, r`90^\circ`, r`\text{asymptotes}`] },
       derivation: r`Take a test point a hair away from the complex pole. The angle condition must hold there. Every other pole and zero sees it at (almost) the angle to the pole itself; the only unknown is the angle from the pole to the test point, which is \(\theta_d\).`,
-      fields: [F('dep', r`\(\theta_d\)`, (p, A) => A.dep, { unit: '°', tol: { abs: 1 }, mod: 360 })],
+      fields: [Dir('dep', 'Departure arrow', 'sp', p => [-p.m, p.k], (p, A) => A.dep, { tol: { abs: 3 } })],
+      mistakes: [{ when: (v, p, A) => Math.abs(((v.dep + A.dep) % 360 + 540) % 360 - 180) < 4 && Math.abs(A.dep) > 5, say: 'That is the mirror image: the lower pole leaves that way. The upper pole leaves at the opposite sign.' }],
       hints: [(p, A) => r`\(\theta_d=180^\circ-(${n(A.ang0)}^\circ+${n(A.anga)}^\circ+90^\circ)\)`],
       working: (p, A) => r`\[\theta_d=180^\circ-${n(A.ang0)}^\circ-${n(A.anga)}^\circ-90^\circ=${n(A.dep)}^\circ\] The lower pole leaves at \(${n(-A.dep)}^\circ\) by symmetry.`,
       draws: 'Departure arrows are drawn on both complex poles.',
@@ -158,18 +170,40 @@ export default {
       ],
       working: (p, A) => r`\[\begin{array}{c|ccc}s^4&1&${A.D[2]}&K\\ s^3&${A.D[1]}&${A.D[3]}&\\ s^2&${n(A.b1)}&K&\\ s^1&\dfrac{${n(A.b1)}\cdot${A.D[3]}-${A.D[1]}K}{${n(A.b1)}}&&\\ s^0&K&&\end{array}\]
         \[K=\frac{${n(A.b1)}\cdot${A.D[3]}}{${A.D[1]}}=${n(A.Kc)},\qquad ${n(A.b1)}s^2+${n(A.Kc)}=0\Rightarrow\omega=${n(A.wc)}\ \text{rad/s}\]`,
-      draws: 'The jω crossing is marked. The true locus is now laid over your sketch.',
+      draws: 'The jω crossing is marked.',
+    },
+    {
+      id: 'sketch', title: 'Sketch the whole locus',
+      do: r`Now draw it, as you would on the exam. Hold the mouse button down and trace every branch: from each pole, along the real axis, through the breakaway,
+        out along the asymptotes, leaving the complex poles at the departure angle and crossing the \(j\omega\) axis where Routh said. Draw both halves (it is symmetric).`,
+      formula: { name: 'Where branches start and end', tex: r`\begin{gathered}\text{each branch starts at an open-loop }[[\text{pole}]]\ (K=0)\\\text{and ends at a }[[\text{zero}]]\text{ or along an asymptote }(K\to\infty)\end{gathered}`, wrong: [r`\text{centroid}`, r`\text{breakaway}`, r`\text{origin}`] },
+      derivation: r`Everything you found is a constraint on the drawing: which part of the real axis, where the asymptotes meet and point, where two branches leave the axis, which way the complex poles set off, and where the locus crosses into the right half-plane. A sketch that respects all of them is what the exam marks.`,
+      fields: [Sketch('locus', 'Draw the locus', 'sp', p => branches(p), VIEW)],
+      hints: [
+        'Four poles, no zeros: four branches, and all four end on the asymptotes. Two start on the real axis and meet at the breakaway; the other two start at the complex poles.',
+        'From the breakaway the pair curves up and down, crossing the jω axis at ±jω from Routh, then follows the ±45° asymptotes. The complex poles leave at the departure angle and bend onto the ±135° asymptotes.',
+        'In Learn mode the hover readout now shows ∠G under the cursor: it says "on the locus" when you are on it.',
+      ],
+      working: (p, A) => r`The two real-axis branches meet at \(s=${n(A.sb)}\) (\(K=${n(A.Kb)}\)), split, cross the \(j\omega\) axis at \(\pm j${n(A.wc)}\) (\(K=${n(A.Kc)}\)) and approach the \(\pm45^\circ\) asymptotes from \(\sigma_a=${n(A.sigma)}\).
+        The complex poles leave at \(\pm${n(Math.abs(A.dep))}^\circ\) and bend onto the \(\pm135^\circ\) asymptotes.`,
+      draws: 'The true locus is laid over your sketch.',
     },
   ],
 
   plots: [
     {
-      id: 'sp', title: 'Your sketch on the s-plane', h: 400, measure: true,
-      legend: [['--b', 'open-loop poles'], ['--a', 'your sketch'], ['--locus', 'true locus (at the end)'], ['--d', 'closed-loop poles']],
-      draw(cv, { p, A, v, done, fin }) {
-        const f = frame(cv, [-Math.max(p.a, p.m) - 2.6, 2], [-p.k - 1.4, p.k + 1.4], { xl: 'σ', equal: true });
+      id: 'sp', title: 'Your sketch on the s-plane', h: 400, measure: true, hover: 's',
+      // Learn mode: once the facts are found, hovering shows ∠G and K under the cursor, to help with the sketch.
+      loop: ({ p }) => ({ poles: polesOf(p), zeros: [], k: 1 }), gauges: { after: 'cross' },
+      legend: [['--b', 'open-loop poles'], ['--a', 'your facts and sketch'], ['--locus', 'true locus (at the end)'], ['--d', 'closed-loop poles']],
+      draw(cv, { p, A, v, done, fin, answer }) {
+        const vw = VIEW(p), f = frame(cv, vw.x, vw.y, { xl: 'σ', equal: true });
         if (!done('poles')) { note(f, 'Find the poles to start the sketch.'); return f; }
-        if (fin) drawBranches(f, branches(p), css('--locus'), 3);
+        if (fin) {
+          const mine = answer('locus');
+          (Array.isArray(mine) ? mine : []).forEach(s => line(f, s.map(q => q[0]), s.map(q => q[1]), css('--a'), 2.5));
+          drawBranches(f, branches(p), css('--locus'), 3);
+        }
         if (done('real')) line(f, [-p.a, 0], [0, 0], css('--a'), 4);
         if (done('angles')) [45, 135, -45, -135].forEach(th => line(f, [A.sigma, A.sigma + 30 * Math.cos(rad(th))], [0, 30 * Math.sin(rad(th))], css('--a'), 1.2, [6, 4]));
         if (done('centroid')) { mark(f, A.sigma, 0, 'sq', css('--a'), 5); text(f, A.sigma, 0, `σa = ${nt(A.sigma, 3)}`, css('--a'), -8, 30, 'right'); }

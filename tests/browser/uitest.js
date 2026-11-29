@@ -28,6 +28,24 @@ async function test(name, fn) {
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
+// Pointer events on a plot's overlay, in data coordinates (s-plane re/im, or ω/dB on a Bode plot).
+async function plotOf(id) {
+  const card = await until(() => $(`[data-plot="${id}"]`), `plot ${id}`);
+  const f = await until(() => card.querySelector('canvas.main').plotFrame, `the frame of plot ${id}`);
+  const ov = card.querySelector('canvas.over');
+  const at = (x, y) => { const r = ov.getBoundingClientRect(); return { clientX: r.left + f.X(x), clientY: r.top + f.Y(y), pointerId: 1, bubbles: true, buttons: 1 }; };
+  const fire = (type, x, y) => ov.dispatchEvent(new PointerEvent(type, at(x, y)));
+  return {
+    card, f, ov,
+    click: (x, y) => { fire('pointerdown', x, y); fire('pointerup', x, y); },
+    drag: pts => { fire('pointerdown', ...pts[0]); pts.slice(1).forEach(p => fire('pointermove', ...p)); fire('pointerup', ...pts[pts.length - 1]); },
+    hover: (x, y) => ov.dispatchEvent(new PointerEvent('pointermove', { ...at(x, y), buttons: 0 })),
+    tool: name => { const b = card.querySelector(`.plotbar [data-tool="${name}"]`); if (b) click(b); },
+  };
+}
+const check = async () => { click($('.step.cur [data-act="check"]')); await sleep(650); };
+const feedback = () => ($('.step.cur .feedback') || {}).textContent || '';
+
 async function main() {
   localStorage.setItem('sysc4505.progress.v1', JSON.stringify({ levels: {}, formulas: {}, settings: { unlockAll: true } }));
 
@@ -104,25 +122,105 @@ async function main() {
   });
 
   await test('ruler measures length and angle between snapped points', async () => {
-    await open('/level/set1/day08?auto=2');
-    const ov = await until(() => $('canvas.measure'), 'the measuring overlay');
-    const f = await until(() => $('canvas.main').plotFrame, 'the plot frame');
-    const r = ov.getBoundingClientRect();
-    const at = (x, y) => ({ clientX: r.left + f.X(x), clientY: r.top + f.Y(y), pointerId: 1, bubbles: true });
-    ov.dispatchEvent(new PointerEvent('pointerdown', at(0, 0)));
-    ov.dispatchEvent(new PointerEvent('pointermove', at(-0.97, 1.75)));       // near s1 = -1 + j1.732: should snap
-    ov.dispatchEvent(new PointerEvent('pointerup', at(-0.97, 1.75)));
-    const out = $('.measureout').textContent;
+    await open('/level/set1/day08?auto=all');
+    const sp = await plotOf('sp');
+    sp.tool('ruler');
+    sp.drag([[0, 0], [-0.97, 1.75]]);       // near s1 = -1 + j1.732: should snap to it
+    const out = sp.card.querySelector('.measureout').textContent;
     expect(/length 2\.000/.test(out) && /angle 120\.0°/.test(out), `ruler said "${out}"`);
   });
 
-  await test('slider moves the test point and updates the readout', async () => {
-    const slider = await until(() => $('#controls input[type=range]'), 'the test point slider');
-    slider.value = '2';
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-    await sleep(100);
-    expect(/on the locus/.test($('#controls .readout').textContent) && !/not on the locus/.test($('#controls .readout').textContent), `readout: ${$('#controls .readout').textContent}`);
-    expect(!/K = 28/.test($('#controls .readout').textContent), 'the readout gives K away before it is found');
+  await test('hover readout gives s, |s| and the angle from the origin', async () => {
+    const sp = await plotOf('sp');
+    sp.hover(-1, 1.732);
+    const out = sp.card.querySelector('.hoverout').textContent;
+    expect(/s = −1(\.00)? \+ j1\.73/.test(out) && /\|s\| = 2/.test(out) && /θ = 60\.0°/.test(out) && /ζ = 0\.500/.test(out), `hover said "${out}"`);
+  });
+
+  await test('Day 7: real-axis stretches are toggled on the plot', async () => {
+    await open('/level/set1/day07?auto=1');
+    const sp = await plotOf('sp');
+    sp.click(-3, 0);                       // left of both poles: wrong
+    await check();
+    expect(/even count/.test(feedback()), `feedback was "${feedback()}"`);
+    sp.click(-3, 0); sp.click(-1, 0);      // switch the wrong one off, the right one on
+    await check();
+    expect(/Centroid/.test(curTitle()), `still on "${curTitle()}"`);
+  });
+
+  await test('Day 7: breakaway clicked on the axis, K accepted at graph-paper precision', async () => {
+    await open('/level/set1/day07?auto=5');
+    const sp = await plotOf('sp');
+    sp.click(-0.8, 0.6);                   // off the axis: snaps down onto it
+    const chip = $('.step.cur .pickfld').textContent;
+    expect(/−0\.8\b|−0\.80/.test(chip) && !/j/.test(chip), `the point did not snap onto the real axis: "${chip}"`);
+    type($('.step.cur input'), '5.0');     // exact 5.223: 4% off, inside graph-paper precision
+    await check();
+    expect(/Angles to the complex pole/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+    expect(/graph-paper/.test($$('.step.done')[5].textContent), 'the graph-paper acceptance is not shown');
+  });
+
+  await test('Day 7: departure arrow is dragged', async () => {
+    await open('/level/set1/day07?auto=7');
+    const sp = await plotOf('sp');
+    sp.drag([[-2, 2], [-2.5, 1.5], [-3, 1]]);   // from the upper pole toward −135°
+    await check();
+    expect(/jω crossing/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
+  await test('Day 7: freehand sketch is graded (missing branch named, full sketch passes)', async () => {
+    const lvl = (await import('/library/set1/day07_root_locus_sketch/level.js')).default;
+    const p = lvl.params.pdf, A = lvl.solve(p), fld = lvl.steps.find(s => s.id === 'sketch').fields[0];
+    const branches = fld.ans(p, A), view = fld.view(p, A);
+    const inView = q => q[0] > view.x[0] && q[0] < view.x[1] && q[1] > view.y[0] && q[1] < view.y[1];
+    await open('/level/set1/day07?auto=9');
+    const sp = await plotOf('sp');
+    sp.hover(-1, 1);
+    expect(/∠G = /.test(sp.card.querySelector('.hoverout').textContent), 'Learn mode should show the gauges during the sketch');
+    const strokes = branches.map(b => b.filter(inView).filter((_, i) => i % 3 === 0)).filter(s => s.length > 2);
+    sp.drag(strokes[0]);
+    await check();
+    expect(/Not drawn yet/.test(feedback()), `a one-branch sketch got "${feedback()}"`);
+    strokes.slice(1).forEach(s => sp.drag(s));
+    await check();
+    await until(() => $('.finish'), 'the finish card');
+  });
+
+  await test('Day 7: Exam mode has no gauges', async () => {
+    await open('/level/set1/day07?auto=9&mode=exam');
+    const sp = await plotOf('sp');
+    sp.hover(-1, 1);
+    expect(!/∠G/.test(sp.card.querySelector('.hoverout').textContent), 'Exam mode showed the ∠G gauge');
+  });
+
+  await test('Day 8: the test point slides on the ζ line; feedback says which way to move it', async () => {
+    await open('/level/set1/day08?auto=2');
+    const sp = await plotOf('sp');
+    sp.click(-0.5, 0.866);                  // |s| = 1 on the ζ = 0.5 line: too close in
+    await check();
+    expect(/less than 180°/.test(feedback()) && /away from the origin/.test(feedback()), `feedback was "${feedback()}"`);
+    sp.click(-0.95, 1.80);                  // off the line: projected onto it, near s1 = -1 + j1.732
+    const chip = $('.step.cur .pickfld').textContent;
+    expect(/−1(\.0\d*)? \+ j1\.7/.test(chip), `the point was not projected onto the ζ line: "${chip}"`);
+    await check();
+    expect(/product of distances/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
+  await test('Day 8: Learn gauges show ∠G before K is found, and K only after', async () => {
+    await open('/level/set1/day08?auto=3');
+    let sp = await plotOf('sp');
+    sp.hover(-1, 1.732);
+    let out = sp.card.querySelector('.hoverout').textContent;
+    expect(/∠G = /.test(out) && !/K = /.test(out), `before measuring K the hover said "${out}"`);
+    await open('/level/set1/day08?auto=4');
+    sp = await plotOf('sp');
+    sp.hover(-1, 1.732);
+    out = sp.card.querySelector('.hoverout').textContent;
+    expect(/K = 2[78]/.test(out), `after measuring K the hover said "${out}"`);
+    await open('/level/set1/day08?auto=3&mode=exam');
+    sp = await plotOf('sp');
+    sp.hover(-1, 1.732);
+    expect(!/∠G/.test(sp.card.querySelector('.hoverout').textContent), 'Exam mode showed a gauge');
   });
 
   await test('tile answers (DC motor) accept the right tiles', async () => {
