@@ -96,7 +96,7 @@ export default {
       ],
       fields: [F('Kmax', r`\(K<\)`, (p, A) => A.Kmax)],
       hints: [r`The \(s^1\) entry \(\dfrac{c-K}{d}\) must stay positive.`],
-      working: (p, A) => r`\[\frac{${A.rc}-K}{${A.rd}}>0\ \Rightarrow\ K<${A.Kmax},\qquad s^0:\ K>0\qquad\Longrightarrow\qquad 0<K<${A.Kmax}\]
+      working: (p, A) => r`\[\frac{${A.rc}-K}{${A.rd}}>0\ \Rightarrow\ K<${A.Kmax},\qquad s^0:\ K>0\qquad\Longrightarrow\qquad 0\lt K\lt ${A.Kmax}\]
         Shortcut check: \(a_1a_2=${A.a2}\cdot${A.a1}=${A.rc}>a_0a_3=K\).`,
       draws: 'The K slider is unlocked. Drag it through your limit and watch the poles cross.', pulse: ['spA', 'tA'],
     },
@@ -130,7 +130,7 @@ export default {
       fields: [F('KmaxB', r`\(K<\)`, (p, A) => A.KmaxB)],
       hints: [(p, A) => r`\(${A.c0}-${p.z === 1 ? '' : p.z}K>0\).`],
       working: (p, A) => r`\[${A.c0}-${p.z === 1 ? '' : p.z}K>0\ \Rightarrow\ K<${n(A.KmaxB)}\]
-        Shortcut: \(a_1a_2=${A.c2}(${A.c1}+K)\) is always bigger than \(a_0a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\) for \(K>0\), so it adds no limit. Range: \(0<K<${n(A.KmaxB)}\).`,
+        Shortcut: \(a_1a_2=${A.c2}(${A.c1}+K)\) is always bigger than \(a_0a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\) for \(K>0\), so it adds no limit. Range: \(0\lt K\lt ${n(A.KmaxB)}\).`,
       draws: 'The part (b) K slider is unlocked.', pulse: ['spB'],
     },
     {

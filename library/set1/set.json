@@ -1,5 +1,7 @@
 {
   "id": "set1",
+  "course": "SYSC 4505",
+  "blurb": "Automatic Control Systems I. Closed book, no formula sheet: Exam mode makes you rebuild every formula.",
   "title": "Problem set 1: Days 1 to 10",
   "levels": [
     { "id": "day01", "dir": "day01_block_diagram", "day": 1, "title": "Block diagram reduction", "builds": "nothing, start here" },

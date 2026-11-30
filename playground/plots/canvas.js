@@ -43,10 +43,10 @@ export function frame(cv, xr, yr, o = {}) {
   const invX = px => { const t = (px - L) / (w - L - R) * (fx(xr[1]) - fx(xr[0])) + fx(xr[0]); return logx ? Math.pow(10, t) : t; };
   const invY = py => yr[1] - (py - Tp) / (h - Tp - B) * (yr[1] - yr[0]);
   ctx.font = '11px "JetBrains Mono", Consolas, monospace';
-  const xt = o.xticks || nice(xr), yt = o.yticks || nice(yr);
+  const xt = o.bare ? [] : o.xticks || nice(xr), yt = o.bare ? [] : o.yticks || nice(yr);
   // Graph paper: faint minor lines between the labelled ones, so values can be read off as on paper.
   // On by default for the s-plane (equal) and for log axes (Bode); 2 to 9 in every decade on a log axis.
-  if (o.paper ?? (o.equal || logx)) {
+  if (!o.bare && (o.paper ?? (o.equal || logx))) {
     ctx.save(); ctx.strokeStyle = css('--grid'); ctx.globalAlpha = 1; ctx.lineWidth = 1;
     const vline = x => { ctx.beginPath(); ctx.moveTo(X(x), Tp); ctx.lineTo(X(x), h - B); ctx.stroke(); };
     const hline = y => { ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(w - R, Y(y)); ctx.stroke(); };
@@ -75,8 +75,8 @@ export function frame(cv, xr, yr, o = {}) {
     ctx.textAlign = 'right'; ctx.fillText(+v.toFixed(3), L - 5, Y(v) + 4);
   });
   ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1.2;
-  if (!logx && xr[0] < 0 && xr[1] > 0) { ctx.beginPath(); ctx.moveTo(X(0), Tp); ctx.lineTo(X(0), h - B); ctx.stroke(); }
-  if (yr[0] < 0 && yr[1] > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(w - R, Y(0)); ctx.stroke(); }
+  if (!o.bare && !logx && xr[0] < 0 && xr[1] > 0) { ctx.beginPath(); ctx.moveTo(X(0), Tp); ctx.lineTo(X(0), h - B); ctx.stroke(); }
+  if (!o.bare && yr[0] < 0 && yr[1] > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(w - R, Y(0)); ctx.stroke(); }
   if (o.xl) { ctx.textAlign = 'right'; ctx.fillText(o.xl, w - R - 2, h - B - 5); }
   if (o.yl) { ctx.textAlign = 'left'; ctx.fillText(o.yl, L + 5, Tp + 11); }
   return { ctx, X, Y, invX, invY, w, h, L, R, Tp, B, xr, yr, logx, equal: !!o.equal, snaps: [] };
@@ -190,4 +190,75 @@ export function timePlot(cv, T, series, o = {}) {
   const f = frame(cv, [T[0], T[T.length - 1]], [lo, hi], { xl: o.xl || 't (s)', yl: o.yl });
   series.forEach(s => line(f, s.x || T, s.y, s.col, s.w || 2, s.dash || []));
   return f;
+}
+
+// ---------------- polar patterns (ELEC 4503) ----------------
+// A radiation pattern in a plane containing the z axis, drawn the way the course sketches it: +z up, theta measured
+// from +z, the right half is phi = 0 and the left half its mirror. Radius 1 = the pattern's maximum.
+export function polarFrame(cv, o = {}) {
+  const f = frame(cv, [-1.18, 1.18], [-1.18, 1.18], { equal: true, bare: true, maxH: o.maxH || 420 });
+  const { ctx, X, Y } = f;
+  ctx.save();
+  ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
+  for (const r of [0.25, 0.5, 0.75, 1]) { ctx.beginPath(); ctx.arc(X(0), Y(0), X(r) - X(0), 0, 7); ctx.stroke(); }
+  ctx.fillStyle = css('--muted'); ctx.font = '11px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'center';
+  for (let d = 0; d < 360; d += 30) {
+    const t = d * Math.PI / 180, sx = Math.sin(t), cy = Math.cos(t);
+    ctx.strokeStyle = d % 90 ? css('--grid') : css('--line');
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(sx), Y(cy)); ctx.stroke();
+    const lab = d <= 180 ? d : 360 - d;
+    ctx.fillText(`${lab}°`, X(1.1 * sx), Y(1.1 * cy) + 4);
+  }
+  ctx.fillStyle = css('--axis'); ctx.textAlign = 'left';
+  ctx.fillText(o.axisLabel || 'z', X(0) + 5, Y(1.16) + 4);
+  ctx.restore();
+  f.polar = true;
+  return f;
+}
+
+// Draw r(theta) (theta in radians from +z, 0..pi) on a polar frame, both halves. r is clipped to [0, 1].
+export function polarCurve(f, r, col, wd = 2.2, dash = []) {
+  const xs = [], ys = [];
+  for (let i = 0; i <= 720; i++) {
+    const t = (2 * Math.PI * i) / 720, tt = t <= Math.PI ? t : 2 * Math.PI - t;
+    const v = Math.max(0, Math.min(1, r(tt)));
+    xs.push(v * Math.sin(t)); ys.push(v * Math.cos(t));
+  }
+  line(f, xs, ys, col, wd, dash);
+}
+
+// ---------------- Smith chart (ELEC 4503) ----------------
+// The Gamma-plane with the constant-r circles and constant-x arcs. Points are plotted in Gamma coordinates.
+export function smithFrame(cv, o = {}) {
+  const f = frame(cv, [-1.12, 1.12], [-1.12, 1.12], { equal: true, bare: true, maxH: o.maxH || 420 });
+  const { ctx, X, Y } = f, R = X(1) - X(0);
+  ctx.save();
+  const circle = (cx, cy, rad, col, w = 1) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(X(cx), Y(cy), rad * R, 0, 7); ctx.stroke(); };
+  // Clip to the unit circle for the grid.
+  ctx.beginPath(); ctx.arc(X(0), Y(0), R, 0, 7); ctx.clip();
+  for (const r of [0.2, 0.5, 1, 2, 5]) circle(r / (1 + r), 0, 1 / (1 + r), r === 1 ? css('--line') : css('--grid'), r === 1 ? 1.4 : 1);
+  for (const x of [0.2, 0.5, 1, 2, 5]) for (const sg of [1, -1]) circle(1, sg / x, 1 / x, x === 1 ? css('--line') : css('--grid'), x === 1 ? 1.4 : 1);
+  ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(-1), Y(0)); ctx.lineTo(X(1), Y(0)); ctx.stroke();
+  ctx.restore();
+  circle(0, 0, 1, css('--axis'), 1.6);
+  ctx.save();
+  ctx.fillStyle = css('--muted'); ctx.font = '10px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'center';
+  for (const r of [0, 0.2, 0.5, 1, 2, 5]) ctx.fillText(String(r), X((r - 1) / (r + 1)) + (r === 0 ? 8 : 0), Y(0) - 4);
+  for (const x of [0.2, 0.5, 1, 2, 5]) for (const sg of [1, -1]) {
+    const g = [(x * x - 1) / (x * x + 1), (sg * 2 * x) / (x * x + 1)];   // where the x arc meets the rim
+    ctx.fillText(`${sg > 0 ? '+' : '−'}j${x}`, X(1.07 * g[0]), Y(1.07 * g[1]) + 4);
+  }
+  ctx.textAlign = 'left'; ctx.fillStyle = css('--axis');
+  ctx.fillText('← toward generator (clockwise)', X(-1.1), Y(-1.08));
+  ctx.restore();
+  f.smith = true;
+  return f;
+}
+
+// A circle of constant |Gamma| (constant VSWR) on a Smith frame.
+export function gammaCircle(f, rad, col, wd = 1.4, dash = [5, 4]) {
+  const xs = [], ys = [];
+  for (let i = 0; i <= 240; i++) { const t = (2 * Math.PI * i) / 240; xs.push(rad * Math.cos(t)); ys.push(rad * Math.sin(t)); }
+  line(f, xs, ys, col, wd, dash);
 }

@@ -14,7 +14,7 @@ def test_selftest_passes(selftest):
 
 
 def test_selftest_covered_everything(selftest, answer_key):
-    counts, levels = selftest["counts"], len(answer_key)
+    counts, levels = selftest["counts"], sum(1 for k in answer_key if "@" not in k)   # "@daily" keys are extra number sets of a level
     assert counts["levels"] == levels                      # every level in the library has a typed answer key
     assert counts["remixes"] == levels * 200
     assert counts["steps"] >= 5 * levels and counts["formulas"] >= 5 * levels and counts["draws"] > 50 * levels

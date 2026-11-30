@@ -33,7 +33,10 @@ def test_library_index_lists_every_level_folder(port):
     for set_id in sets:
         with get(port, f"/library/{set_id}/set.json") as r:
             levels = json.load(r)["levels"]
-        assert [lv["day"] for lv in levels] == sorted(lv["day"] for lv in levels)
+        if all("day" in lv for lv in levels):          # daily sets are in day order; numbered sets order by difficulty
+            assert [lv["day"] for lv in levels] == sorted(lv["day"] for lv in levels)
+        else:
+            assert all(lv.get("label") for lv in levels), f"{set_id}: every level needs a day or a label"
         for lv in levels:
             with get(port, f"/library/{set_id}/{lv['dir']}/level.js") as r:
                 assert r.status == 200

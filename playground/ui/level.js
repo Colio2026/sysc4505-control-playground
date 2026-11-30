@@ -3,11 +3,12 @@ import {
   startRun, submitStep, submitFormula, submitBuild, takeHint, reveal, pendingFormula, fieldsOf, answerOf,
   totals, drawContext, controlOpen, controlValue, controlRange, GRAPHICAL, gaugesOpen, rightRaw,
 } from '../engine/run.js';
-import { formulasOf, fullTex, formulaKey, blanksOf } from '../engine/formula.js';
+import { formulasOf, fullTex, formulaKey, rightBuild, blanksOf } from '../engine/formula.js';
 import * as progress from '../engine/progress.js';
 import { mountBuilder } from './builder.js';
+import { mountSheetPick, sheetHtml } from './sheetpick.js';
 import { attachPlotInput } from './plotinput.js';
-import { esc, typeset, toast, starsHtml } from './util.js';
+import { esc, typeset, toast, starsHtml, labelOf } from './util.js';
 import { nt } from '../kit.js';
 
 export function showLevel(root, { setId, set, entry, level, next, config, query }) {
@@ -30,7 +31,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   function fmtAnswer(f, val) {
     const unit = f.unit ? ` ${H(f.unit)}` : '';
     switch (f.type) {
-      case 'choice': return esc(f.options[val]);
+      case 'choice': return esc(H(f.options)[val]);
       case 'point': {
         if (f.compare === 'x') return nt(val[0]) + unit;
         if (f.compare === 'y') return nt(val[1]) + unit;
@@ -47,20 +48,45 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     }
   }
 
+  const variants = Object.entries(level.params.variants || {});
+  const examTip = level.sheet ? 'Learn shows each formula and where it is on your sheet. Exam makes you pick the line from the sheet, and is where stars are earned.'
+    : 'Learn shows the formulas. Exam makes you rebuild them, and is where stars are earned.';
   root.innerHTML = `
     <div class="lvhead">
       <div class="grow">
-        <div class="note" style="margin:0"><a href="#/">${esc(set.title)}</a> · Day ${entry.day} · ${esc(level.source || '')}</div>
+        <div class="note" style="margin:0"><a href="#/">${esc(set.title)}</a> · ${labelOf(entry)} · ${esc(level.source || '')}</div>
         <h1>${esc(level.title)}</h1>
         <p class="sub">${level.tagline || ''}</p>
       </div>
-      <div class="seg" title="Learn shows the formulas. Exam makes you rebuild them, and is where stars are earned.">
+      <div class="seg" title="${esc(examTip)}">
         <button data-mode="learn">Learn</button><button data-mode="exam">Exam</button>
       </div>
-      <button data-num="pdf">PDF numbers</button><button data-num="remix">New numbers</button>
+      <button data-num="pdf">${esc(level.params.pdfLabel || 'PDF numbers')}</button>
+      ${variants.map(([id, v]) => `<button data-var="${esc(id)}">${esc(v.label)}</button>`).join('')}
+      <button data-num="remix">New numbers</button>
+      ${level.sheet ? '<button data-act="sheet" class="sheetbtn">📄 Formula sheet</button>' : ''}
     </div>
-    <div class="grid"><div class="col" id="left"></div><div class="plots" id="right"></div></div>`;
-  const left = root.querySelector('#left'), right = root.querySelector('#right');
+    <div class="grid"><div class="col" id="left"></div><div class="plots" id="right"></div></div>
+    ${level.sheet ? '<aside class="sheetpanel" hidden><div class="btns" style="margin:0 0 8px"><button data-act="sheet">Close</button></div><div class="sheetbody"></div></aside>' : ''}`;
+  const left = root.querySelector('#left'), right = root.querySelector('#right'), panel = root.querySelector('.sheetpanel');
+
+  // The formula sheet, as on the exam. Learn mode marks the lines the current step uses; Exam mode does not.
+  function renderSheet() {
+    if (!panel || panel.hidden) return;
+    const step = run.finished ? null : level.steps[run.i];
+    const hl = run.mode === 'learn' && step ? formulasOf(step).filter(f => f.sheet).map(f => f.sheet) : [];
+    const body = panel.querySelector('.sheetbody');
+    body.innerHTML = sheetHtml(level.sheet, hl);
+    typeset(body);
+  }
+  if (panel) {
+    root.addEventListener('click', e => {
+      if (!e.target.closest('[data-act="sheet"]')) return;
+      panel.hidden = !panel.hidden;
+      root.classList.toggle('withsheet', !panel.hidden);
+      renderSheet();
+    });
+  }
 
   // ---------- right column: plots and sliders ----------
   function buildRight() {
@@ -144,7 +170,10 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   // ---------- left column: problem and steps ----------
-  const formulaHtml = f => `<div class="formula">${f.name ? `<div class="fname">${f.name}</div>` : ''}\\[${fullTex(f.tex)}\\]</div>`;
+  // On a course with a sheet, say where each formula is on it, or that it is not on it (so it must be known).
+  const sheetTag = f => (f.sheet ? ` <span class="sheetref">on your sheet, ${f.ref} ${esc(f.section)}</span>`
+    : f.offSheet ? ' <span class="offsheet">not on your sheet: know this one</span>' : '');
+  const formulaHtml = f => `<div class="formula">${f.name || sheetTag(f) ? `<div class="fname">${f.name || ''}${sheetTag(f)}</div>` : ''}\\[${esc(fullTex(f.tex))}\\]</div>`;
 
   function fieldHtml(f) {
     const lab = H(f.label);
@@ -154,7 +183,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     }
     if (f.type === 'choice') {
       return `<label class="fld" data-f="${f.id}">${lab ? `<span>${lab}</span>` : ''}<select data-in="${f.id}"><option value="">choose…</option>${
-        f.options.map((o, i) => `<option value="${i}"${String(raw[f.id]) === String(i) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+        H(f.options).map((o, i) => `<option value="${i}"${String(raw[f.id]) === String(i) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     }
     return `<label class="fld" data-f="${f.id}">${lab ? `<span>${lab}</span>` : ''}<input data-in="${f.id}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(raw[f.id] ?? '')}">${f.unit ? `<span class="unit">${H(f.unit)}</span>` : ''}</label>`;
   }
@@ -217,7 +246,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     return `<div class="card step cur" data-step="${k}">
       <div class="head"><span class="num">${num}</span><h3>${title}</h3></div>
       <div class="do">${H(step.do)}</div>${fhtml}${run.mode === 'learn' ? deriv : ''}
-      ${pend >= 0 ? '<p class="lockmsg">Exam mode: rebuild the formula from memory to unlock the answer boxes.</p>' : body}
+      ${pend >= 0 ? `<p class="lockmsg">${fs[pend].sheet ? 'Exam mode: pick the line from your formula sheet to unlock the answer boxes.' : 'Exam mode: rebuild the formula from memory to unlock the answer boxes.'}</p>` : body}
       <div class="btns">${pend >= 0 || step.build ? '' : '<button class="go" data-act="check">Check</button>'}
         <button data-act="hint"${st.hints >= nh ? ' disabled' : ''}>Hint (${nh - st.hints} left)</button>
         <button data-act="show">${armShow ? (run.mode === 'exam' ? 'Sure? Caps the level at 1 star' : 'Sure? Click again') : 'Show me'}</button></div>
@@ -230,13 +259,13 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     const all = level.steps.flatMap(formulasOf);
     const uniq = [...new Map(all.map(f => [formulaKey(f), f])).values()];
     return `<div class="card finish">
-      <h3>Level cleared${run.seed === null ? '' : ' (new numbers)'}</h3>
-      ${run.mode === 'exam' ? `<div>${starsHtml(run.stars)}</div>` : '<p class="note" style="margin-top:0">Learn mode clears the level. Stars are earned in Exam mode, where the formulas are hidden.</p>'}
+      <h3>Level cleared${run.variant ? ` (${esc(level.params.variants[run.variant].label.toLowerCase())})` : run.seed === null ? '' : ' (new numbers)'}</h3>
+      ${run.mode === 'exam' ? `<div>${starsHtml(run.stars)}</div>` : `<p class="note" style="margin-top:0">Learn mode clears the level. Stars are earned in Exam mode, where ${level.sheet ? 'you pick each formula from your sheet yourself' : 'the formulas are hidden'}.</p>`}
       <p class="mono">wrong tries ${t.wrong} · hints ${t.hints} · shown ${t.reveals} · best ${'★'.repeat(rec.stars) || 'no stars yet'}</p>
       <div class="btns">
         ${run.mode === 'learn' ? '<button class="go" data-act="exam">Now in Exam mode</button>' : '<button data-act="again">Exam again</button>'}
         <button data-act="remix"${run.mode === 'learn' ? '' : ' class="go"'}>New numbers</button>
-        ${next ? `<a href="#/level/${setId}/${next.id}"><button>Next: Day ${next.day} →</button></a>` : ''}
+        ${next ? `<a href="#/level/${setId}/${next.id}"><button>Next: ${labelOf(next)} →</button></a>` : ''}
       </div>
       <h3 style="margin-top:14px">What to remember</h3>
       <ul class="remember">${(level.remember || []).map(r => `<li>${r}</li>`).join('')}</ul>
@@ -248,7 +277,8 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     // Real-axis stretches start all off, so a toggle is never "empty".
     for (const f of graphFields()) if (f.type === 'segments' && raw[f.id] == null) raw[f.id] = H(f.cuts).concat([0]).map(() => false);
     const intro = level.intro ? `<div class="intro"><div class="lbl">Why this problem</div>${H(level.intro)}</div>` : '';
-    left.innerHTML = `<div class="card problem"><h3>The problem${run.seed === null ? '' : ' <span class="warn">· new numbers</span>'}</h3>${intro}${level.problem(run.p, run.A)}</div>`
+    const which = run.variant ? ` <span class="warn">· ${esc(level.params.variants[run.variant].label.toLowerCase())}</span>` : run.seed === null ? '' : ' <span class="warn">· new numbers</span>';
+    left.innerHTML = `<div class="card problem"><h3>The problem${which}</h3>${intro}${level.problem(run.p, run.A)}</div>`
       + level.steps.map(stepHtml).join('') + (run.finished ? finishHtml() : '');
     left.querySelectorAll('.buildhost').forEach(host => {
       const step = level.steps[run.i], seed = shuffle + run.i * 31 + (+host.dataset.fj || 0) * 7;
@@ -256,10 +286,13 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
         mountBuilder(host, step.build, { seed, check: c => submitBuild(run, c), onDone: () => setTimeout(afterStep, 450) });
       } else {
         const j = +host.dataset.fj, f = formulasOf(step)[j];
-        mountBuilder(host, f, { seed, check: c => submitFormula(run, j, c), onDone: () => { progress.recordFormula(formulaKey(f)); setTimeout(() => { renderLeft(); syncPicks(); }, 450); } });
+        const onDone = () => { progress.recordFormula(formulaKey(f)); setTimeout(() => { renderLeft(); syncPicks(); }, 450); };
+        if (f.sheet) mountSheetPick(host, f, level.sheetIndex, { seed, check: id => submitFormula(run, j, id), onDone });
+        else mountBuilder(host, f, { seed, check: c => submitFormula(run, j, c), onDone });
       }
     });
     typeset(left);
+    renderSheet();
   }
 
   function afterStep() {
@@ -316,16 +349,18 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   root.querySelector('.lvhead').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.mode) start(b.dataset.mode, run.seed);
+    if (b.dataset.mode) start(b.dataset.mode, run.seed, run.variant);
     else if (b.dataset.num === 'pdf') start(run.mode, null);
+    else if (b.dataset.var) start(run.mode, null, b.dataset.var);
     else if (b.dataset.num === 'remix') start(run.mode, 1 + Math.floor(Math.random() * 1e6));
   });
 
-  function start(mode, seed) {
-    run = startRun(level, { mode, seed, config });
+  function start(mode, seed, variant = null) {
+    run = startRun(level, { mode, seed, variant, config });
     raw = {}; armShow = false; lastShown = -1; pickSel = null; shuffle = 1 + Math.floor(Math.random() * 1e6);
     root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
-    root.querySelector('[data-num="pdf"]').disabled = seed === null;
+    root.querySelector('[data-num="pdf"]').disabled = seed === null && !variant;
+    root.querySelectorAll('[data-var]').forEach(b => { b.disabled = b.dataset.var === variant; });
     buildRight(); renderLeft(); redraw(); renderControls();
     window.scrollTo(0, 0);
   }
@@ -334,7 +369,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   function autoplay(count) {
     while (!run.finished && count-- > 0) {
       const step = level.steps[run.i];
-      formulasOf(step).forEach((f, j) => { if (run.mode === 'exam') submitFormula(run, j, blanksOf(f.tex)); });
+      formulasOf(step).forEach((f, j) => { if (run.mode === 'exam') submitFormula(run, j, rightBuild(f)); });
       if (step.build) submitBuild(run, blanksOf(step.build.tex));
       else submitStep(run, rightRaw(run, step));
     }
@@ -342,8 +377,9 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     renderLeft(); redraw(); renderControls();
   }
 
-  start(query.mode === 'exam' ? 'exam' : 'learn', query.seed ? +query.seed : null);
+  start(query.mode === 'exam' ? 'exam' : 'learn', query.seed ? +query.seed : null, query.variant || null);
   if (query.auto) autoplay(query.auto === 'all' ? 1e9 : +query.auto);
+  if (query.sheet && panel) { panel.hidden = false; root.classList.add('withsheet'); renderSheet(); }
   const onResize = () => redraw();
   window.addEventListener('resize', onResize);
   return () => window.removeEventListener('resize', onResize);

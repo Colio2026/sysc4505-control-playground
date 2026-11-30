@@ -255,3 +255,9 @@ def bisector_example():
     s = complex(*s1)
     K = abs(s) * abs(s + 2) * abs(s + p) / (4 * abs(s + z))
     return {"phi": phi, "z": z, "pp": p, "Kc": K}
+
+
+# ELEC 4503 lives in its own module; one table for the tests.
+from reference_elec import REFERENCE as _ELEC  # noqa: E402
+
+REFERENCE.update(_ELEC)

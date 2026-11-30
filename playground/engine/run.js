@@ -33,16 +33,21 @@ export function close(v, a, tol = {}, cfg = DEFAULTS) {
 }
 
 // seed null = the PDF's numbers; a number = a remix. Remix generators may return null to ask for another draw.
-export function startRun(level, { mode = 'learn', seed = null, config = DEFAULTS } = {}) {
+// variant: a second fixed number set (level.params.variants[variant].p), e.g. the daily problem of the same type.
+export function startRun(level, { mode = 'learn', seed = null, variant = null, config = DEFAULTS } = {}) {
   let p = level.params.pdf;
-  if (seed !== null) {
+  if (variant) {
+    if (!level.params.variants?.[variant]) throw new Error(`${level.id}: no number set "${variant}"`);
+    p = level.params.variants[variant].p;
+    seed = null;
+  } else if (seed !== null) {
     const rng = mulberry32(seed);
     p = null;
     for (let k = 0; k < 500 && !p; k++) p = level.params.remix(rng);
     if (!p) throw new Error(`${level.id}: remix found no valid numbers`);
   }
   const run = {
-    level, mode, seed, p, A: level.solve(p), config, i: 0, finished: false, stars: 0, v: {},
+    level, mode, seed, variant, p, A: level.solve(p), config, i: 0, finished: false, stars: 0, v: {},
     // step.when(p) false: the step belongs to the other method (Day 9: zero given / bisector) and is skipped.
     steps: level.steps.map(s => ({ tries: 0, hints: 0, revealed: false, done: false, skipped: !!(s.when && !s.when(p)), fdone: [], values: {}, graph: {} })),
   };

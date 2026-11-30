@@ -1,0 +1,12 @@
+{
+  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate.",
+  "elec4503/p1_2": { "fc10": 6.557, "fc20": 13.115, "fc01": 14.754, "fc11": 16.145, "fc30": 19.672, "fc21": 19.740, "bandLo": 6.557, "bandHi": 13.115, "nA": 3, "nB": 5 },
+  "elec4503/p1_2@daily": { "fc10": 6.562, "fc20": 13.12, "fc01": 14.76, "fc11": 16.16, "bandLo": 6.562, "bandHi": 13.12, "nA": 3 },
+  "elec4503/p1_1": { "fc10": 10, "a": 1.499, "fnext": 15, "b": 0.9993, "fc20": 20 },
+  "elec4503/p1_1@daily": { "fc10": 7.826, "a": 1.917, "fnext": 10.59, "b": 1.417, "fc11": 13.17, "fc20": 15.65 },
+  "elec4503/p1_3": { "beta": 158.2, "lg": 3.971, "vp": 3.971, "vg": 2.264, "Z": 499.0 },
+  "elec4503/p1_3@daily": { "fc10": 9.494, "fc20": 18.99, "fc01": 18.99, "beta": 243.2, "lg": 2.583, "vp": 3.875, "vg": 2.323, "Z": 486.9 },
+  "elec4503/p1_4": { "alpha": 177.8, "dBcm": 15.45, "len": 5.18 },
+  "elec4503/p1_4@daily": { "fcW": 7.5, "fcN": 15, "alpha": 188.5, "dBcm": 16.37, "len": 3.665 },
+  "elec4503/p1_5": { "fc10": 4.525, "fc20": 9.050, "beta": 119.7, "vp": 3.150, "lg": 5.251, "Z": 395.9 }
+}

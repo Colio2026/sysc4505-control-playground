@@ -162,3 +162,33 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .step.done .means .means-h{display:block;font-weight:700;font-size:11px;color:var(--c);text-transform:uppercase;letter-spacing:.04em;margin-bottom:1px}
 .step.done .means.fresh{background:color-mix(in srgb,var(--c) 16%,var(--bg));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent);animation:fresh 1.2s ease-out}
 @keyframes fresh{0%{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 40%,transparent)}100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}}
+
+/* Courses on the Levels page */
+.course{margin:8px 0 34px}
+.course-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:22px 0 4px}
+.course-h h2{margin:0}
+.course-tag{font:700 12px "JetBrains Mono",Consolas,monospace;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.chapter-h{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+.deck-course{margin-top:30px}
+
+/* The formula sheet: a panel on the right, as on the exam */
+.sheetbtn{border-color:var(--a)}
+.sheetpanel{position:fixed;top:0;right:0;bottom:0;width:min(520px,92vw);overflow-y:auto;z-index:8;background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 30px rgba(0,0,0,.25);padding:16px}
+.sheet-title{font-weight:700;margin:0 0 10px}
+.sheet-sec{margin:0 0 14px}
+.sheet-h{font-size:12px;font-weight:700;color:var(--a);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+.sheet-line{font-size:14px;padding:4px 6px;border-radius:6px;overflow-x:auto}
+.sheet-line.hl{background:color-mix(in srgb,var(--warn) 20%,transparent);box-shadow:inset 3px 0 0 var(--warn)}
+.sheetref{font-size:11px;font-weight:600;color:var(--a);margin-left:6px}
+.offsheet{font-size:11px;font-weight:600;color:var(--warn);margin-left:6px}
+
+/* Exam mode on a sheet course: pick the line */
+.sheetpick .sp-q{font-size:14px;margin:6px 0 8px;font-weight:600}
+.sheetpick .sp-task{font-weight:400;font-size:14px;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--bg)}
+.sheetpick .sp-opts{display:grid;gap:8px}
+.sheetpick .sp-opt{display:block;text-align:left;font-weight:400;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);overflow-x:auto}
+.sheetpick .sp-opt:hover{border-color:var(--a)}
+.sheetpick .sp-opt.right{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--panel))}
+.sheetpick .sp-opt.wrong{border-color:var(--bad);opacity:.6}
+.sheetpick .sp-ref{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.sheetpick .sp-msg{font-size:13px;min-height:18px;margin-top:6px}

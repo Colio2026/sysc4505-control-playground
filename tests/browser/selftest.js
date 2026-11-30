@@ -5,7 +5,7 @@ import {
   startRun, submitStep, submitFormula, submitBuild, reveal, fieldsOf, answerOf, pendingFormula, drawContext, controlRange, DEFAULTS,
   GRAPHICAL, rightRaw,
 } from '/playground/engine/run.js';
-import { formulasOf, blanksOf, fullTex } from '/playground/engine/formula.js';
+import { formulasOf, blanksOf, fullTex, rightBuild, wrongBuild } from '/playground/engine/formula.js';
 import { parseValue } from '/playground/engine/parse.js';
 import { scoreSketch } from '/playground/engine/sketch.js';
 
@@ -34,6 +34,10 @@ function checkSchema(level, where) {
     if (!s.noFormula && !formulasOf(s).length && !s.build) fail(w, 'needs a formula (or noFormula: true)');
     for (const f of [...formulasOf(s), ...(s.build ? [s.build] : [])]) {
       counts.formulas++;
+      if (f.sheet) {                                     // a line of the course's formula sheet (resolved by the library)
+        if (!f.tex || !level.sheetIndex?.[f.sheet]) fail(w, `sheet line "${f.sheet}" is not on the sheet`);
+        continue;
+      }
       if (!blanksOf(f.tex).length) fail(w, `formula has no [[blank]]: ${f.tex}`);
       if (s.build !== f && !f.name) fail(w, 'formula needs a name');
       const bl = new Set(blanksOf(f.tex));
@@ -63,23 +67,30 @@ function checkSchema(level, where) {
   for (const pl of level.plots || []) if (!pl.id || !pl.title || !(pl.draw || pl.svg)) fail(where, `plot ${pl.id} needs id, title and draw or svg`);
 }
 
+// A "<" followed by a letter starts an HTML tag, so in TeX ("v_g<c") it swallows the rest of the text (write \lt).
+// A "<" before a digit or a space ("K<26") is plain text to the browser and is fine.
+const STRAY_LT = /<(?!\/?(?:b|i|p|em|strong|span|br|div|sub|sup|ul|ol|li|a|table|tr|td|th|h\d|svg|g|path|line|text|rect|circle|polyline|defs|marker|tspan)\b)[a-zA-Z]/;
+const strayAt = t => t.slice(Math.max(0, t.search(STRAY_LT) - 30), t.search(STRAY_LT) + 20);
+
 function checkTexts(level, run, where) {
   const s = level.problem(run.p, run.A);
   if (typeof s !== 'string' || !s) fail(where, 'problem() gave nothing');
   for (const [k, t] of [['intro', call(level.intro, run)], ...Object.entries(level.insights || {}).map(([id, v]) => [`insight ${id}`, call(v, run)])]) {
     if (typeof t !== 'string' || !t || /undefined|NaN|Infinity/.test(t)) fail(where, `${k} text is broken: ${String(t).slice(0, 90)}`);
+    else if (STRAY_LT.test(t)) fail(where, `${k} has a bare "<" (use \\lt in TeX): ${strayAt(t)}`);
   }
   level.steps.forEach((st, i) => {
     if (st.when && !st.when(run.p)) return;            // the other method's step
     for (const k of ['title', 'do', 'working', 'derivation', 'draws']) {
       const t = call(st[k], run);
       if (st[k] && (typeof t !== 'string' || /undefined|NaN|\?\?/.test(t))) fail(`${where} step ${i + 1}`, `${k} text is broken: ${String(t).slice(0, 90)}`);
+      else if (st[k] && STRAY_LT.test(t)) fail(`${where} step ${i + 1}`, `${k} has a bare "<" (use \\lt in TeX): ${strayAt(t)}`);
     }
     (st.hints || []).forEach(h => { const t = call(h, run); if (typeof t !== 'string' || /undefined|NaN/.test(t)) fail(`${where} step ${i + 1}`, 'hint text is broken'); });
     for (const f of fieldsOf(st)) {
       const a = answerOf(run, f);
       const w = `${where} step ${i + 1}`;
-      if (f.type === 'choice') { if (!(Number.isInteger(a) && a >= 0 && a < f.options.length)) fail(w, `choice ${f.id} answer out of range`); }
+      if (f.type === 'choice') { if (!(Number.isInteger(a) && a >= 0 && a < call(f.options, run).length)) fail(w, `choice ${f.id} answer out of range`); }
       else if (f.type === 'point') { if (!(Array.isArray(a) && a.length === 2 && a.every(Number.isFinite))) fail(w, `point ${f.id} answer is not [re, im]`); }
       else if (f.type === 'segments') {
         const n = call(f.cuts, run).length + 1;
@@ -96,7 +107,7 @@ const rightAnswers = rightRaw;
 // The first answer of the step, wrong by much more than any tolerance (graph-paper ones included).
 function wrongAnswers(run, step) {
   const r = rightAnswers(run, step), f = fieldsOf(step)[0], a = r[f.id];
-  if (f.type === 'choice') r[f.id] = (a + 1) % f.options.length;
+  if (f.type === 'choice') r[f.id] = (a + 1) % call(f.options, run).length;
   else if (f.type === 'point') {
     const tol = typeof f.tol === 'function' ? f.tol(run.p, run.A) : f.tol || {}, d = 10 * (tol.r ?? 0.05) + 1;
     r[f.id] = f.compare === 'x' && tol.xrel ? [a[0] * 3, a[1]] : [a[0] + d, a[1] + d];
@@ -138,8 +149,8 @@ function checkExamples(level, where) {
 }
 
 // Play a level. style: 'clean' (right first time), 'fumble' (one wrong try per step first), 'reveal' (Show me on step 1).
-function play(level, mode, style, seed, where) {
-  const run = startRun(level, { mode, seed, config: DEFAULTS });
+function play(level, mode, style, seed, where, variant = null) {
+  const run = startRun(level, { mode, seed, variant, config: DEFAULTS });
   let guard = 0;
   while (!run.finished && guard++ < 500) {
     const step = level.steps[run.i], at = run.i;
@@ -147,11 +158,10 @@ function play(level, mode, style, seed, where) {
     if (mode === 'exam') {
       formulasOf(step).forEach((f, j) => {
         if (pendingFormula(run) !== j) fail(where, `step ${at + 1}: formula ${j} should be pending`);
-        if (style === 'fumble' && j === 0 && f.wrong?.length) {
-          const bad = blanksOf(f.tex); bad[0] = f.wrong[0];
-          if (submitFormula(run, j, bad).ok) fail(where, `step ${at + 1}: a wrong formula was accepted`);
+        if (style === 'fumble' && j === 0 && (f.sheet || f.wrong?.length)) {
+          if (submitFormula(run, j, wrongBuild(f)).ok) fail(where, `step ${at + 1}: a wrong formula was accepted`);
         }
-        if (!submitFormula(run, j, blanksOf(f.tex)).ok) fail(where, `step ${at + 1}: the right formula was refused`);
+        if (!submitFormula(run, j, rightBuild(f)).ok) fail(where, `step ${at + 1}: the right formula was refused`);
       });
       if (pendingFormula(run) !== -1) fail(where, `step ${at + 1}: formulas still pending`);
     }
@@ -214,6 +224,21 @@ async function main() {
         for (const [k, want] of Object.entries(level.key)) {
           answers[where][k] = A[k];
           if (!sameAsKey(A[k], want)) fail(where, `key ${k}: computed ${JSON.stringify(A[k])}, the PDF says ${JSON.stringify(want)}`);
+        }
+        // 1b. every other fixed number set (e.g. the daily problem of the same type) against its own key
+        for (const [v, spec] of Object.entries(level.params.variants || {})) {
+          const wv = `${where}@${v}`, Av = level.solve(spec.p), kv = (level.keys || {})[v];
+          if (!kv) { fail(wv, 'number set has no key (level.keys)'); continue; }
+          answers[wv] = {}; keys[wv] = kv;
+          for (const [k, want] of Object.entries(kv)) {
+            answers[wv][k] = Av[k];
+            if (!sameAsKey(Av[k], want)) fail(wv, `key ${k}: computed ${JSON.stringify(Av[k])}, the key says ${JSON.stringify(want)}`);
+          }
+          const vr = startRun(level, { mode: 'learn', variant: v });
+          checkTexts(level, vr, wv);
+          drawAll(level, vr, cv, `${wv} draw@start`);
+          play(level, 'learn', 'clean', null, `${wv} learn`, v);
+          if (play(level, 'exam', 'clean', null, `${wv} exam`, v).stars !== 3) fail(wv, 'a clean exam run must give 3 stars');
         }
         // 2. full plays, with the plots drawn at the start, after every step, and at the end
         const base = startRun(level, { mode: 'learn', seed: null });

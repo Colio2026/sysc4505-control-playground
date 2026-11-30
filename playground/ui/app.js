@@ -4,7 +4,7 @@ import * as progress from '../engine/progress.js';
 import { loadLibrary, getJson } from '../engine/library.js';
 import { showLevel } from './level.js';
 import { showMap, showDeck, showDrill, showSettings } from './pages.js';
-import { forgetMath, esc } from './util.js';
+import { forgetMath, esc, labelOf } from './util.js';
 
 const app = document.getElementById('app');
 let lib, config, cleanup = null;
@@ -22,7 +22,7 @@ async function route() {
       if (k < 0) throw new Error('No such level');
       const pr = progress.load(), prev = set.levels[k - 1];
       if (!pr.settings.unlockAll && prev && !(pr.levels[`${set.id}/${prev.id}`] || {}).cleared && !query.auto) {
-        app.innerHTML = `<div class="card" style="max-width:560px"><h3>Locked</h3><p>Clear Day ${prev.day} (${esc(prev.title)}) first, or turn on “Unlock all levels” in <a href="#/settings">Settings</a>.</p><p><a href="#/level/${set.id}/${prev.id}">Go to Day ${prev.day}</a></p></div>`;
+        app.innerHTML = `<div class="card" style="max-width:560px"><h3>Locked</h3><p>Clear ${labelOf(prev)} (${esc(prev.title)}) first, or turn on “Unlock all levels” in <a href="#/settings">Settings</a>.</p><p><a href="#/level/${set.id}/${prev.id}">Go to ${labelOf(prev)}</a></p></div>`;
         return;
       }
       const level = await lib.level(set.id, parts[2]);

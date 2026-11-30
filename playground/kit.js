@@ -4,6 +4,7 @@ export * from './core/poly.js';
 export * from './core/control.js';
 export * from './core/rootlocus.js';
 export * from './core/freq.js';
+export * as rf from './core/rf.js';
 export { sim } from './core/sim.js';
 export * from './plots/canvas.js';
 export * as dg from './plots/diagram.js';
@@ -36,7 +37,7 @@ export const cplxTex = z => (Math.abs(z[1]) < 1e-9 ? n(z[0]) : `${n(z[0])}\\pm j
 
 // An answer box. ans: (p, A) => number. opts: {unit, tol: {abs, rel}, w}.
 export const F = (id, label, ans, opts = {}) => ({ id, label, ans, ...opts });
-// A multiple-choice answer. ans: (p, A) => index into options.
+// A multiple-choice answer. ans: (p, A) => index into options. options may be (p, A) => [...] when they depend on the numbers.
 export const Choice = (id, label, options, ans) => ({ id, label, type: 'choice', options, ans });
 // A grid of boxes (a matrix, a coefficient row, a Routh array). opts: {heads, rows, matrix}.
 export const Grid = (label, cols, fields, opts = {}) => ({ group: true, label, cols, fields, ...opts });

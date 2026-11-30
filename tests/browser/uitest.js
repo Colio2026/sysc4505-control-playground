@@ -49,9 +49,41 @@ const feedback = () => ($('.step.cur .feedback') || {}).textContent || '';
 async function main() {
   localStorage.setItem('sysc4505.progress.v1', JSON.stringify({ levels: {}, formulas: {}, settings: { unlockAll: true } }));
 
-  await test('map lists ten levels', async () => {
+  await test('map shows both courses, every level, and the ELEC chapters', async () => {
     await open('/');
-    expect($$('.lvl').length === 10, `found ${$$('.lvl').length} level cards`);
+    const want = (await Promise.all(['set1', 'elec4503'].map(async id => (await (await fetch(`/library/${id}/set.json`)).json()).levels.length))).reduce((a, b) => a + b, 0);
+    expect($$('.lvl').length === want, `found ${$$('.lvl').length} level cards, want ${want}`);
+    expect($$('.course').length === 2, 'expected a block per course');
+    expect(/WAVEGUIDES/i.test($$('.chapter-h').map(h => h.textContent).join(' ')), 'no chapter heading');
+    expect(/PROBLEM 1\.2/.test($$('.lvl .day').map(d => d.textContent).join(' ')), 'ELEC cards should be labelled by problem number');
+  });
+
+  await test('ELEC: the formula sheet panel opens with every section', async () => {
+    await open('/level/elec4503/p1_2?auto=0');
+    click($('[data-act="sheet"]'));
+    await until(() => $('.sheetpanel:not([hidden]) .sheet-line'), 'the sheet panel');
+    expect($$('.sheet-sec').length === 7, `found ${$$('.sheet-sec').length} sections`);
+    expect($$('.sheet-line.hl').length >= 1, 'Learn mode should mark the line the current step uses');
+  });
+
+  await test('ELEC Exam: pick the right line from the sheet to unlock the boxes', async () => {
+    await open('/level/elec4503/p1_2?mode=exam&auto=0');
+    await until(() => $$('.step.cur .sp-opt').length >= 3, 'the sheet picker');
+    expect(!$('.step.cur .fields'), 'answer boxes are visible before the line is picked');
+    const wrong = $$('.step.cur .sp-opt').find(b => b.dataset.id !== 'wg.cutoffs');
+    click(wrong); await sleep(80);
+    expect(/Not that one/.test($('.step.cur .sp-msg').textContent), 'a wrong line was not refused');
+    click($$('.step.cur .sp-opt').find(b => b.dataset.id === 'wg.cutoffs'));
+    await until(() => $('.step.cur .fields'), 'the answer boxes after the right line');
+    expect(!$$('.sheet-line.hl').length, 'Exam mode must not mark lines on the sheet');
+  });
+
+  await test('ELEC: daily numbers switch the problem and its answers', async () => {
+    await open('/level/elec4503/p1_2?auto=0');
+    click($('[data-var="daily"]'));
+    await until(() => /daily numbers/.test($('.problem h3').textContent), 'the daily problem');
+    expect($('[data-var="daily"]').disabled, 'the daily button should show it is active');
+    expect(!/17 GHz/.test($('.problem').textContent), 'the daily problem has one test frequency');
   });
 
   await test('wrong answer keeps the step locked and explains', async () => {

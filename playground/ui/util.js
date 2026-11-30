@@ -35,3 +35,6 @@ export function toast(msg) {
 }
 
 export const starsHtml = n => `<span class="stars">${'<b>★</b>'.repeat(n)}${'★'.repeat(3 - n)}</span>`;
+
+// How a level is named on screen: "Day 7" for the SYSC daily problems, "Problem 2.3" for a numbered problem set.
+export const labelOf = entry => (entry.label ? `Problem ${entry.label}` : `Day ${entry.day}`);

@@ -1,0 +1,17 @@
+{
+  "id": "elec4503",
+  "course": "ELEC 4503",
+  "title": "RF Lines and Antennas: practice problems",
+  "blurb": "Formula sheet allowed: the sheet is one click away on every level, and Exam mode makes you pick the right line from it. Each level opens with the practice numbers; levels that match a daily problem also have its numbers.",
+  "sheet": "sheet.js",
+  "chapters": [
+    { "title": "1 · Waveguides", "levels": ["p1_2", "p1_1", "p1_3", "p1_4", "p1_5"] }
+  ],
+  "levels": [
+    { "id": "p1_2", "dir": "p1_2_modes", "label": "1.2", "title": "Modes in an X-band waveguide" },
+    { "id": "p1_1", "dir": "p1_1_design", "label": "1.1", "title": "Waveguide design", "builds": "1.2 (cutoffs, single-mode band)" },
+    { "id": "p1_3", "dir": "p1_3_parameters", "label": "1.3", "title": "Waveguide parameters", "builds": "1.2 (TE10 cutoff)" },
+    { "id": "p1_4", "dir": "p1_4_attenuator", "label": "1.4", "title": "Waveguide attenuator", "builds": "1.3 (beta turns into alpha below cutoff)" },
+    { "id": "p1_5", "dir": "p1_5_dielectric", "label": "1.5", "title": "Dielectric-filled waveguide", "builds": "1.2 and 1.3 (cutoffs, beta, Z_TE)" }
+  ]
+}

@@ -34,6 +34,10 @@ export function attachPlotInput(card, pl, api) {
     if (!c) return [x, y];
     if (c.x != null) return [c.x, y];
     if (c.y != null) return [x, c.y];
+    if (c.circle) {                                    // slides round a circle (constant |Γ| on a Smith chart)
+      const [[cx, cy], R] = c.circle, d = Math.hypot(x - cx, y - cy) || 1;
+      return [cx + (R * (x - cx)) / d, cy + (R * (y - cy)) / d];
+    }
     if (c.line) {
       const [[x0, y0], deg] = c.line, ux = Math.cos(deg * Math.PI / 180), uy = Math.sin(deg * Math.PI / 180);
       const t = Math.max(0, (x - x0) * ux + (y - y0) * uy);
@@ -121,10 +125,12 @@ export function attachPlotInput(card, pl, api) {
     draw();
   });
 
+  // A direction in degrees from +real (or, with field.axis 'z' on a polar pattern, theta from +z, positive to the right).
   function angleTo(field, [x, y]) {
-    const [ax, ay] = call(field.anchor);
-    return Math.atan2(y - ay, x - ax) * 180 / Math.PI;
+    const [ax, ay] = call(field.anchor), phi = Math.atan2(y - ay, x - ax) * 180 / Math.PI;
+    return field.axis === 'z' ? wrap180(90 - phi) : phi;
   }
+  const drawAngle = (field, v) => (field.axis === 'z' ? 90 - v : v);
   function toggle(f, field, value, [px, py]) {
     if (Math.abs(py - f.Y(0)) > 18) return;
     const x = f.invX(px), cuts = call(field.cuts), k = cuts.filter(c => c < x).length;
@@ -151,6 +157,18 @@ export function attachPlotInput(card, pl, api) {
           + `${g.gain ? ` · K = ${fmt(gainAt(poles, zeros, [x, y], k))}` : ''}</span>`;
       }
       return s;
+    }
+    if (kind === 'gamma') {
+      // A point on the Smith chart is a reflection coefficient; read Γ, the normalized impedance and the VSWR.
+      const g = Math.hypot(x, y);
+      if (g > 1.001) return `|Γ| = ${fmt(g)}: outside the chart (passive loads have |Γ| ≤ 1)`;
+      const den = (1 - x) ** 2 + y * y, zr = (1 - x * x - y * y) / den, zi = (2 * y) / den;
+      const z0 = pl.z0 ? pl.z0(api.ctx()) : null;
+      return `Γ = ${fmt(g)} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}° · z = ${cplx(zr, zi)}${z0 ? ` · Z = ${cplx(zr * z0, zi * z0)} Ω` : ''} · VSWR = ${g < 0.9999 ? fmt((1 + g) / (1 - g)) : '∞'}`;
+    }
+    if (kind === 'polar') {
+      const th = Math.atan2(x, y) * 180 / Math.PI, rr = Math.hypot(x, y);
+      return `θ = ${fix(Math.abs(th), 1)}° from +z (${th >= 0 ? 'right' : 'left'} half) · |pattern| = ${fmt(rr)} of the maximum`;
     }
     if (kind === 'bode-mag') return `ω = ${fmt(x)} rad/s · ${fix(y, 2)} dB`;
     if (kind === 'bode-ph') return `ω = ${fmt(x)} rad/s · ${fix(y, 1)}°`;
@@ -213,7 +231,7 @@ export function attachPlotInput(card, pl, api) {
       const pr = protractorAngle(field, value);
       return `Placed: <b>${k}</b>${pr == null ? '' : ` · protractor: <b>${pr.toFixed(1)}°</b> from the reference line`}`;
     }
-    if (field.type === 'dir') return typeof value === 'number' ? `Arrow at <b>${fix(value, 1)}°</b> from the +real direction` : 'Click and drag from anywhere to aim the arrow.';
+    if (field.type === 'dir') return typeof value === 'number' ? (field.axis === 'z' ? `Arrow at <b>θ = ${fix(Math.abs(value), 1)}°</b> from the +z axis` : `Arrow at <b>${fix(value, 1)}°</b> from the +real direction`) : 'Click and drag from anywhere to aim the arrow.';
     if (field.type === 'segments') {
       const n = (value || []).filter(Boolean).length;
       return `Click on the real axis to switch a stretch on or off. ${n} on.`;
@@ -293,12 +311,12 @@ export function attachPlotInput(card, pl, api) {
         g.globalAlpha = 1;
       };
       g.strokeStyle = purple; g.setLineDash([3, 3]); g.lineWidth = 1;
-      g.beginPath(); g.moveTo(X(ax), Y(ay)); g.lineTo(X(ax) + 50, Y(ay)); g.stroke(); g.setLineDash([]);
-      if (hover && typeof value !== 'number') arrow(angleTo(field, hover), orange, 0.35);
+      g.beginPath(); g.moveTo(X(ax), Y(ay)); field.axis === 'z' ? g.lineTo(X(ax), Y(ay) - 50) : g.lineTo(X(ax) + 50, Y(ay)); g.stroke(); g.setLineDash([]);
+      if (hover && typeof value !== 'number') arrow(drawAngle(field, angleTo(field, hover)), orange, 0.35);
       if (typeof value === 'number') {
-        arrow(value, orange, 1);
+        arrow(drawAngle(field, value), orange, 1);
         g.fillStyle = orange; g.font = '12px "JetBrains Mono", Consolas, monospace';
-        g.fillText(`${fix(value, 1)}°`, X(ax) + 12, Y(ay) - 10);
+        g.fillText(field.axis === 'z' ? `θ = ${fix(Math.abs(value), 1)}°` : `${fix(value, 1)}°`, X(ax) + 12, Y(ay) - 10);
       }
     } else if (field.type === 'segments') {
       const cuts = call(field.cuts), ends = [f.xr[0] - 1e3, ...cuts, f.xr[1] + 1e3], v = value || [];
