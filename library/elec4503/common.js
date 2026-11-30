@@ -102,7 +102,7 @@ export function swPlot(cv, G, o) {
 // A pattern in a plane through the array (z) axis. curves: [{r: theta => value in [0, 1], col, wd, dash}];
 // o: {rays: [{deg, col, label}] drawn on both halves, note}.
 export function patternPlot(cv, curves, o = {}) {
-  const f = polarFrame(cv, { maxH: o.maxH || 380, axisLabel: o.axisLabel || 'z (array axis)' });
+  const f = polarFrame(cv, { maxH: o.maxH || 380, axisLabel: o.axisLabel || 'z' });
   for (const c of curves) polarCurve(f, c.r, c.col || css('--a'), c.wd || 2.4, c.dash || []);
   for (const ray of o.rays || []) {
     const t = (ray.deg * Math.PI) / 180, col = ray.col || css('--b');

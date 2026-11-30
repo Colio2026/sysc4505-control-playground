@@ -34,6 +34,19 @@
         "p3_3",
         "p3_4"
       ]
+    },
+    {
+      "title": "4 · Radiation",
+      "levels": [
+        "p4_1",
+        "p4_7",
+        "p4_6",
+        "p4_2",
+        "p4_8",
+        "p4_5",
+        "p4_4",
+        "p4_3"
+      ]
     }
   ],
   "levels": [
@@ -140,6 +153,62 @@
       "label": "3.4",
       "title": "Binomial array",
       "builds": "3.3 (uniform beam to compare)"
+    },
+    {
+      "id": "p4_1",
+      "dir": "p4_1_efficiency",
+      "label": "4.1",
+      "title": "Radiation efficiency",
+      "builds": "a new chapter: where the power goes"
+    },
+    {
+      "id": "p4_7",
+      "dir": "p4_7_power",
+      "label": "4.7",
+      "title": "Average radiated power",
+      "builds": "4.1 (P_rad), now integrated from the field"
+    },
+    {
+      "id": "p4_6",
+      "dir": "p4_6_current",
+      "label": "4.6",
+      "title": "Input current for a given power",
+      "builds": "4.7 (U and the θ integral)"
+    },
+    {
+      "id": "p4_2",
+      "dir": "p4_2_far_fields",
+      "label": "4.2",
+      "title": "Far-zone fields and radiated power",
+      "builds": "4.7 (H from E, P_rad)"
+    },
+    {
+      "id": "p4_8",
+      "dir": "p4_8_intensity",
+      "label": "4.8",
+      "title": "Average and maximum intensity",
+      "builds": "4.7 (now U depends on φ too)"
+    },
+    {
+      "id": "p4_5",
+      "dir": "p4_5_directivity",
+      "label": "4.5",
+      "title": "Directivity from the intensity",
+      "builds": "4.8 (U_max and P_rad)"
+    },
+    {
+      "id": "p4_4",
+      "dir": "p4_4_directive_gain",
+      "label": "4.4",
+      "title": "Directive gain",
+      "builds": "4.5 (D, now in every direction)"
+    },
+    {
+      "id": "p4_3",
+      "dir": "p4_3_radiation_resistance",
+      "label": "4.3",
+      "title": "Radiation resistance",
+      "builds": "4.6 and 4.1 (P_rad per ampere, R_rad)"
     }
   ]
 }

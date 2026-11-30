@@ -1,5 +1,5 @@
 {
-  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6). Chapter 3: angles theta in degrees from the array axis, lists of nulls/maxima in increasing order, kd and alpha in radians.",
+  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6). Chapter 3: angles theta in degrees from the array axis, lists of nulls/maxima in increasing order, kd and alpha in radians. Chapter 4: eta = 120 pi; powers in W (pradmW in mW), intensities in W/sr, D as a ratio and DdB in dB, H0 in A (H = H0 f(theta)/r).",
   "elec4503/p1_2": {
     "fc10": 6.557,
     "fc20": 13.115,
@@ -260,5 +260,51 @@
       0,
       180
     ]
+  },
+  "elec4503/p4_1": {
+    "e1": 0.3333
+  },
+  "elec4503/p4_7": {
+    "prad": 0.8889
+  },
+  "elec4503/p4_7@daily": {
+    "H0": 0.02122,
+    "prad": 0.5689,
+    "D": 1.875,
+    "DdB": 2.73,
+    "Lfs": 100.05,
+    "PrdBm": -64.6
+  },
+  "elec4503/p4_6": {
+    "pk": 0.01111,
+    "Io": 2.121
+  },
+  "elec4503/p4_2": {
+    "H0": 0.002653,
+    "pradmW": 7.778,
+    "belt": 0.7679
+  },
+  "elec4503/p4_8": {
+    "prad": 4.189,
+    "uave": 0.3333,
+    "umax": 2,
+    "D": 6,
+    "DdB": 7.78
+  },
+  "elec4503/p4_5": {
+    "prad": 10.667,
+    "umax": 4,
+    "D": 4.712,
+    "DdB": 6.73
+  },
+  "elec4503/p4_4": {
+    "prad": 3.1416,
+    "Dk": 8,
+    "D": 8,
+    "DdB": 9.03
+  },
+  "elec4503/p4_3": {
+    "pk": 10,
+    "rk": 20
   }
 }

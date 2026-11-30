@@ -101,14 +101,14 @@ export default {
         const i = done('bB') ? 2 : done('aB') ? 1 : 0, x = A.list[i], c = L[i];
         if (fin) {
           const kd = 2 * Math.PI * v.d, al = (v.al * Math.PI) / 180;
-          return patternPlot(cv, [{ r: th => Math.abs(Math.cos((kd * Math.cos(th) + al) / 2)) }]);
+          return patternPlot(cv, [{ r: th => Math.abs(Math.cos((kd * Math.cos(th) + al) / 2)) }], { axisLabel: 'z (array axis)' });
         }
         if (!done(`${c}N`) && i === 0) return patternPlot(cv, [], { note: 'Each part draws its pattern when its nulls are found.' });
         const rays = [];
         if (done(`${c}N`)) x.nulls.forEach(d => rays.push({ deg: d, col: css('--b') }));
         if (done(`${c}B`)) x.beam.forEach(d => rays.push({ deg: d, col: css('--c'), label: `${nt(d, 4)}°` }));
         const show = done(`${c}N`) ? [{ r: x.af }] : [];
-        return patternPlot(cv, show, { rays, note: show.length ? '' : `Part (${c}): find the nulls to draw it.` });
+        return patternPlot(cv, show, { rays, axisLabel: 'z (array axis)', note: show.length ? '' : `Part (${c}): find the nulls to draw it.` });
       },
     },
     {

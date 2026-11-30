@@ -34,6 +34,10 @@ A level is one JavaScript module. The engine, the screens, the formula deck and 
 | symbolic answers built from tiles | `set1/day04_dc_motor` |
 | matrices, partial fractions | `set1/day02_state_model` |
 | block diagrams that change as you go | `set1/day01_block_diagram` |
+| sheet-backed formulas, a mode chart, a second number set | `elec4503/p1_2_modes` |
+| a Smith chart with points on a VSWR circle, a standing wave | `elec4503/p2_3_standing`, `p2_5_rotation` |
+| a polar pattern, nulls and maxima, steps that depend on the numbers | `elec4503/p3_1_two_element` |
+| integrals over the sphere, formulas that are not on the sheet | `elec4503/p4_7_power`, `p4_8_intensity` |
 
 The shape:
 
@@ -118,7 +122,7 @@ One step is one action. Split each part of the problem into steps small enough t
 - `Pt(id, label, plot, ans, opts)`: a point clicked on the plot; `ans` returns `[re, im]` (or `[ω, dB]` on a Bode plot). `opts`:
   - `tol: { r }` in data units, or `{ xrel }` on a log axis; may be a function `(p, A) => ({ r })` to scale with the problem.
   - `compare: 'x' | 'y'`: only that coordinate counts (a frequency read off an axis, a value read off a curve).
-  - `constrain: (p, A) => ({ y }) | ({ x }) | ({ line: [[re, im], deg] })`: the click slides along a line: the real axis (`{ y: 0 }`), the 0 dB or −180° line, the vertical at a known ω, the ζ line (`{ line: [[0, 0], 180 - θ] }`).
+  - `constrain: (p, A) => ({ y }) | ({ x }) | ({ line: [[re, im], deg] }) | ({ circle: [[re, im], radius] })`: the click slides along a line: the real axis (`{ y: 0 }`), the 0 dB or −180° line, the vertical at a known ω, the ζ line (`{ line: [[0, 0], 180 - θ] }`), or round a circle (a constant-VSWR circle on the Smith chart: `{ circle: [[0, 0], A.g] }`).
   - `protractor: (p, A) => ({ at, ref })`: draws the angle at `at` between the line to `ref` and the line to the cursor (Day 9: the lead pole from s₁, measured from the line to the zero).
   - `rays: (p, A) => [[re, im], ...]`: Learn mode only, draws the ray and angle from each pole to the point, with their sum (Day 8). Exam mode leaves this to the player's protractor.
 - `Dir(id, label, plot, anchor, ans, opts)`: an arrow dragged from `anchor(p, A)`; `ans` in degrees from the +real direction; `tol: { abs }` (default 3°). Departure angles, the bisector.
@@ -154,7 +158,7 @@ plots: [{
 
 More plot options:
 
-- `hover: 's' | 'bode-mag' | 'bode-ph' | 'time'`: what the hover readout under the plot shows (s, |s|, θ and ζ on the s-plane; ω and dB or degrees on a Bode plot). Every canvas plot has a crosshair.
+- `hover: 's' | 'bode-mag' | 'bode-ph' | 'time' | 'gamma' | 'polar' | 'xy'`: what the hover readout under the plot shows (s, |s|, θ and ζ on the s-plane; ω and dB or degrees on a Bode plot; Γ, z = r + jx, Z and VSWR on a Smith chart, with `z0: ctx => ohms` on the plot to show Z; θ from +z and the relative level on a polar pattern). Every canvas plot has a crosshair.
 - `loop: ctx => ({ poles, zeros, k })` with `gauges: { after, gainAfter }`: Learn mode adds ∠G and K under the cursor. The angle gauge opens after step `after` (from the start if absent), the gain gauge after `gainAfter`. Keep K closed until the player has found it. Exam mode never shows gauges.
 - `snaps: ctx => [[re, im], ...]`: extra points the ruler snaps to (Day 9 snaps to s₁).
 - `frame(..., { paper: true })` draws a graph-paper minor grid. It is on by default for `equal` (s-plane) and `logx` (Bode) frames.
@@ -200,4 +204,38 @@ python tools/selftest.py --answers     # engine self-test: schema, key, 200 remi
 
 The self-test fails a level that is missing a hint, a working, a formula name or distractors, whose remix produces a non-number, whose text contains `undefined` or `NaN`, or whose plots throw at any stage. Then play it once by hand in Learn and in Exam mode; a level can pass every check and still read badly.
 
-For screenshots of a finished level without playing it: `http://localhost:4505/playground/#/level/set2/day11?auto=all` (add `&mode=exam`, or `auto=3` for the first three steps).
+For screenshots of a finished level without playing it: `http://localhost:4505/playground/#/level/set2/day11?auto=all` (add `&mode=exam`, or `auto=3` for the first three steps, or `&variant=daily` for a second number set).
+
+## 5. A course with a formula sheet (ELEC 4503)
+
+When the exam allows a formula sheet, the skill to train is choosing the right line, not recalling it. `library/elec4503/` is the worked example.
+
+**The set.** `set.json` gains:
+
+```json
+{
+  "id": "elec4503", "course": "ELEC 4503", "title": "RF Lines and Antennas: practice problems",
+  "blurb": "One line under the course heading on the map.",
+  "sheet": "sheet.js",
+  "chapters": [{ "title": "1 · Waveguides", "levels": ["p1_2", "p1_1"] }],
+  "levels": [{ "id": "p1_2", "dir": "p1_2_modes", "label": "1.2", "title": "Modes in an X-band waveguide" }]
+}
+```
+
+`label` replaces "Day N" on the map and in the level header ("Problem 1.2"). `chapters` puts sub-headings on the map; the unlock order is still the order of `levels`.
+
+**The sheet.** `sheet.js` exports `{ title, sections: [{ title, lines: [{ id, name, tex }] }] }`, transcribed line by line from the real sheet. Levels only refer to line ids, so if the final's sheet differs, only this file changes. Wrap any line wider than a step card in `\begin{gathered} ... \\ ... \end{gathered}`.
+
+**Sheet-backed formulas.** In a step, `formula: { sheet: 'tl.gamma', near: ['tl.gammad', 'tl.vswr', 'tl.zd'] }`. The library fills in its TeX, name and section from the sheet (and throws on an unknown id). Learn mode shows the line with its section and highlights it in the sheet panel; Exam mode shows the line among the `near` look-alikes (three is right) and unlocks the boxes when the right one is picked. A formula that is not on the sheet is written the usual way, with `[[blanks]]`, and is labelled "not on your sheet: know this one" automatically. Put such formulas in a shared module when several levels use them (`radiation.js`), as functions that return a fresh object each time.
+
+**A second number set.** `params.variants: { daily: { label: 'Daily numbers', p: {...} } }` adds a header button; `keys: { daily: {...} }` is its answer key (the fixture holds it as `elec4503/<id>@daily`, and `REFERENCE` needs a function for it too). Parts that only one number set has are steps with `when: p => ...`. The self-test skips texts and insights of skipped steps.
+
+**Steps whose fields depend on the numbers.** Field lists are fixed, and field ids must be unique across the whole level. When one number set has three nulls and another two, write two steps (`nulls`, `nulls3`) with `when: p => solve(p).nulls.length === 3`, and keep `remix` to cases whose counts match one of them (3.1, 3.2).
+
+**Angles that are computed are not graph readings.** Give `graph:` tolerances only to values read off a plot. The self-test's wrong answer for a box whose answer is 0 is 1, which a 2° graph tier would accept.
+
+**ELEC helpers.** `library/elec4503/common.js`: `modeChart`, `zWave`, `smithPlot(cv, { points, circles, arcs })` (arcs sweep clockwise for positive `sweep`, toward the generator), `swPlot(cv, Gamma, { V0, lam, unit: 'cm' | 'mm' | 'λ', marks, note, caption })`, `patternPlot(cv, curves, { rays, axisLabel })`, `psiPlot(cv, fn, [lo, hi])`. `radiation.js`: `areaPlot` (the integrand with the area shaded) and `azimuthPlot` (a pattern against φ). From `kit.js`: `rf` (waveguide cutoffs, `te10`, Γ, VSWR, `zIn`, `extremes`, `zFromSdmin`, `standingWave`, `afMag`, `extremaOf` for nulls and maxima on 0 to 180°, `sphereIntegral`), `polarFrame`, `polarCurve`, `smithFrame`, `gammaCircle`.
+
+**Constants.** The sheet's c = 3 × 10⁸ m/s and η₀ = 120π. The practice set's printed answers used c = 2.998 × 10⁸; the difference is under 0.2%, inside the key tolerance.
+
+**TeX inside HTML.** A `<` followed by a letter (`v_g<c`) opens an HTML tag and swallows the rest of the text. Write `\lt` (and `\gt`); the self-test fails any text with a bare `<` before a letter. A `\pi` in an ordinary (not `r`) template string loses its backslash and renders "0.5pi": use ``r`...` `` for anything with TeX.

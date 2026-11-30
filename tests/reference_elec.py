@@ -292,6 +292,91 @@ def p3_4(N=4, d=0.5):
     return {"a1": w[1], "sum": sum(w), "exp": exp, "nulls": _extrema(f)[0], "hpbwB": _hpbw(f), "hpbwU": _hpbw(u)}
 
 
+# ---------------- chapter 4: radiation ----------------
+# Route: sympy integrates U sin(theta) over the sphere exactly (the app uses tabulated sin^n integrals).
+
+def _sphere(U, th_lim=(0, None), ph_lim=(0, None)):
+    import sympy as sp
+    th, ph = sp.symbols("theta phi", real=True)
+    t0, t1 = th_lim[0], sp.pi if th_lim[1] is None else th_lim[1]
+    p0, p1 = ph_lim[0], 2 * sp.pi if ph_lim[1] is None else ph_lim[1]
+    return sp.integrate(sp.integrate(U(th, ph, sp) * sp.sin(th), (th, t0, t1)), (ph, p0, p1))
+
+
+def _eta():
+    import sympy as sp
+    return 120 * sp.pi
+
+
+def p4_1(e0=0.2, k=2):
+    # resistances relative to the old R_rad: R_rad k^2, R_ohm k (1 - e0) / e0
+    rr, ro = k ** 2, k * (1 - e0) / e0
+    return {"e1": rr / (rr + ro)}
+
+
+def p4_7(E0=10, more=False, R=1000, f=2.4e9, Pt=1):
+    import sympy as sp
+    eta = _eta()
+    U = lambda th, ph, sp: E0 ** 2 * sp.sin(th) ** 4 / (2 * eta)  # noqa: E731
+    prad = _sphere(U)
+    out = {"prad": float(prad)}
+    if more:
+        D = float(sp.simplify(4 * sp.pi * E0 ** 2 / (2 * eta) / prad))
+        lam = 3e8 / f
+        out.update({"H0": float(E0 / eta), "D": D, "DdB": 10 * math.log10(D), "Lfs": 20 * math.log10(4 * math.pi * R / lam),
+                    "PrdBm": 10 * math.log10(Pt * D * D * (lam / (4 * math.pi * R)) ** 2 / 1e-3)})
+    return out
+
+
+def p4_6(k=1, P=0.05):
+    eta = _eta()
+    pk = float(_sphere(lambda th, ph, sp: k ** 2 * sp.sin(th) ** 2 / (2 * eta)))
+    return {"pk": pk, "Io": math.sqrt(P / pk)}
+
+
+def p4_2(E0=1, t1=60, t2=120):
+    import sympy as sp
+    eta = _eta()
+    U = lambda th, ph, sp: E0 ** 2 * sp.cos(2 * th) ** 2 / (2 * eta)  # noqa: E731
+    total = _sphere(U)
+    belt = _sphere(U, (sp.pi * t1 / 180, sp.pi * t2 / 180))
+    return {"H0": float(E0 / eta), "pradmW": 1000 * float(total), "belt": float(sp.nsimplify(belt / total))}
+
+
+def p4_8(Um=2):
+    import sympy as sp
+    prad = _sphere(lambda th, ph, sp: Um * sp.sin(th) ** 2 * sp.sin(ph) ** 2, ph_lim=(0, sp.pi))
+    uave = prad / (4 * sp.pi)
+    D = float(Um / uave)
+    return {"prad": float(prad), "uave": float(uave), "umax": Um, "D": D, "DdB": 10 * math.log10(D)}
+
+
+def p4_5(Um=4):
+    import sympy as sp
+    prad = _sphere(lambda th, ph, sp: Um * sp.sin(th) ** 2 * sp.sin(ph / 2), ph_lim=(0, sp.pi))
+    D = float(4 * sp.pi * Um / prad)
+    return {"prad": float(prad), "umax": Um, "D": D, "DdB": 10 * math.log10(D)}
+
+
+def p4_4(Pm=2):
+    import sympy as sp
+    prad = _sphere(lambda th, ph, sp: Pm * sp.sin(th) * sp.cos(ph), ph_lim=(0, sp.pi / 2))
+    Dk = float(4 * sp.pi * Pm / prad)
+    return {"prad": float(prad), "Dk": Dk, "D": Dk, "DdB": 10 * math.log10(Dk)}
+
+
+def p4_3(N=50):
+    import sympy as sp
+    eta = _eta()
+    beta, I0, dl = sp.symbols("beta I0 dl", positive=True)
+    # |E_theta| of the Hertzian dipole times r, from the formula sheet
+    rE = eta * beta * I0 * dl / (4 * sp.pi)
+    prad = _sphere(lambda th, ph, sp: (rE * sp.sin(th)) ** 2 / (2 * eta))
+    pk = sp.simplify(prad / (beta ** 2 * I0 ** 2 * dl ** 2))
+    rk = sp.simplify(2 * prad / I0 ** 2 / (beta ** 2 * dl ** 2))
+    return {"pk": float(pk), "rk": float(rk), "R": float(rk) * (2 * math.pi / N) ** 2}
+
+
 REFERENCE = {
     "elec4503/p1_2": p1_2,
     "elec4503/p1_2@daily": lambda: p1_2(fmax=17e9, fB=None),
@@ -317,5 +402,14 @@ REFERENCE = {
     "elec4503/p3_2": p3_2,
     "elec4503/p3_3": p3_3,
     "elec4503/p3_4": p3_4,
+    "elec4503/p4_1": p4_1,
+    "elec4503/p4_7": p4_7,
+    "elec4503/p4_7@daily": lambda: p4_7(8, more=True),
+    "elec4503/p4_6": p4_6,
+    "elec4503/p4_2": p4_2,
+    "elec4503/p4_8": p4_8,
+    "elec4503/p4_5": p4_5,
+    "elec4503/p4_4": p4_4,
+    "elec4503/p4_3": p4_3,
 }
 

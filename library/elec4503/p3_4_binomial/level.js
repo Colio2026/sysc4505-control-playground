@@ -96,7 +96,7 @@ export default {
         const curves = [{ r: th => rf.afMag(w, kd * Math.cos(th)) / sum }], rays = [];
         if (done('hpbw')) curves.unshift({ r: th => uni(N)(kd * Math.cos(th)), col: css('--locus'), wd: 1.8 });
         if (done('nulls') && !fin) A.nulls.forEach(x => rays.push({ deg: x, col: css('--b') }));
-        return patternPlot(cv, curves, { rays });
+        return patternPlot(cv, curves, { rays, axisLabel: 'z (array axis)' });
       },
     },
     {

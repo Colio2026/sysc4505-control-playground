@@ -152,7 +152,7 @@ export default {
           }
           if (p.elem && done('tot')) A.totBeam.forEach(x => rays.push({ deg: x, col: css('--d'), label: `${nt(x, 4)}°` }));
         }
-        return patternPlot(cv, curves, { rays });
+        return patternPlot(cv, curves, { rays, axisLabel: 'z (array axis)' });
       },
     },
     {

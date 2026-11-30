@@ -102,7 +102,7 @@ export default {
           if (!fin) A.nulls4.forEach(x => rays.push({ deg: x, col: css('--b') }));
         }
         if (done('n4m') && !fin) [90 - A.hpbw4 / 2, 90 + A.hpbw4 / 2].forEach(x => rays.push({ deg: x, col: css('--c'), label: `${nt(x, 4)}°` }));
-        return patternPlot(cv, curves, { rays });
+        return patternPlot(cv, curves, { rays, axisLabel: 'z (array axis)' });
       },
     },
     {
