@@ -46,10 +46,13 @@ export default {
   steps: [
     {
       id: 'fc10', title: 'TE10 cutoff from the lower margin', noFormula: true,
-      do: p => r`"${pct(p.m)}% higher than the TE\(_{10}\) cutoff" means \(f=${n(1 + p.m)}\,f_{c,10}\). Find \(f_{c,10}\).`,
+      do: p => r`The guide runs at \(f=${nt(p.f / G, 3)}\) GHz, and that must be ${pct(p.m)}% higher than the TE\(_{10}\) cutoff. Find the cutoff \(f_{c,10}\).`,
       fields: [F('fc10', r`\(f_{c,10}\)`, (p, A) => A.fc10, { unit: 'GHz' })],
       mistakes: [{ when: (v, p) => Math.abs(v.fc10 - p.f * (1 - p.m) / G) < 0.01 * p.f / G, say: (v, p) => r`\(f\) is ${pct(p.m)}% <i>above</i> the cutoff, so divide \(f\) by \(${n(1 + p.m)}\); do not multiply by \(${n(1 - p.m)}\).` }],
-      hints: [p => r`\(f_{c,10}=f/${n(1 + p.m)}\)`],
+      hints: [
+        p => r`"${pct(p.m)}% higher than the cutoff" means the operating frequency is the cutoff plus ${pct(p.m)}% of it: \(f=f_{c,10}+${n(p.m)}f_{c,10}=${n(1 + p.m)}\,f_{c,10}\).`,
+        p => r`So \(${nt(p.f / G, 3)}\ \text{GHz}=${n(1 + p.m)}\,f_{c,10}\): divide the ${nt(p.f / G, 3)} GHz by \(${n(1 + p.m)}\).`,
+      ],
       working: (p, A) => r`\[f_{c,10}=\frac{${nt(p.f / G, 3)}}{${n(1 + p.m)}}=${n(A.fc10)}\ \text{GHz}\]`,
       draws: 'The operating frequency and the TE10 limit are on the chart.', pulse: ['chart'],
     },
@@ -65,9 +68,12 @@ export default {
     },
     {
       id: 'fnext', title: 'The limit for the next mode', noFormula: true,
-      do: p => r`"${pct(p.m)}% below the cutoff of the next mode" means \(f=${n(1 - p.m)}\,f_{c,\text{next}}\). Find \(f_{c,\text{next}}\).`,
+      do: p => r`The same \(${nt(p.f / G, 3)}\) GHz must also be ${pct(p.m)}% below the cutoff of the next mode. Find that cutoff \(f_{c,\text{next}}\).`,
       fields: [F('fnext', r`\(f_{c,\text{next}}\)`, (p, A) => A.fnext, { unit: 'GHz' })],
-      hints: [p => r`\(f_{c,\text{next}}=f/${n(1 - p.m)}\)`],
+      hints: [
+        p => r`"${pct(p.m)}% below the cutoff" means \(f=f_{c,\text{next}}-${n(p.m)}f_{c,\text{next}}=${n(1 - p.m)}\,f_{c,\text{next}}\).`,
+        p => r`So \(${nt(p.f / G, 3)}\ \text{GHz}=${n(1 - p.m)}\,f_{c,\text{next}}\): divide the ${nt(p.f / G, 3)} GHz by \(${n(1 - p.m)}\).`,
+      ],
       working: (p, A) => r`\[f_{c,\text{next}}=\frac{${nt(p.f / G, 3)}}{${n(1 - p.m)}}=${n(A.fnext)}\ \text{GHz}\]`,
       draws: 'The upper limit is on the chart.', pulse: ['chart'],
     },
