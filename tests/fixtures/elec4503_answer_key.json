@@ -1,5 +1,5 @@
 {
-  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6).",
+  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6). Chapter 3: angles theta in degrees from the array axis, lists of nulls/maxima in increasing order, kd and alpha in radians.",
   "elec4503/p1_2": {
     "fc10": 6.557,
     "fc20": 13.115,
@@ -184,5 +184,81 @@
     "zi": -1.313,
     "ZLr": 756.4,
     "ZLi": -692.9
+  },
+  "elec4503/p3_1": {
+    "kd": 6.283,
+    "alpha": 0,
+    "nulls": [
+      60,
+      120
+    ],
+    "beam": [
+      0,
+      90,
+      180
+    ]
+  },
+  "elec4503/p3_1@daily": {
+    "kd": 6.283,
+    "alpha": 3.1416,
+    "nulls": [
+      0,
+      90,
+      180
+    ],
+    "beam": [
+      60,
+      120
+    ],
+    "totNulls": [
+      0,
+      90,
+      180
+    ],
+    "totBeam": [
+      63.6,
+      116.4
+    ],
+    "totVal": 1.764
+  },
+  "elec4503/p3_2": {
+    "aNulls": [
+      75.52,
+      138.59
+    ],
+    "aBeam": [
+      41.41,
+      104.48
+    ],
+    "bNulls": [
+      60
+    ],
+    "bBeam": [
+      180
+    ],
+    "cNulls": [
+      48.19,
+      131.81
+    ],
+    "cBeam": [
+      90
+    ],
+    "cEnd": 0.7071
+  },
+  "elec4503/p3_3": {
+    "end2": 0.7071,
+    "nulls4": [
+      0,
+      180
+    ]
+  },
+  "elec4503/p3_4": {
+    "a1": 3,
+    "sum": 8,
+    "exp": 3,
+    "nulls": [
+      0,
+      180
+    ]
   }
 }

@@ -1,5 +1,5 @@
 // Plots shared by the ELEC 4503 levels.
-import { frame, line, text, mark, band, note, css, nt, arrow, smithFrame, gammaCircle, rf } from '../../playground/kit.js';
+import { frame, line, text, mark, band, note, css, nt, arrow, smithFrame, gammaCircle, polarFrame, polarCurve, rf } from '../../playground/kit.js';
 
 // The mode chart: one row per mode, a bar from its cutoff to the right edge (it propagates there), and the operating
 // frequencies as vertical lines. modes: [{name, fc (Hz), show}]; o: {fmax (Hz), ops: [{f, label}], band: [f1, f2],
@@ -94,5 +94,38 @@ export function swPlot(cv, G, o) {
   }
   if (o.note) note(f, o.note);
   if (o.caption) text(f, 0, top, o.caption, css('--muted'), 8, 16);
+  return f;
+}
+
+// ---------------- arrays ----------------
+
+// A pattern in a plane through the array (z) axis. curves: [{r: theta => value in [0, 1], col, wd, dash}];
+// o: {rays: [{deg, col, label}] drawn on both halves, note}.
+export function patternPlot(cv, curves, o = {}) {
+  const f = polarFrame(cv, { maxH: o.maxH || 380, axisLabel: o.axisLabel || 'z (array axis)' });
+  for (const c of curves) polarCurve(f, c.r, c.col || css('--a'), c.wd || 2.4, c.dash || []);
+  for (const ray of o.rays || []) {
+    const t = (ray.deg * Math.PI) / 180, col = ray.col || css('--b');
+    for (const sg of ray.deg % 180 === 0 ? [1] : [1, -1]) line(f, [0, 1.04 * sg * Math.sin(t)], [0, 1.04 * Math.cos(t)], col, 1.3, [4, 3]);
+    if (ray.label) text(f, 1.0 * Math.sin(t), 1.0 * Math.cos(t), ray.label, col, 4, ray.deg > 90 ? 14 : -4);
+  }
+  if (o.note) note(f, o.note);
+  return f;
+}
+
+// |AF| against psi (in units of pi). The visible range [lo, hi] (radians) is shaded and drawn bold.
+export function psiPlot(cv, fn, win, o = {}) {
+  const lo = Math.min(-2, Math.floor(win[0] / Math.PI) - 0.25), hi = Math.max(2, Math.ceil(win[1] / Math.PI) + 0.25);
+  const f = frame(cv, [lo, hi], [0, 1.18], { xl: 'ψ / π', yticks: [0, 0.5, 1] });
+  const xs = Array.from({ length: 801 }, (_, i) => lo + ((hi - lo) * i) / 800);
+  line(f, xs, xs.map(x => fn(x * Math.PI)), css('--locus'), 1.5, [4, 3]);
+  if (o.visible !== false) {
+    band(f, win[0] / Math.PI, win[1] / Math.PI, css('--c'), { vertical: true, alpha: 0.12 });
+    const vs = xs.filter(x => x >= win[0] / Math.PI && x <= win[1] / Math.PI);
+    line(f, vs, vs.map(x => fn(x * Math.PI)), css('--a'), 2.5);
+    text(f, (win[0] + win[1]) / 2 / Math.PI, 1.12, 'visible: 0° ≤ θ ≤ 180°', css('--c'), 0, 0, 'center');
+    text(f, win[1] / Math.PI, 0, 'θ = 0°', css('--c'), -4, -6, 'right');
+    text(f, win[0] / Math.PI, 0, 'θ = 180°', css('--c'), 4, -6);
+  } else note(f, o.note || '');
   return f;
 }

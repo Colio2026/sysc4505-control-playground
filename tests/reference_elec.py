@@ -201,6 +201,97 @@ def p2_6(a=22.86e-3, n1=42.10, n2=61.95, vmax=0.90, vmin=0.50, xmin=49.10):
             "zr": z.real, "zi": z.imag, "ZLr": z.real * zte, "ZLi": z.imag * zte}
 
 
+# ---------------- chapter 3: arrays ----------------
+# Route: the array factor is summed term by term, sum a_n exp(j n psi), on a dense theta grid (no closed forms);
+# nulls and maxima are read off the grid and polished on a finer grid around each one.
+
+_TH = np.linspace(0.0, math.pi, 400001)
+
+
+def _af(weights, kd, alpha, th=_TH):
+    psi = kd * np.cos(th) + alpha
+    return np.abs(sum(a * np.exp(1j * k * psi) for k, a in enumerate(weights)))
+
+
+def _polish(f, t, sign):
+    if t <= 0.0 or t >= math.pi:          # an extreme at the end of the range stays there
+        return float(t)
+    lo, hi = max(0.0, t - 2e-5), min(math.pi, t + 2e-5)
+    g = np.linspace(lo, hi, 4001)
+    v = sign * f(g)
+    return float(g[int(np.argmin(v))])
+
+
+def _extrema(f):
+    v = f(_TH)
+    top = v.max()
+    l, c, r = v[:-2], v[1:-1], v[2:]
+    mins = list(np.where((c <= l) & (c <= r))[0] + 1)
+    maxs = list(np.where((c >= l) & (c >= r) & ((c > l) | (c > r)))[0] + 1)
+    if v[0] <= v[1]: mins.insert(0, 0)
+    if v[-1] <= v[-2]: mins.append(len(v) - 1)
+    if v[0] >= v[1]: maxs.insert(0, 0)
+    if v[-1] >= v[-2]: maxs.append(len(v) - 1)
+    nulls, beam = [], []
+    for i in mins:
+        t = _polish(f, _TH[i], 1)
+        if f(np.array([t]))[0] < 1e-4 * top:
+            nulls.append(round(math.degrees(t), 3))
+    for i in maxs:
+        t = _polish(f, _TH[i], -1)
+        if f(np.array([t]))[0] > 0.999 * top:
+            beam.append(round(math.degrees(t), 3))
+    dedupe = lambda xs: [x for j, x in enumerate(xs) if j == 0 or abs(x - xs[j - 1]) > 0.2]  # noqa: E731
+    return dedupe(nulls), dedupe(beam), top
+
+
+def _hpbw(f):
+    v = f(_TH) / f(np.array([math.pi / 2]))[0]
+    above = _TH[v >= math.sqrt(0.5)]
+    return math.degrees(above.max() - above.min())
+
+
+def p3_1(d=1.0, a=0.0, elem=False):
+    kd, alpha = 2 * math.pi * d, a * math.pi
+    f = lambda th: _af([1, 1], kd, alpha, th)  # noqa: E731
+    nulls, beam, _ = _extrema(f)
+    out = {"kd": kd, "alpha": alpha, "nulls": nulls, "beam": beam}
+    if elem:
+        g = lambda th: np.sin(th) * f(th)  # noqa: E731
+        tn, tb, top = _extrema(g)
+        out.update({"totNulls": tn, "totBeam": tb, "totVal": top})
+    return out
+
+
+def p3_2(cases=((1.0, 0.5), (0.25, 0.75), (0.75, 0.0))):
+    out = {}
+    for L, (d, a) in zip("abc", cases):
+        f = lambda th, d=d, a=a: _af([1, 1], 2 * math.pi * d, a * math.pi, th)  # noqa: E731
+        nulls, beam, top = _extrema(f)
+        out.update({f"{L}Nulls": nulls, f"{L}Beam": beam})
+        if L == "c":
+            out["cEnd"] = f(np.array([0.0]))[0] / top
+    return out
+
+
+def p3_3(d=0.25):
+    kd = 2 * math.pi * d
+    f2 = lambda th: _af([1, 1], kd, 0.0, th)  # noqa: E731
+    f4 = lambda th: _af([1, 1, 1, 1], kd, 0.0, th)  # noqa: E731
+    return {"end2": f2(np.array([0.0]))[0] / f2(np.array([math.pi / 2]))[0], "nulls4": _extrema(f4)[0], "hpbw4": _hpbw(f4)}
+
+
+def p3_4(N=4, d=0.5):
+    w = [math.comb(N - 1, k) for k in range(N)]
+    f = lambda th: _af(w, 2 * math.pi * d, 0.0, th)  # noqa: E731
+    top = f(np.array([math.pi / 2]))[0]
+    # the power of |cos(psi/2)|: log of the normalized AF against log|cos(psi/2)| at any angle
+    th = np.array([1.1])
+    exp = math.log(f(th)[0] / top) / math.log(abs(math.cos(math.pi * d * math.cos(1.1))))
+    u = lambda t: _af([1] * N, 2 * math.pi * d, 0.0, t)  # noqa: E731
+    return {"a1": w[1], "sum": sum(w), "exp": exp, "nulls": _extrema(f)[0], "hpbwB": _hpbw(f), "hpbwU": _hpbw(u)}
+
+
 REFERENCE = {
     "elec4503/p1_2": p1_2,
     "elec4503/p1_2@daily": lambda: p1_2(fmax=17e9, fB=None),
@@ -221,5 +312,10 @@ REFERENCE = {
     "elec4503/p2_5": p2_5,
     "elec4503/p2_6": p2_6,
     "elec4503/p2_6@daily": lambda: p2_6(22.86e-3, 30.00, 52.40, 1.2, 0.4, 38.50),
+    "elec4503/p3_1": p3_1,
+    "elec4503/p3_1@daily": lambda: p3_1(1.0, 1.0, elem=True),
+    "elec4503/p3_2": p3_2,
+    "elec4503/p3_3": p3_3,
+    "elec4503/p3_4": p3_4,
 }
 

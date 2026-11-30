@@ -104,6 +104,14 @@ async function main() {
     expect(/Voltage minimum at the load/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
   });
 
+  await test('ELEC 3.1: the polar pattern reads θ from the array axis', async () => {
+    await open('/level/elec4503/p3_1?auto=2');
+    const pat = await plotOf('pat');
+    pat.hover(-0.5 * Math.sin(Math.PI / 3), 0.5 * Math.cos(Math.PI / 3));     // left half, 60° from +z, half radius
+    const out = pat.card.querySelector('.hoverout').textContent;
+    expect(/θ = 60\.0° from \+z \(left half\)/.test(out) && /= 0\.50* of the maximum/.test(out), `polar hover said "${out}"`);
+  });
+
   await test('wrong answer keeps the step locked and explains', async () => {
     await open('/level/set1/day05');
     await until(() => $('.step.cur input'), 'the first answer box');

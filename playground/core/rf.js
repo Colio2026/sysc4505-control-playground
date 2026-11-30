@@ -78,17 +78,32 @@ export function afMag(weights, psi) {
 // psi = k d cos(theta) + alpha, with d in wavelengths (kd = 2 pi d).
 export const psiOf = (dLam, alpha, theta) => 2 * Math.PI * dLam * Math.cos(theta) + alpha;
 
-// Nulls and maxima of f(theta) on [0, pi], found by a dense sweep then refined. Degrees, rounded to 0.01.
-export function extremaOf(fn, n = 7201) {
-  const th = Array.from({ length: n }, (_, i) => (Math.PI * i) / (n - 1)), v = th.map(fn);
-  const top = Math.max(...v), nulls = [], maxima = [];
+// Nulls and maxima of f(theta) >= 0 on [0, pi]: a sweep brackets each one, a ternary search pins it down.
+// Returns {nulls: [deg], maxima: [{deg, value}] (value relative to the largest maximum), beam: [deg] (the maxima at
+// the top), top}. Degrees rounded to 0.01.
+export function extremaOf(fn, n = 3601) {
+  const th = i => (Math.PI * i) / (n - 1), v = Array.from({ length: n }, (_, i) => fn(th(i)));
+  const pin = (i, sign) => {
+    let a = th(Math.max(0, i - 1)), b = th(Math.min(n - 1, i + 1));
+    for (let k = 0; k < 80; k++) {
+      const m1 = a + (b - a) / 3, m2 = b - (b - a) / 3;
+      if (sign * fn(m1) < sign * fn(m2)) b = m2; else a = m1;
+    }
+    return (a + b) / 2;
+  };
+  const roughTop = Math.max(...v), mins = [], maxs = [];
   for (let i = 0; i < n; i++) {
-    const l = v[i - 1] ?? Infinity, r = v[i + 1] ?? Infinity, lM = v[i - 1] ?? -Infinity, rM = v[i + 1] ?? -Infinity;
-    if (v[i] < 1e-6 * top && v[i] <= l && v[i] <= r) nulls.push(+(th[i] * 180 / Math.PI).toFixed(2));
-    if (v[i] > 1e-6 * top && v[i] >= lM && v[i] >= rM && (v[i] > lM || v[i] > rM)) maxima.push({ deg: +(th[i] * 180 / Math.PI).toFixed(2), value: v[i] / top });
+    const l = i > 0 ? v[i - 1] : null, r = i < n - 1 ? v[i + 1] : null;
+    const isMin = (l == null || v[i] <= l) && (r == null || v[i] <= r);
+    const isMax = (l == null || v[i] >= l) && (r == null || v[i] >= r) && ((l != null && v[i] > l) || (r != null && v[i] > r));
+    if (isMin) { const t = l == null ? 0 : r == null ? Math.PI : pin(i, 1); if (fn(t) < 1e-6 * roughTop) mins.push(t); }
+    if (isMax) { const t = l == null ? 0 : r == null ? Math.PI : pin(i, -1); maxs.push({ t, f: fn(t) }); }
   }
+  const top = Math.max(...maxs.map(m => m.f));
+  const deg = t => +((t * 180) / Math.PI).toFixed(2);
   const dedupe = xs => xs.filter((x, i) => i === 0 || Math.abs((x.deg ?? x) - (xs[i - 1].deg ?? xs[i - 1])) > 0.2);
-  return { nulls: dedupe(nulls), maxima: dedupe(maxima), top };
+  const nulls = dedupe(mins.map(deg)), maxima = dedupe(maxs.map(m => ({ deg: deg(m.t), value: m.f / top })));
+  return { nulls, maxima, beam: maxima.filter(m => m.value > 0.999).map(m => m.deg), top };
 }
 
 // ---------------- radiation ----------------

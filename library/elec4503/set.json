@@ -25,6 +25,15 @@
         "p2_5",
         "p2_6"
       ]
+    },
+    {
+      "title": "3 · Antenna arrays",
+      "levels": [
+        "p3_1",
+        "p3_2",
+        "p3_3",
+        "p3_4"
+      ]
     }
   ],
   "levels": [
@@ -103,6 +112,34 @@
       "label": "2.6",
       "title": "Slotted line in a waveguide",
       "builds": "2.4 and 1.3 (λg, Z_TE)"
+    },
+    {
+      "id": "p3_1",
+      "dir": "p3_1_two_element",
+      "label": "3.1",
+      "title": "Two-element array factor",
+      "builds": "a new chapter: ψ comes first"
+    },
+    {
+      "id": "p3_2",
+      "dir": "p3_2_group_patterns",
+      "label": "3.2",
+      "title": "Two-element group patterns",
+      "builds": "3.1 (nulls and maxima from ψ)"
+    },
+    {
+      "id": "p3_3",
+      "dir": "p3_3_uniform",
+      "label": "3.3",
+      "title": "Uniform array of Hertzian dipoles",
+      "builds": "3.1 (now N elements)"
+    },
+    {
+      "id": "p3_4",
+      "dir": "p3_4_binomial",
+      "label": "3.4",
+      "title": "Binomial array",
+      "builds": "3.3 (uniform beam to compare)"
     }
   ]
 }
