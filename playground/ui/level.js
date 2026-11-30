@@ -377,7 +377,9 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     renderLeft(); redraw(); renderControls();
   }
 
-  start(query.mode === 'exam' ? 'exam' : 'learn', query.seed ? +query.seed : null, query.variant || null);
+  // A link may ask for a number set this level does not have (?variant=daily): open the practice numbers instead.
+  const variant = query.variant && level.params.variants?.[query.variant] ? query.variant : null;
+  start(query.mode === 'exam' ? 'exam' : 'learn', query.seed ? +query.seed : null, variant);
   if (query.auto) autoplay(query.auto === 'all' ? 1e9 : +query.auto);
   if (query.sheet && panel) { panel.hidden = false; root.classList.add('withsheet'); renderSheet(); }
   const onResize = () => redraw();

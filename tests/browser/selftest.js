@@ -75,7 +75,10 @@ const strayAt = t => t.slice(Math.max(0, t.search(STRAY_LT) - 30), t.search(STRA
 function checkTexts(level, run, where) {
   const s = level.problem(run.p, run.A);
   if (typeof s !== 'string' || !s) fail(where, 'problem() gave nothing');
-  for (const [k, t] of [['intro', call(level.intro, run)], ...Object.entries(level.insights || {}).map(([id, v]) => [`insight ${id}`, call(v, run)])]) {
+  // An insight is only shown once its step is done, so the steps this number set skips (step.when) are not checked.
+  const skipped = new Set(level.steps.filter(st => st.when && !st.when(run.p)).map(st => st.id));
+  const insights = Object.entries(level.insights || {}).filter(([id]) => !skipped.has(id));
+  for (const [k, t] of [['intro', call(level.intro, run)], ...insights.map(([id, v]) => [`insight ${id}`, call(v, run)])]) {
     if (typeof t !== 'string' || !t || /undefined|NaN|Infinity/.test(t)) fail(where, `${k} text is broken: ${String(t).slice(0, 90)}`);
     else if (STRAY_LT.test(t)) fail(where, `${k} has a bare "<" (use \\lt in TeX): ${strayAt(t)}`);
   }

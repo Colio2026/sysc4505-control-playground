@@ -108,6 +108,99 @@ def p1_5(a=22.86e-3, b=10.16e-3, er=2.1, f=6e9):
     return {"fc10": _cutoff(a, b, 1, 0, er) / GHZ, "fc20": _cutoff(a, b, 2, 0, er) / GHZ, "beta": beta, "vp": vp / 1e8, "lg": 2 * math.pi / beta * 100, "Z": Z}
 
 
+# ---------------- chapter 2: transmission lines ----------------
+# Route: the line is solved in its cos/sin (ABCD) form from the load, V(d) = V_L cos(bd) + j Z0 I_L sin(bd), and the
+# standing wave is swept densely; VSWR, extremes and their positions are read off the sweep, never from Gamma formulas.
+# Loads found from measurements use the sheet's d_min formula, where the app rotates Gamma on the chart.
+
+def _sweep(ZL, Z0, lam=1.0, n=200001):
+    d = np.linspace(0, lam / 2, n)
+    bd = 2 * np.pi * d / lam
+    VL, IL = 1.0 + 0j, 1.0 / ZL
+    V = VL * np.cos(bd) + 1j * Z0 * IL * np.sin(bd)
+    I = IL * np.cos(bd) + 1j * (VL / Z0) * np.sin(bd)
+    Vinc = abs(VL + Z0 * IL) / 2                     # forward-wave amplitude at the load
+    return d, V, I, Vinc
+
+
+def _line(ZL, Z0, lam=1.0, V0=1.0):
+    d, V, I, Vinc = _sweep(complex(*ZL), Z0, lam)
+    k = V0 / Vinc
+    av = np.abs(V) * k
+    i_max, i_min = int(np.argmax(av)), int(np.argmin(av))
+    S = av[i_max] / av[i_min]
+    g = (S - 1) / (S + 1)
+    phi = math.degrees(4 * math.pi * d[i_max] / lam)                 # Gamma's angle from where the first maximum is
+    phi = (phi + 180) % 360 - 180
+    PL = 0.5 * (V[0] * np.conj(I[0])).real * k * k
+    Pinc = V0 * V0 / (2 * Z0)
+    return {
+        "g": g, "ang": phi, "s": S, "Vmax": av[i_max], "Vmin": av[i_min], "dmax": d[i_max], "dmin": d[i_min],
+        "Zmax": abs(V[i_max] / I[i_max]), "Zmin": abs(V[i_min] / I[i_min]), "refl": 1 - PL / Pinc,
+        "Imax": float(np.max(np.abs(I))) * k, "Imin": float(np.min(np.abs(I))) * k,
+    }
+
+
+def p2_1(Z0=50, loads=((100, 0), (30, 0), (50, 50)), ml=False):
+    out = {}
+    for L, ZL in zip("ABC", loads):
+        x = _line(ZL, Z0)
+        out.update({f"g{L}": x["g"], f"ang{L}": x["ang"] if abs(x["ang"]) < 179.9 else 180.0, f"s{L}": x["s"],
+                    f"rl{L}": -20 * math.log10(x["g"]), f"pr{L}": 100 * x["refl"], f"ml{L}": -10 * math.log10(1 - x["refl"])})
+    return out
+
+
+def p2_2(Z0=75, S=2.5):
+    # bisection on a real load above and below Z0 until the swept VSWR matches
+    hi = _bisect(lambda R: _line((R, 0), Z0)["s"] - S, Z0 * 1.0001, Z0 * 100)
+    lo = _bisect(lambda R: S - _line((R, 0), Z0)["s"], Z0 / 100, Z0 * 0.9999)
+    return {"g": (S - 1) / (S + 1), "Zmax": hi, "Zmin": lo}
+
+
+def p2_3(Z0=50, vp=2e8, ZL=(30, -40), f=1e9, V0=10):
+    lam = vp / f
+    x = _line(ZL, Z0, lam, V0)
+    return {"g": x["g"], "ang": x["ang"], "s": x["s"], "Vmax": x["Vmax"], "Vmin": x["Vmin"], "Imax": 1000 * x["Imax"], "Imin": 1000 * x["Imin"],
+            "lam": lam * 100, "dmax": x["dmax"] * 100, "dmin": x["dmin"] * 100, "Zmax": x["Zmax"], "Zmin": x["Zmin"]}
+
+
+def _z_from_dmin(S, Z0, bdmin):
+    t = math.tan(bdmin)
+    return Z0 * (1 - 1j * S * t) / (S - 1j * t)
+
+
+def p2_4(Z0=75, S=2, sep=60, kind="max", dnear=10):
+    lam = 2 * sep
+    dmin = dnear if kind == "min" else (dnear + lam / 4) % (lam / 2)
+    Z = _z_from_dmin(S, Z0, 2 * math.pi * dmin / lam)
+    G = (Z - Z0) / (Z + Z0)
+    return {"lam": lam, "f": 3e8 / (lam / 100) / 1e6, "g": abs(G), "phi": math.degrees(np.angle(G)), "ZLre": Z.real, "ZLim": Z.imag}
+
+
+def p2_5(Z0=50, ZL=(10, 20), f=3e9, dfrac=0.125):
+    lam = 3e8 / f
+    x = _line(ZL, Z0, lam)
+    d, V, I, _ = _sweep(complex(*ZL), Z0, 1.0)
+    i = int(round(dfrac / 0.5 * (len(d) - 1)))
+    Z = V[i] / I[i]
+    G = (Z - Z0) / (Z + Z0)
+    return {"g": x["g"], "ang": x["ang"], "s": x["s"], "thMax": 720 * x["dmax"] / lam, "dMax": x["dmax"] * 100,
+            "thMin": 720 * x["dmin"] / lam, "dMin": x["dmin"] * 100, "angE": math.degrees(np.angle(G)), "Zre": Z.real, "Zim": Z.imag}
+
+
+def p2_6(a=22.86e-3, n1=42.10, n2=61.95, vmax=0.90, vmin=0.50, xmin=49.10):
+    lg = 2 * (n2 - n1) / 1000
+    beta = 2 * math.pi / lg
+    f = _bisect(lambda fr: math.sqrt(max(_beta2(fr, a), 0.0)) - beta, C0 / (2 * a) * 1.000001, 1e12)
+    zte = 2 * math.pi * f * MU0 / beta                   # omega mu / beta, the sheet's definition
+    S = vmax / vmin
+    dmin = ((xmin - n1) / 1000) % (lg / 2)
+    z = _z_from_dmin(S, 1.0, beta * dmin)
+    G = (z - 1) / (z + 1)
+    return {"s": S, "g": abs(G), "lg": lg * 1000, "f": f / GHZ, "zte": zte, "dmin": dmin * 1000, "phi": math.degrees(np.angle(G)),
+            "zr": z.real, "zi": z.imag, "ZLr": z.real * zte, "ZLi": z.imag * zte}
+
+
 REFERENCE = {
     "elec4503/p1_2": p1_2,
     "elec4503/p1_2@daily": lambda: p1_2(fmax=17e9, fB=None),
@@ -118,7 +211,15 @@ REFERENCE = {
     "elec4503/p1_4": p1_4,
     "elec4503/p1_4@daily": lambda: p1_4(2.0e-2, 1.0e-2, 12e9, 60),
     "elec4503/p1_5": p1_5,
+    "elec4503/p2_1": p2_1,
+    "elec4503/p2_1@daily": lambda: p2_1(75, ((25, 50),), ml=True),
+    "elec4503/p2_2": p2_2,
+    "elec4503/p2_3": p2_3,
+    "elec4503/p2_3@daily": lambda: p2_3(50, 2.4e8, (80, 60), 600e6, 12),
+    "elec4503/p2_4": p2_4,
+    "elec4503/p2_4@daily": lambda: p2_4(50, 3, 40, "min", 12),
+    "elec4503/p2_5": p2_5,
+    "elec4503/p2_6": p2_6,
+    "elec4503/p2_6@daily": lambda: p2_6(22.86e-3, 30.00, 52.40, 1.2, 0.4, 38.50),
 }
 
-# keep numpy imported for the later chapters (arrays, sweeps)
-_ = np

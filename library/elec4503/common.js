@@ -1,5 +1,5 @@
 // Plots shared by the ELEC 4503 levels.
-import { frame, line, text, mark, band, note, css, nt } from '../../playground/kit.js';
+import { frame, line, text, mark, band, note, css, nt, arrow, smithFrame, gammaCircle, rf } from '../../playground/kit.js';
 
 // The mode chart: one row per mode, a bar from its cutoff to the right edge (it propagates there), and the operating
 // frequencies as vertical lines. modes: [{name, fc (Hz), show}]; o: {fmax (Hz), ops: [{f, label}], band: [f1, f2],
@@ -48,5 +48,51 @@ export function zWave(cv, segs, zmax, o = {}) {
     line(f, xs, ys, s.col || css('--a'), 2);
     if (s.kind === 'decay') amp *= Math.exp(-s.alpha * (s.z1 - s.z0));
   }
+  return f;
+}
+
+// ---------------- transmission lines ----------------
+
+const rad = d => (d * Math.PI) / 180;
+
+// The Smith chart with points, constant-VSWR circles and rotations.
+// o: {points: [{g: [re, im], label, col, type}], circles: [|Gamma|], arcs: [{r, from (deg), sweep (deg, clockwise > 0), col, label}]}
+export function smithPlot(cv, o = {}) {
+  const f = smithFrame(cv, { maxH: o.maxH || 400 });
+  for (const r of o.circles || []) gammaCircle(f, r, css('--d'));
+  for (const a of o.arcs || []) {
+    const xs = [], ys = [], n = Math.max(8, Math.ceil(Math.abs(a.sweep) / 2));
+    for (let i = 0; i <= n; i++) { const t = rad(a.from - (a.sweep * i) / n); xs.push(a.r * Math.cos(t)); ys.push(a.r * Math.sin(t)); }
+    line(f, xs, ys, a.col || css('--b'), 2.5);
+    const t1 = rad(a.from - a.sweep), t0 = rad(a.from - a.sweep + Math.sign(a.sweep) * 4);
+    arrow(f, a.r * Math.cos(t0), a.r * Math.sin(t0), a.r * Math.cos(t1), a.r * Math.sin(t1), a.col || css('--b'), 2.5);
+    if (a.label) { const tm = rad(a.from - a.sweep / 2); text(f, 1.12 * a.r * Math.cos(tm), 1.12 * a.r * Math.sin(tm), a.label, a.col || css('--b'), 0, 0, 'center'); }
+  }
+  for (const p of o.points || []) {
+    mark(f, p.g[0], p.g[1], p.type || 'dot', p.col || css('--a'), 6);
+    // On the real axis the chart's own r labels sit just above: put the point's label below it.
+    if (p.label) text(f, p.g[0], p.g[1], p.label, p.col || css('--a'), Math.abs(p.g[1]) < 0.03 ? -4 : 9, Math.abs(p.g[1]) < 0.03 ? 18 : -8);
+  }
+  return f;
+}
+
+// |V(d)| and |I(d)|·Z0 along the line, d measured from the load toward the generator.
+// G: load Gamma [re, im]; o: {V0, lam (m), dmax (m), unit: 'cm'|'mm'|'λ', marks: [{d (m), label, col}], note (centred), caption (top left)}
+export function swPlot(cv, G, o) {
+  const unit = o.unit || 'cm', k = unit === 'mm' ? 1000 : unit === 'cm' ? 100 : 1 / o.lam;
+  const span = (o.dmax ?? o.lam) * k, V0 = o.V0 ?? 1;
+  const top = V0 * (1 + Math.hypot(G[0], G[1])) * 1.18;
+  const f = frame(cv, [0, span], [0, top], { xl: `d from the load (${unit}), toward the generator →` });
+  const ds = Array.from({ length: 601 }, (_, i) => (span * i) / 600);
+  const sw = ds.map(d => rf.standingWave(G, V0, 1, (2 * Math.PI * d) / k / o.lam));
+  line(f, ds, sw.map(x => x.I), css('--c'), 1.8, [5, 3]);
+  line(f, ds, sw.map(x => x.V), css('--a'), 2.5);
+  line(f, [0, span], [V0, V0], css('--muted'), 1, [2, 4]);
+  for (const m of o.marks || []) {
+    line(f, [m.d * k, m.d * k], [0, top], m.col || css('--b'), 1.2, [4, 3]);
+    text(f, m.d * k, top, m.label, m.col || css('--b'), 4, 14);
+  }
+  if (o.note) note(f, o.note);
+  if (o.caption) text(f, 0, top, o.caption, css('--muted'), 8, 16);
   return f;
 }

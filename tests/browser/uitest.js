@@ -86,6 +86,24 @@ async function main() {
     expect(!/17 GHz/.test($('.problem').textContent), 'the daily problem has one test frequency');
   });
 
+  await test('ELEC 2.2: the Smith chart reads Γ, z, Z and VSWR; the load slides on its circle', async () => {
+    await open('/level/elec4503/p2_2?auto=1');
+    const sm = await plotOf('smith');
+    sm.hover(3 / 7, 0);                                    // |Γ| = 0.4286 on the right: r = S = 2.5, Z = 187.5 Ω
+    const out = sm.card.querySelector('.hoverout').textContent;
+    expect(/Γ = 0\.42\d/.test(out) && /z = 2\.5/.test(out) && /Z = 18[78]/.test(out) && /VSWR = 2\.5/.test(out), `Smith hover said "${out}"`);
+    sm.click(-0.3, 0.05);                                  // wrong side: projected onto the circle, refused with a reason
+    type($('.step.cur input'), '187.5');
+    await check();
+    expect(/minimum side/.test(feedback()), `the left crossing got "${feedback()}"`);
+    sm.click(0.3, 0.3);                                    // off the circle: projected onto |Γ| = 0.4286 at 45°
+    const chip = $('.step.cur .pickfld').textContent;
+    expect(/0\.30\d* \+ j0\.30/.test(chip), `the point was not projected onto the VSWR circle: "${chip}"`);
+    sm.click(0.6, 0.02);
+    await check();
+    expect(/Voltage minimum at the load/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
+  });
+
   await test('wrong answer keeps the step locked and explains', async () => {
     await open('/level/set1/day05');
     await until(() => $('.step.cur input'), 'the first answer box');
@@ -334,7 +352,8 @@ async function main() {
     const wide = $$('.fcard').map(c => [c.querySelector('h3').textContent, Math.round(c.querySelector('.body svg').getBoundingClientRect().width)]).filter(([, w]) => w > 385);
     expect(!wide.length, `formulas too wide for a step card: ${wide.map(([name, w]) => `${name} (${w}px)`).join('; ')}`);
     await open('/drill');
-    await until(() => $('#drill .tile'), 'a drill formula');
+    // A drill card is either tiles to rebuild (a formula to know) or a sheet question (a formula on the allowed sheet).
+    await until(() => $('#drill .tile') || $('#drill .sp-opt'), 'a drill formula');
   });
 
   await test('every level renders finished without an error', async () => {
@@ -344,6 +363,15 @@ async function main() {
       await until(() => $('.finish'), `${id} finish card`);
       expect($$('.step.done').length >= 5, `${id}: too few steps`);
       expect(!/undefined|NaN/.test($('#left').textContent), `${id}: broken text on the page`);
+    }
+    const elec = await (await fetch('/library/elec4503/set.json')).json();
+    for (const { id } of elec.levels) {
+      for (const q of ['auto=all', 'auto=all&variant=daily']) {
+        await open(`/level/elec4503/${id}?${q}`);
+        if (q.includes('daily') && !$('[data-var="daily"]')) continue;          // no daily numbers for this level
+        await until(() => $('.finish'), `${id} (${q}) finish card`);
+        expect(!/undefined|NaN/.test($('#left').textContent), `${id} (${q}): broken text on the page`);
+      }
     }
   });
 }

@@ -5,13 +5,104 @@
   "blurb": "Formula sheet allowed: the sheet is one click away on every level, and Exam mode makes you pick the right line from it. Each level opens with the practice numbers; levels that match a daily problem also have its numbers.",
   "sheet": "sheet.js",
   "chapters": [
-    { "title": "1 · Waveguides", "levels": ["p1_2", "p1_1", "p1_3", "p1_4", "p1_5"] }
+    {
+      "title": "1 · Waveguides",
+      "levels": [
+        "p1_2",
+        "p1_1",
+        "p1_3",
+        "p1_4",
+        "p1_5"
+      ]
+    },
+    {
+      "title": "2 · Transmission lines",
+      "levels": [
+        "p2_1",
+        "p2_2",
+        "p2_3",
+        "p2_4",
+        "p2_5",
+        "p2_6"
+      ]
+    }
   ],
   "levels": [
-    { "id": "p1_2", "dir": "p1_2_modes", "label": "1.2", "title": "Modes in an X-band waveguide" },
-    { "id": "p1_1", "dir": "p1_1_design", "label": "1.1", "title": "Waveguide design", "builds": "1.2 (cutoffs, single-mode band)" },
-    { "id": "p1_3", "dir": "p1_3_parameters", "label": "1.3", "title": "Waveguide parameters", "builds": "1.2 (TE10 cutoff)" },
-    { "id": "p1_4", "dir": "p1_4_attenuator", "label": "1.4", "title": "Waveguide attenuator", "builds": "1.3 (beta turns into alpha below cutoff)" },
-    { "id": "p1_5", "dir": "p1_5_dielectric", "label": "1.5", "title": "Dielectric-filled waveguide", "builds": "1.2 and 1.3 (cutoffs, beta, Z_TE)" }
+    {
+      "id": "p1_2",
+      "dir": "p1_2_modes",
+      "label": "1.2",
+      "title": "Modes in an X-band waveguide"
+    },
+    {
+      "id": "p1_1",
+      "dir": "p1_1_design",
+      "label": "1.1",
+      "title": "Waveguide design",
+      "builds": "1.2 (cutoffs, single-mode band)"
+    },
+    {
+      "id": "p1_3",
+      "dir": "p1_3_parameters",
+      "label": "1.3",
+      "title": "Waveguide parameters",
+      "builds": "1.2 (TE10 cutoff)"
+    },
+    {
+      "id": "p1_4",
+      "dir": "p1_4_attenuator",
+      "label": "1.4",
+      "title": "Waveguide attenuator",
+      "builds": "1.3 (beta turns into alpha below cutoff)"
+    },
+    {
+      "id": "p1_5",
+      "dir": "p1_5_dielectric",
+      "label": "1.5",
+      "title": "Dielectric-filled waveguide",
+      "builds": "1.2 and 1.3 (cutoffs, beta, Z_TE)"
+    },
+    {
+      "id": "p2_1",
+      "dir": "p2_1_reflection",
+      "label": "2.1",
+      "title": "Reflection coefficient and VSWR",
+      "builds": "a new chapter: Γ comes first"
+    },
+    {
+      "id": "p2_2",
+      "dir": "p2_2_resistive",
+      "label": "2.2",
+      "title": "Resistive loads from the VSWR",
+      "builds": "2.1 (|Γ| and VSWR)"
+    },
+    {
+      "id": "p2_3",
+      "dir": "p2_3_standing",
+      "label": "2.3",
+      "title": "Standing waves",
+      "builds": "2.1 and 2.2 (Γ, VSWR, Z at the extremes)"
+    },
+    {
+      "id": "p2_4",
+      "dir": "p2_4_antenna",
+      "label": "2.4",
+      "title": "Antenna impedance from a standing wave",
+      "builds": "2.3, run backwards"
+    },
+    {
+      "id": "p2_5",
+      "dir": "p2_5_rotation",
+      "label": "2.5",
+      "title": "Rotation in the Γ-plane",
+      "builds": "2.3 (rotation toward the generator)"
+    },
+    {
+      "id": "p2_6",
+      "dir": "p2_6_slotted",
+      "label": "2.6",
+      "title": "Slotted line in a waveguide",
+      "builds": "2.4 and 1.3 (λg, Z_TE)"
+    }
   ]
 }
