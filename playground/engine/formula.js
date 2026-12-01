@@ -2,9 +2,11 @@
 //   K_v=\lim_{s\to0}[[s]]\,G(s)
 const BLANK = /\[\[([\s\S]*?)\]\]/g;
 
-export const fullTex = tex => tex.replace(BLANK, '$1');
+// Each filled blank is wrapped in braces: `\quad[[D(s)]]` must not become the unknown command `\quadD(s)`.
+export const fullTex = tex => tex.replace(BLANK, '{$1}');
 export const blanksOf = tex => [...tex.matchAll(BLANK)].map(m => m[1]);
-export const formulaKey = f => (f.sheet ? `sheet:${f.sheet}` : f.id || fullTex(f.tex).replace(/\s+/g, ''));
+// The key that saved progress is stored under: keep it brace-free so existing counts still match.
+export const formulaKey = f => (f.sheet ? `sheet:${f.sheet}` : f.id || f.tex.replace(BLANK, '$1').replace(/\s+/g, ''));
 export const formulasOf = step => (step.formula ? [].concat(step.formula) : []);
 
 // A formula can instead point at a line of the course's formula sheet: {sheet: 'tl.gamma', near: ['tl.zd', ...]}.

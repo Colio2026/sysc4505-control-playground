@@ -52,7 +52,7 @@ export default {
     Routh finds that exact gain, and the frequency the loop would oscillate at, without solving for a single pole.
     Part (b) adds a zero in the right half-plane, which caps the usable gain far more severely: a plant that is hard to control no matter what.`,
   insights: {
-    char: r`The closed-loop poles are the roots of this polynomial, and \(K\) only appears in the constant term. Turning the gain knob moves all three poles at once.`,
+    char: (p, A) => r`\(T(s)=K/(s^3+${A.a2}s^2+${A.a1}s+K)\). Stability is decided by the bottom alone: the closed-loop poles are its three roots. \(K\) only appears in the constant term, so turning the gain knob moves all three poles at once. Routh (next) tells you when one of them crosses into the right half plane, without solving the cubic.`,
     routh: r`The only entry that can change sign as \(K\) grows is the \(s^1\) row, \((c-K)/d\). That is where the stability limit will come from.`,
     Kmax: (p, A) => r`Any gain between 0 and ${n(A.Kmax)} is stable. A real design sits well below the limit: the ratio \(K_{max}/K\) is the <b>gain margin</b> you will read off the Bode plot on Day 10.`,
     w: (p, A) => r`At \(K=${n(A.Kmax)}\) the loop oscillates by itself at ${n(A.w)} rad/s. That frequency is the Bode phase crossover (Day 10), and the Ziegler-Nichols ultimate-cycle test (notes p.52) measures exactly this gain and period on a real plant.`,
@@ -63,18 +63,28 @@ export default {
 
   steps: [
     {
-      id: 'char', title: 'Write the characteristic equation',
-      do: p => r`For (a), \(G(s)=${GA(p)}\). Clear the fraction in \(1+G(s)=0\) and collect powers of \(s\).`,
-      formula: { name: 'Characteristic equation', tex: r`1+[[G(s)]]=0\quad\Longrightarrow\quad[[D(s)+N(s)]]=0`, wrong: ['T(s)', 'D(s)-N(s)', 'N(s)'] },
-      derivation: r`The closed loop is \(T=\dfrac{G}{1+G}=\dfrac{N}{D+N}\). Its poles are where the denominator is zero. Stability is only about that denominator.`,
-      fields: [Grid('', 4, [{ given: '1' }, F('ca2', '', (p, A) => A.a2), F('ca1', '', (p, A) => A.a1), { given: 'K' }], { heads: ['s³', 's²', 's¹', 's⁰'], short: 'coefficients' })],
-      hints: [p => r`Expand \(s(s+${p.p1})(s+${p.p2})\) and add \(K\).`, p => r`\((s+${p.p1})(s+${p.p2})=s^2+${p.p1 + p.p2}s+${p.p1 * p.p2}\). Multiply by \(s\).`],
-      working: (p, A) => r`\[s(s+${p.p1})(s+${p.p2})+K=s^3+${A.a2}s^2+${A.a1}s+K=0\]`,
+      id: 'char', title: 'Closed-loop transfer function Y/R',
+      do: p => r`Find \(T(s)=Y(s)/R(s)\) for loop (a). The forward path is \(G(s)=${GA(p)}\), so its numerator is \(N=K\) and its denominator is \(D=s(s+${p.p1})(s+${p.p2})\).
+        Expand the denominator of \(T(s)\): its roots are the closed-loop poles.`,
+      formula: { name: 'Unity feedback: input to output', tex: r`T(s)=\frac{Y}{R}=\frac{G}{1+G}=\frac{N}{[[D+N]]}`, wrong: ['D-N', 'D', 'N'] },
+      derivation: r`<p class="lbl">around the loop: \(E=R-Y\) and \(Y=GE\)</p>
+        \[Y=G(R-Y)\ \Rightarrow\ Y(1+G)=GR\ \Rightarrow\ \frac{Y}{R}=\frac{G}{1+G}\]
+        <p class="lbl">put \(G=N/D\) in and multiply top and bottom by \(D\)</p>
+        \[\frac{N/D}{1+N/D}\cdot\frac{D}{D}=\frac{N}{D+N}\]
+        <p>The poles of the closed loop are where the bottom, \(D+N\), is zero. That bottom set to zero is what books call the <b>characteristic equation</b>: it is the same thing as \(1+G=0\) with the fraction cleared.</p>`,
+      fields: [Grid('denominator of \\(T(s)\\)', 4, [{ given: '1' }, F('ca2', '', (p, A) => A.a2), F('ca1', '', (p, A) => A.a1), { given: 'K' }], { heads: ['s³', 's²', 's¹', 's⁰'], short: 'denominator' })],
+      hints: [
+        p => r`\(T=\dfrac{N}{D+N}=\dfrac{K}{s(s+${p.p1})(s+${p.p2})+K}\). The \(K\) on the bottom is the numerator of \(G\), added to its denominator.`,
+        p => r`\((s+${p.p1})(s+${p.p2})=s^2+${p.p1 + p.p2}s+${p.p1 * p.p2}\). Multiply by \(s\), then add \(K\).`,
+      ],
+      working: (p, A) => r`\[T(s)=\frac{\dfrac{K}{s(s+${p.p1})(s+${p.p2})}}{1+\dfrac{K}{s(s+${p.p1})(s+${p.p2})}}=\frac{K}{s(s+${p.p1})(s+${p.p2})+K}=\frac{K}{s^3+${A.a2}s^2+${A.a1}s+K}\]
+        The closed-loop poles are the roots of \(s^3+${A.a2}s^2+${A.a1}s+K\). \(K\) lands in the last term because it is the top of \(G\), and the bottom of \(T\) is bottom plus top of \(G\).`,
       draws: 'The closed-loop poles for one value of K are on the s-plane.', pulse: ['spA', 'tA'],
     },
     {
       id: 'routh', title: 'Build the Routh array',
-      do: r`Fill the array. The \(s^1\) entry has the form \(\dfrac{c-K}{d}\): give \(c\) and \(d\).`,
+      do: (p, A) => r`Put the bottom of \(T(s)\), \(s^3+${A.a2}s^2+${A.a1}s+K\), into the Routh array: its coefficients go into the first two rows, alternating (1st and 3rd on the \(s^3\) row, 2nd and 4th on the \(s^2\) row).
+        The \(s^1\) entry then works out to \(\dfrac{c-K}{d}\): give \(c\) and \(d\).`,
       formula: { name: 'Routh: the next row', tex: r`b_1=\dfrac{[[a_1a_2]]-[[a_0a_3]]}{[[a_1]]}`, wrong: ['a_0a_1', 'a_2a_3', 'a_0'] },
       derivation: r`<p class="lbl">layout for \(a_0s^n+a_1s^{n-1}+a_2s^{n-2}+\dots\) (Prof. Schwartz's notation)</p>
         \[\begin{array}{c|ccc}s^n&a_0&a_2&a_4\\ s^{n-1}&a_1&a_3&a_5\\ s^{n-2}&b_1&b_2&\\ s^{n-3}&c_1&&\end{array}\qquad b_1=\frac{a_1a_2-a_0a_3}{a_1},\quad c_1=\frac{b_1a_3-a_1b_2}{b_1}\]
@@ -112,8 +122,9 @@ export default {
       draws: 'The crossing points ±jω are marked.', pulse: ['spA'],
     },
     {
-      id: 'charB', title: 'Part (b): characteristic equation',
-      do: p => r`Now \(G(s)=${GB(p)}\). The zero is in the <b>right</b> half plane. Expand \((s+${p.a})(s^2+${p.b}s+${p.c})+K(s-${p.z})\).`,
+      id: 'charB', title: 'Part (b): bottom of T(s)',
+      do: p => r`Now \(G(s)=${GB(p)}\). Same route as (a): \(N=K(s-${p.z})\), \(D=(s+${p.a})(s^2+${p.b}s+${p.c})\), and the bottom of \(T=N/(D+N)\) is \(D+N\).
+        Expand \((s+${p.a})(s^2+${p.b}s+${p.c})+K(s-${p.z})\). (The zero is in the <b>right</b> half plane.)`,
       formula: { name: 'Necessary condition', tex: r`\begin{gathered}\text{stable only if all coefficients}\\\text{are present and }[[\text{positive}]]\end{gathered}`, wrong: [r`\text{negative}`, r`\text{equal}`, r`\text{integers}`] },
       fields: [
         F('c2', r`\(s^2\):`, (p, A) => A.c2), F('c1', r`\(s^1\):`, (p, A) => A.c1, { unit: '+ K' }),
@@ -152,7 +163,7 @@ export default {
         const f = splane(cv, p, [-(p.p1 + p.p2) - 1.5, 2.5], [-A.w * 1.7, A.w * 1.7]);
         if (done('Kmax')) drawBranches(f, memo(`d6a${p.p1},${p.p2}`, () => locusBranches([1], denA(p), 1e-2, 6 * A.Kmax, 300)), css('--locus'), 2);
         [0, -p.p1, -p.p2].forEach(x => mark(f, x, 0, 'x', css('--axis')));
-        if (!done('char')) { note(f, 'Write the characteristic equation to see its roots.'); return f; }
+        if (!done('char')) { note(f, 'Find the bottom of T(s) to see its roots.'); return f; }
         if (done('w')) { mark(f, 0, A.w, 'target', css('--target')); mark(f, 0, -A.w, 'target', css('--target')); text(f, 0, A.w, `jω = j${nt(A.w, 3)}`, css('--target'), 14, 4); }
         roots(clA(p, v.K)).forEach(q => mark(f, q[0], q[1], 'dot', css('--a')));
         text(f, f.xr[0], f.yr[1], `K = ${nt(v.K, 3)}`, css('--a'), 8, 16);
@@ -164,7 +175,7 @@ export default {
       draw(cv, { p, v, done }) {
         const s = sim([v.K], clA(p, v.K), () => 1, 12, 2400), ok = done('char');
         const f = timePlot(cv, s.T, ok ? [{ y: s.T.map(() => 1), col: css('--axis'), w: 1, dash: [4, 4] }, { y: s.Y, col: css('--a') }] : [], { hi: 2, clamp: [-1.5, 3.5] });
-        if (!ok) note(f, 'The response appears with the characteristic equation.');
+        if (!ok) note(f, 'The response appears when you have T(s).');
         return f;
       },
     },
@@ -196,7 +207,7 @@ export default {
   controlsNote: 'In (a) a complex pair crosses the jω axis, so the output oscillates and grows. In (b) a single real pole slides through the origin, so the output just runs away.',
 
   remember: [
-    r`Characteristic equation: \(1+G=0\), which is \(D+N=0\). Stability is only about its roots.`,
+    r`Unity feedback: \(T=Y/R=G/(1+G)=N/(D+N)\). The closed-loop poles are the roots of the bottom, \(D+N\) (the "characteristic equation" \(D+N=0\)).`,
     r`Routh array: first two rows are the coefficients, alternating. Then \(b_1=\dfrac{a_1a_2-a_0a_3}{a_1}\). Stable when the first column has no sign change.`,
     r`Third order: stable when all coefficients are positive and \(a_1a_2>a_0a_3\) (inner product bigger than outer product).`,
     r`A zero row marks the stability limit. The row above it gives the auxiliary equation, whose roots are \(\pm j\omega\).`,
