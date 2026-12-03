@@ -17,7 +17,7 @@ GREY = "#6a737d"
 fig = plt.figure(figsize=(16, 8.4))
 fig.patch.set_facecolor("white")
 left = fig.add_axes([0.02, 0.05, 0.44, 0.82])
-right = fig.add_axes([0.5, 0.17, 0.48, 0.72])
+right = fig.add_axes([0.5, 0.15, 0.48, 0.76])
 
 # ---------- left: a negative number is an arrow pointing left ----------
 ax = left
@@ -56,8 +56,18 @@ ax.text(0.08, 0.3, "180°", fontsize=14, color=PURPLE, fontweight="bold")
 badge(ax, (-0.13, -0.09), 2, RED)
 ax.annotate("load (b): 30 Ω\nΓ = −0.25", (g, 0), (-0.85, -0.5), fontsize=13, fontweight="bold", color=INK,
             arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.3), zorder=12)
+# Two scales on one line: the printed labels are r; Gamma is measured from the centre. Draw the Gamma ruler under the chart.
+yr = -1.22
+ax.plot([-1, 1], [yr, yr], color=RED, lw=2)
+for v in (-1, -0.5, -0.25, 0, 0.5, 1):
+    ax.plot([v, v], [yr - 0.03, yr + 0.03], color=RED, lw=2)
+    ax.plot([v, v], [yr + 0.03, -0.02], color=RED, lw=0.6, ls=":", alpha=0.6)
+    ax.text(v, yr - 0.1, f"{v:g}", ha="center", fontsize=11, color=RED, fontweight="bold" if v == -0.25 else "normal")
+ax.text(1.08, yr, "Γ", fontsize=14, color=RED, fontweight="bold", va="center")
+ax.text(-1.0, -1.48, "Red ruler = Γ (0 at the centre).  Grey printed numbers = r (0 at the left).",
+        fontsize=10.5, color=INK)
 ax.set_xlim(-1.25, 1.25)
-ax.set_ylim(-1.25, 1.25)
+ax.set_ylim(-1.55, 1.2)
 ax.set_aspect("equal")
 ax.axis("off")
 ax.set_title("Load (b) on the Smith chart", fontsize=15, fontweight="bold", color=INK)
@@ -68,7 +78,7 @@ steps = [
     (PURPLE, "Protractor from the right-hand line round to it: 180°."),
 ]
 for i, (col, line) in enumerate(steps):
-    y = 0.12 - 0.045 * i
+    y = 0.115 - 0.042 * i
     fig.text(0.515, y, str(i + 1), fontsize=12, fontweight="bold", color="white", ha="center", va="center",
              bbox=dict(boxstyle="circle,pad=0.25", fc=col, ec="none"))
     fig.text(0.53, y, line, fontsize=12.5, color=INK, va="center")
