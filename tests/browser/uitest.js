@@ -112,6 +112,20 @@ async function main() {
     expect(/θ = 60\.0° from \+z \(left half\)/.test(out) && /= 0\.50* of the maximum/.test(out), `polar hover said "${out}"`);
   });
 
+  await test('a finished step shows its question and can be redone, then the level carries on', async () => {
+    await open('/level/elec4503/p2_2?auto=2');                       // steps 1 and 2 done, step 3 current
+    const done = $$('.step.done');
+    expect(done.length === 2 && done.every(d => d.querySelector('.done-q') && d.querySelector('.done-q').textContent.trim().length > 10), 'finished steps do not show their question');
+    const third = curTitle();
+    click(done[0].querySelector('[data-act="redo"]'));
+    await sleep(300);
+    expect(/Reflection magnitude/.test(curTitle()), `redo did not reopen step 1; current is "${curTitle()}"`);
+    expect($$('.step.done').length === 1, 'step 2 should stay done during the redo');
+    type($('.step.cur input'), '3/7');
+    await check();
+    expect(curTitle() === third, `after the redo the level should return to "${third}", not "${curTitle()}"`);
+  });
+
   await test('wrong answer keeps the step locked and explains', async () => {
     await open('/level/set1/day05');
     await until(() => $('.step.cur input'), 'the first answer box');

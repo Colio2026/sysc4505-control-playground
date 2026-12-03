@@ -1,7 +1,7 @@
 // The level screen: the problem, the step cards on the left, the plots your answers build on the right.
 import {
   startRun, submitStep, submitFormula, submitBuild, takeHint, reveal, pendingFormula, fieldsOf, answerOf,
-  totals, drawContext, controlOpen, controlValue, controlRange, GRAPHICAL, gaugesOpen, rightRaw,
+  totals, drawContext, controlOpen, controlValue, controlRange, GRAPHICAL, gaugesOpen, rightRaw, redoStep,
 } from '../engine/run.js';
 import { formulasOf, fullTex, formulaKey, rightBuild, blanksOf } from '../engine/formula.js';
 import * as progress from '../engine/progress.js';
@@ -13,7 +13,8 @@ import { nt } from '../kit.js';
 
 export function showLevel(root, { setId, set, entry, level, next, config, query }) {
   const key = `${setId}/${entry.id}`;
-  let run, raw = {}, armShow = false, lastShown = -1, shuffle = 1, pickSel = null;
+  // answering: the step shown as current (the one a Check answers); lastDone: the step answered most recently.
+  let run, raw = {}, armShow = false, lastShown = -1, shuffle = 1, pickSel = null, answering = -1, lastDone = -1;
   const frames = {}, inputs = {};
   const H = v => (typeof v === 'function' ? v(run.p, run.A) : v ?? '');
   const plotTitle = id => (level.plots.find(p => p.id === id) || {}).title || 'plot';
@@ -215,7 +216,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   // The step answered most recently: its "what this means" is highlighted.
-  const freshStep = () => run.steps.map(s => s.done && !s.skipped).lastIndexOf(true);
+  const freshStep = () => (lastDone >= 0 && run.steps[lastDone]?.done ? lastDone : run.steps.map(s => s.done && !s.skipped).lastIndexOf(true));
 
   function stepHtml(step, k) {
     const st = run.steps[k], fs = formulasOf(step);
@@ -224,11 +225,12 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     const deriv = step.derivation ? `<details class="deriv"><summary>Where this comes from</summary>${H(step.derivation)}</details>` : '';
     if (st.done) {
       return `<details class="card step done" data-step="${k}"${k === lastShown ? ' open' : ''}>
-        <summary><div class="head"><span class="num">✓</span><h3>${title}</h3></div>
+        <summary><div class="head"><span class="num">✓</span><h3>${title}</h3><button class="redo" data-act="redo" data-k="${k}" title="Clear this step and answer it again (does not change your stars)">↺ Redo this step</button></div>
+        <div class="do done-q">${H(step.do)}</div>
         <div class="ans">${answerSummary(step, st)}${st.revealed ? ' <span class="warn">(shown)</span>' : ''}</div>
         ${step.draws ? `<div class="drew">▸ ${H(step.draws)}</div>` : ''}
         ${level.insights?.[step.id] ? `<div class="means${k === freshStep() ? ' fresh' : ''}"><span class="means-h">What this means for the design</span>${H(level.insights[step.id])}</div>` : ''}</summary>
-        <div class="do">${H(step.do)}</div>${fs.map(formulaHtml).join('')}${deriv}
+        ${fs.map(formulaHtml).join('')}${deriv}
         <div class="working"><div class="lbl">Working</div>${H(step.working)}</div></details>`;
     }
     if (k !== run.i) {
@@ -278,6 +280,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     for (const f of graphFields()) if (f.type === 'segments' && raw[f.id] == null) raw[f.id] = H(f.cuts).concat([0]).map(() => false);
     const intro = level.intro ? `<div class="intro"><div class="lbl">Why this problem</div>${H(level.intro)}</div>` : '';
     const which = run.variant ? ` <span class="warn">· ${esc(level.params.variants[run.variant].label.toLowerCase())}</span>` : run.seed === null ? '' : ' <span class="warn">· new numbers</span>';
+    answering = run.finished ? -1 : run.i;
     left.innerHTML = `<div class="card problem"><h3>The problem${which}</h3>${intro}${level.problem(run.p, run.A)}</div>`
       + level.steps.map(stepHtml).join('') + (run.finished ? finishHtml() : '');
     left.querySelectorAll('.buildhost').forEach(host => {
@@ -296,7 +299,8 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   function afterStep() {
-    const k = run.steps.map(s => s.done && !s.skipped).lastIndexOf(true), step = level.steps[k], st = run.steps[k];
+    const k = answering >= 0 ? answering : run.steps.map(s => s.done && !s.skipped).lastIndexOf(true), step = level.steps[k], st = run.steps[k];
+    lastDone = k;
     raw = {}; armShow = false; pickSel = null;
     if (run.finished) progress.recordLevel(key, run.stars);
     const g = Object.keys(st.graph || {});
@@ -338,6 +342,16 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
+    if (act === 'redo') {
+      e.preventDefault();                              // the button sits in a <summary>: do not toggle the card
+      if (redoStep(run, +b.dataset.k)) {
+        raw = {}; armShow = false; pickSel = null;
+        renderLeft(); redraw(); renderControls();
+        const cur = left.querySelector('.step.cur');
+        if (cur) cur.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      return;
+    }
     if (act === 'check') doCheck();
     else if (act === 'hint') { takeHint(run); renderLeft(); }
     else if (act === 'show') {
@@ -357,7 +371,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
 
   function start(mode, seed, variant = null) {
     run = startRun(level, { mode, seed, variant, config });
-    raw = {}; armShow = false; lastShown = -1; pickSel = null; shuffle = 1 + Math.floor(Math.random() * 1e6);
+    raw = {}; armShow = false; lastShown = -1; pickSel = null; lastDone = -1; shuffle = 1 + Math.floor(Math.random() * 1e6);
     root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     root.querySelector('[data-num="pdf"]').disabled = seed === null && !variant;
     root.querySelectorAll('[data-var]').forEach(b => { b.disabled = b.dataset.var === variant; });

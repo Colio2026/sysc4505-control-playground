@@ -10,7 +10,7 @@ Start the app with `run.bat`. Keep paper, a calculator, a ruler and a protractor
 4. **Watch the plot.** A correct answer draws something: the asymptotes, the ±2% band, the phase margin. The green line under the finished step says what was drawn.
 5. **Repeat** until the level is cleared. The finish card lists what to remember and unlocks the remaining sliders.
 
-Finished steps collapse to one line. Click one to reopen its formula, derivation and full working.
+Finished steps keep their question and your answer. Click one to reopen its formula, derivation and full working. **↺ Redo this step** clears just that step so you can answer it again; when you do, the level carries on from where you were, and your stars do not change.
 
 ## When an answer is wrong
 

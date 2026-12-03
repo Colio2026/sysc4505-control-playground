@@ -3,7 +3,7 @@
 import { loadLibrary } from '/playground/engine/library.js';
 import {
   startRun, submitStep, submitFormula, submitBuild, reveal, fieldsOf, answerOf, pendingFormula, drawContext, controlRange, DEFAULTS,
-  GRAPHICAL, rightRaw,
+  GRAPHICAL, rightRaw, redoStep,
 } from '/playground/engine/run.js';
 import { formulasOf, blanksOf, fullTex, rightBuild, wrongBuild } from '/playground/engine/formula.js';
 import { parseValue } from '/playground/engine/parse.js';
@@ -258,6 +258,18 @@ async function main() {
         const fum = play(level, 'exam', 'fumble', null, `${where} fumble`);
         if (fum.stars !== (level.steps.length > DEFAULTS.stars.maxWrongFor3 ? 2 : 3) && fum.stars !== 2) fail(where, `fumbled exam run gave ${fum.stars} stars`);
         if (play(level, 'exam', 'reveal', null, `${where} reveal`).stars !== 1) fail(where, 'a reveal must cap the level at 1 star');
+        // redo: reopen a finished step of the fumbled run, get it wrong once, then right: back at the finish, same stars
+        {
+          const before = fum.stars, k0 = fum.steps.findIndex(x => x.done && !x.skipped);
+          if (!redoStep(fum, k0) || fum.finished || fum.i !== k0) fail(where, 'redo did not reopen the step');
+          else {
+            const st = level.steps[fum.i];
+            formulasOf(st).forEach((f, j) => submitFormula(fum, j, rightBuild(f)));
+            if (!st.build && submitStep(fum, wrongAnswers(fum, st)).ok) fail(where, 'redo: a wrong answer advanced');
+            if (st.build) submitBuild(fum, blanksOf(st.build.tex)); else submitStep(fum, rightAnswers(fum, st));
+            if (!fum.finished || fum.stars !== before) fail(where, `redo: finished ${fum.finished}, stars ${fum.stars} (were ${before})`);
+          }
+        }
         // 3. remixes: well-posed, every text renders, every plot draws
         for (let seed = 1; seed <= 200; seed++) {
           const w = `${where} remix ${seed}`, before = fails.length;

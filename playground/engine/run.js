@@ -83,9 +83,27 @@ export function pendingFormula(run) {
 }
 
 function advance(run) {
-  run.steps[run.i].done = true;
-  run.i++;
+  const st = run.steps[run.i];
+  st.done = true;
+  // A redo is free practice: put back the tries, hints and reveal the step had before, so stars do not change.
+  if (run.redo && run.redo.k === run.i) { Object.assign(st, run.redo.saved); run.redo = null; }
+  // Go to the first step not done yet (after a redo that is where the player was; otherwise simply the next one).
+  const next = run.steps.findIndex(s => !s.done && !s.skipped);
+  run.i = next < 0 ? run.steps.length : next;
   skipAhead(run);
+}
+
+// Practise one finished step again: its answer is cleared and it becomes the current step. When it is answered,
+// the play returns to the first unfinished step (or the finish card). Returns false if step k cannot be redone.
+export function redoStep(run, k) {
+  const st = run.steps[k];
+  if (!st || !st.done || st.skipped) return false;
+  if (run.redo) { Object.assign(run.steps[run.redo.k], run.redo.saved, { done: true }); }   // abandon an earlier redo
+  run.redo = { k, saved: { tries: st.tries, hints: st.hints, revealed: st.revealed } };
+  Object.assign(st, { done: false, tries: 0, hints: 0, revealed: false, fdone: [], values: {}, graph: {} });
+  run.i = k;
+  run.finished = false;
+  return true;
 }
 
 export function submitFormula(run, k, chosen) {
