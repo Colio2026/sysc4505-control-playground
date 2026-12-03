@@ -136,12 +136,22 @@ export default {
     },
     {
       id: 'KmaxB', title: 'Part (b): range of K',
-      do: r`Apply the necessary condition to the \(s^0\) coefficient. Then confirm the \(s^1\) row of the Routh array never limits \(K>0\).`,
-      formula: { name: 'Third-order shortcut', tex: r`\begin{gathered}a_0s^3+a_1s^2+a_2s+a_3\ \text{is stable}\\\iff\ [[a_1a_2]]>[[a_0a_3]]\end{gathered}`, wrong: ['a_0a_1', 'a_2a_3', 'a_1a_3'] },
+      do: p => r`Build the Routh array for \(s^3+a_1s^2+a_2s+a_3\) with \(a_1\), \(a_2=(\dots+K)\) and \(a_3=(\dots-${p.z === 1 ? '' : p.z}K)\) from the last step.
+        Every entry of the first column must be positive. Find which entry limits \(K\), and give the upper limit.`,
+      formula: { name: 'Routh: the next row', tex: r`b_1=\dfrac{[[a_1a_2]]-[[a_0a_3]]}{[[a_1]]}`, wrong: ['a_0a_1', 'a_2a_3', 'a_0'] },
       fields: [F('KmaxB', r`\(K<\)`, (p, A) => A.KmaxB)],
-      hints: [(p, A) => r`\(${A.c0}-${p.z === 1 ? '' : p.z}K>0\).`],
-      working: (p, A) => r`\[${A.c0}-${p.z === 1 ? '' : p.z}K>0\ \Rightarrow\ K<${n(A.KmaxB)}\]
-        Shortcut: \(a_1a_2=${A.c2}(${A.c1}+K)\) is always bigger than \(a_0a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\) for \(K>0\), so it adds no limit. Range: \(0\lt K\lt ${n(A.KmaxB)}\).`,
+      mistakes: [{
+        // b1 with the minus not distributed: c2(c1+K) - c0 - zK instead of c2(c1+K) - c0 + zK
+        when: (v, p, A) => A.c2 !== p.z && Math.abs(Math.abs(v.KmaxB) - Math.abs((A.c2 * A.c1 - A.c0) / (A.c2 - p.z))) < 0.05,
+        say: (v, p, A) => r`Check the minus sign in \(b_1\): \(-(${A.c0}-${p.z === 1 ? '' : p.z}K)=-${A.c0}+${p.z === 1 ? '' : p.z}K\), so \(b_1=\dfrac{${A.c2 * A.c1 - A.c0}+${A.c2 + p.z}K}{${A.c2}}\). That is positive for every \(K>0\): it gives no limit. Look at the last row.`,
+      }],
+      hints: [
+        (p, A) => r`\(b_1=\dfrac{${A.c2}(${A.c1}+K)-1\cdot(${A.c0}-${p.z === 1 ? '' : p.z}K)}{${A.c2}}\). Careful with the minus in front of the bracket.`,
+        (p, A) => r`The \(s^0\) row is just \(a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\). It must be positive too.`,
+      ],
+      working: (p, A) => r`\[\begin{array}{c|cc}s^3&1&${A.c1}+K\\ s^2&${A.c2}&${A.c0}-${p.z === 1 ? '' : p.z}K\\ s^1&b_1&0\\ s^0&${A.c0}-${p.z === 1 ? '' : p.z}K&\end{array}\]
+        \[b_1=\frac{${A.c2}(${A.c1}+K)-(${A.c0}-${p.z === 1 ? '' : p.z}K)}{${A.c2}}=\frac{${A.c2 * A.c1 - A.c0}+${A.c2 + p.z}K}{${A.c2}}\]
+        \(b_1>0\) for every \(K>0\): no limit from this row. The \(s^0\) row gives the limit: \(${A.c0}-${p.z === 1 ? '' : p.z}K>0\Rightarrow K\lt ${n(A.KmaxB)}\). Range: \(0\lt K\lt ${n(A.KmaxB)}\).`,
       draws: 'The part (b) K slider is unlocked.', pulse: ['spB'],
     },
     {

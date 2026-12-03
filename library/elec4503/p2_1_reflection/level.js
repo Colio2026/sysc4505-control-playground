@@ -44,10 +44,14 @@ export default {
   keys: { daily: { gA: 0.6325, angA: 108.4, sA: 4.44, rlA: 3.98, prA: 40.0, mlA: 2.22 } },
   solve,
 
-  problem: p => p.loads.length > 1
+  problem: p => (p.loads.length > 1
     ? r`<p>A ${p.Z0} Ω line is terminated in turn by (a) \(${loadTex(p, 0)}\), (b) \(${loadTex(p, 1)}\) and (c) \(${loadTex(p, 2)}\).
       For each load find the reflection coefficient \(\Gamma_L\) (magnitude and angle), the VSWR, the return loss and the percentage of the incident power that is reflected.</p>`
-    : r`<p>A ${p.Z0} Ω line feeds a load \(${loadTex(p, 0)}\). Find \(\Gamma_L\) (magnitude and angle), the VSWR, the return loss, the fraction of the incident power reflected${p.ml ? ' and the mismatch loss' : ''}.</p>`,
+    : r`<p>A ${p.Z0} Ω line feeds a load \(${loadTex(p, 0)}\). Find \(\Gamma_L\) (magnitude and angle), the VSWR, the return loss, the fraction of the incident power reflected${p.ml ? ' and the mismatch loss' : ''}.</p>`)
+    + `<details class="howto"><summary>How to read the Smith chart (pictures)</summary>
+      <img src="/library/elec4503/img/smith_normalize.png" alt="What Z0 is, and how a load is normalized onto the Smith chart" style="width:100%;margin-top:8px;border-radius:8px">
+      <img src="/library/elec4503/img/smith_chart_how_to.png" alt="Reading a real and a complex load off the Smith chart in five coloured steps" style="width:100%;margin-top:8px;border-radius:8px">
+      <p class="note">Tip: open a picture in a new tab to see it full size.</p></details>`,
 
   intro: r`An antenna, an amplifier input or a cable end is a load \(Z_L\) at the end of a line of impedance \(Z_0\). If \(Z_L\ne Z_0\) part of the
     incident wave comes back. \(\Gamma_L\) is that echo as a complex number: its size is how much voltage returns, its angle where the standing wave peaks.
@@ -126,7 +130,8 @@ export default {
     },
     {
       id: 'zC', title: '(c) Plot the load on the Smith chart', when: p => p.loads.length > 2,
-      do: p => r`Normalize \(${loadTex(p, 2)}\) by \(Z_0\) and place \(z_L\) on the Smith chart: where its \(r\) circle meets its \(x\) arc.`,
+      do: p => r`(1) Divide \(${loadTex(p, 2)}\) by the line, \(Z_0=${p.Z0}\ \Omega\), and type \(r\) and \(x\).
+        (2) Click that point on the Smith chart: where the \(r\) circle crosses the \(x\) arc. Hover until the readout under the chart shows your \(z\), then click.`,
       formula: { sheet: 'tl.smith', near: ['tl.gammad', 'tl.zext', 'tl.dmax'] },
       fields: [F('zr', r`\(r=R_L/Z_0\)`, (p, A) => A.list[2].z[0]), F('zi', r`\(x=X_L/Z_0\)`, (p, A) => A.list[2].z[1]),
         Pt('pC', r`\(z_L\) on the chart`, 'smith', (p, A) => A.list[2].G, { tol: { r: 0.04 } })],
