@@ -115,26 +115,31 @@ def chart(ax, title, z, steps, x_arc):
         ax.text(-1.08, y, line, fontsize=11.5, color=INK, va="center", clip_on=False)
 
 
-fig, axs = plt.subplots(1, 2, figsize=(15.5, 11.4))
-fig.patch.set_facecolor("white")
-chart(axs[0], "Real load: 100 Ω on 50 Ω  →  z = 100/50 = 2", (2, 0), [
-    (BLUE, "Find the r = 2 circle (it crosses the line at the label 2)."),
-    (RED, "Real load, so follow the horizontal line. Where it meets the blue circle = the load."),
-    (PURPLE, "Ruler: centre to load = 0.33 (rim = 1).  So |Γ| = 0.33."),
-    (ORANGE, "Protractor from the right-hand line: the load is ON the line, right side.  So 0°."),
-    (GREEN, "Circle round the centre through the load. Crosses the right side at 2.  VSWR = 2."),
-], x_arc=False)
-chart(axs[1], "Complex load: 50 + j50 Ω on 50 Ω  →  z = 1 + j1", (1, 1), [
-    (BLUE, "Find the r = 1 circle (the one through the centre)."),
-    (RED, "Find the +j1 arc (top half, ends at the +j1 label). Where they meet = the load."),
-    (PURPLE, "Ruler: centre to load = 0.45.  So |Γ| = 0.45."),
-    (ORANGE, "Protractor from the right-hand line up to the ruler: 63°."),
-    (GREEN, "Circle round the centre through the load. Crosses the right at 2.6.  VSWR = 2.6."),
-], x_arc=True)
-fig.text(0.5, 0.965, "Reading a load off the Smith chart: do the coloured steps in order, 1 to 5", ha="center", fontsize=17, fontweight="bold", color=INK)
-fig.text(0.5, 0.012, "The only difference is step 2: a real load sits ON the horizontal line; a complex load sits on its j arc (top half = +j, bottom half = −j).",
-         ha="center", fontsize=13, fontweight="bold", color=RED)
-fig.subplots_adjust(left=0.02, right=0.98, top=0.9, bottom=0.29, wspace=0.08)
-OUT.parent.mkdir(exist_ok=True)
-fig.savefig(OUT, dpi=110, facecolor="white")
-print(OUT)
+def main():
+    fig, axs = plt.subplots(1, 2, figsize=(15.5, 11.4))
+    fig.patch.set_facecolor("white")
+    chart(axs[0], "Real load: 100 Ω on 50 Ω  →  z = 100/50 = 2", (2, 0), [
+        (BLUE, "Find the r = 2 circle (it crosses the line at the label 2)."),
+        (RED, "Real load, so follow the horizontal line. Where it meets the blue circle = the load."),
+        (PURPLE, "Ruler: centre to load = 0.33 (rim = 1).  So |Γ| = 0.33."),
+        (ORANGE, "Protractor from the right-hand line: the load is ON the line, right side.  So 0°."),
+        (GREEN, "Circle round the centre through the load. Crosses the right side at 2.  VSWR = 2."),
+    ], x_arc=False)
+    chart(axs[1], "Complex load: 50 + j50 Ω on 50 Ω  →  z = 1 + j1", (1, 1), [
+        (BLUE, "Find the r = 1 circle (the one through the centre)."),
+        (RED, "Find the +j1 arc (top half, ends at the +j1 label). Where they meet = the load."),
+        (PURPLE, "Ruler: centre to load = 0.45.  So |Γ| = 0.45."),
+        (ORANGE, "Protractor from the right-hand line up to the ruler: 63°."),
+        (GREEN, "Circle round the centre through the load. Crosses the right at 2.6.  VSWR = 2.6."),
+    ], x_arc=True)
+    fig.text(0.5, 0.965, "Reading a load off the Smith chart: do the coloured steps in order, 1 to 5", ha="center", fontsize=17, fontweight="bold", color=INK)
+    fig.text(0.5, 0.012, "The only difference is step 2: a real load sits ON the horizontal line; a complex load sits on its j arc (top half = +j, bottom half = −j).",
+             ha="center", fontsize=13, fontweight="bold", color=RED)
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.9, bottom=0.29, wspace=0.08)
+    OUT.parent.mkdir(exist_ok=True)
+    fig.savefig(OUT, dpi=110, facecolor="white")
+    print(OUT)
+
+
+if __name__ == "__main__":
+    main()
