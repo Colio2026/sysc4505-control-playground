@@ -47,7 +47,7 @@ export default {
     },
     {
       id: 'max', title: 'Voltage maximum at the load',
-      do: r`A resistive load puts \(\Gamma_L\) on the real axis. Click where the circle crosses it for a voltage maximum at the load, and give \(R_L\).`,
+      do: r`A resistive load puts \(\Gamma_L\) on the horizontal axis, at one of the circle's two crossings. The voltage at the load is \(V_0(1+\Gamma_L)\), biggest when \(\Gamma_L\) points right. So for a voltage maximum at the load, click the <b>right-hand crossing</b>, and give \(R_L\).`,
       formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.vswr', 'tl.gammad'] },
       fields: [
         Pt('pmax', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
@@ -60,7 +60,7 @@ export default {
     },
     {
       id: 'min', title: 'Voltage minimum at the load',
-      do: r`Now a voltage minimum at the load: click the other crossing and give \(R_L\).`,
+      do: r`For a voltage minimum at the load, \(\Gamma_L\) must point left (it subtracts from the 1): click the <b>left-hand crossing</b> and give \(R_L\).`,
       formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.special', 'tl.vmax'] },
       fields: [
         Pt('pmin', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

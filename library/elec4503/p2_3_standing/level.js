@@ -106,7 +106,8 @@ export default {
     },
     {
       id: 'rot', title: 'Rotate to the first maximum',
-      do: r`On the Smith chart, move from \(\Gamma_L\) toward the generator (clockwise) round its circle to the first voltage maximum. Click it, and give the rotation angle.`,
+      do: r`Why the right-hand crossing is the maximum: the voltage is \(V_0(1+\Gamma)\), and moving along the line only turns \(\Gamma\) round its circle. \(|1+\Gamma|\) is the distance from the chart's left edge to \(\Gamma\), largest at the circle's <b>right-hand crossing</b> of the axis (\(V_{\max}\)), smallest at the left one (\(V_{\min}\)).
+        Now go from \(\Gamma_L\) clockwise (toward the generator) round the circle to the right-hand crossing. Click it, and give the angle you turned through.`,
       formula: { sheet: 'tl.smith', near: ['tl.gammad', 'tl.dmax', 'tl.quarter'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

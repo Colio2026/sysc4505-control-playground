@@ -63,7 +63,8 @@ export default {
     },
     {
       id: 'vmax', title: '(b) First voltage maximum',
-      do: r`Rotate \(\Gamma_L\) clockwise to the first voltage maximum. Click it, give the rotation angle and the distance from the load in cm.`,
+      do: r`The voltage is \(V_0(1+\Gamma)\): biggest where \(\Gamma\) points right (it adds to the 1), so \(V_{\max}\) is the circle's <b>right-hand crossing</b> of the axis.
+        Turn \(\Gamma_L\) clockwise round its circle to that crossing. Click it, give the angle you turned through and the distance from the load in cm.`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'c.lambda'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
@@ -77,7 +78,7 @@ export default {
     },
     {
       id: 'vmin', title: '(b) First voltage minimum',
-      do: r`Now the first voltage minimum (clockwise from the load, it may come before or after the maximum): rotation from \(\Gamma_L\) and distance from the load.`,
+      do: r`\(V_{\min}\) is where \(\Gamma\) points left (it subtracts from the 1): the circle's <b>left-hand crossing</b>. Turning clockwise from \(\Gamma_L\), click it and give the angle and the distance from the load (it may come before or after the maximum).`,
       formula: { sheet: 'tl.dmax', near: ['tl.smith', 'tl.zext', 'tl.quarter'] },
       fields: [
         Pt('pmin', 'first minimum', 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

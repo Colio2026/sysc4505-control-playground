@@ -221,13 +221,20 @@ export function attachPlotInput(card, pl, api) {
     measureOut.innerHTML = tool === 'ruler' || !act ? rulerText() : answerText(act.field, act.value);
   }
 
+  // A point on the Smith chart is a reflection coefficient: say it as Γ (size and angle) and as z.
+  function gammaText(x, y) {
+    const den = (1 - x) ** 2 + y * y, zr = (1 - x * x - y * y) / den, zi = (2 * y) / den;
+    return `Γ = ${fmt(Math.hypot(x, y))} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}° · z = ${cplx(zr, zi)}`;
+  }
+
   function answerText(field, value) {
     if (field.type === 'point') {
       if (!Array.isArray(value)) return 'Click on the plot to place it. Drag to adjust; arrow keys nudge it.';
       const bode = (pl.hover || '').startsWith('bode');
       const k = field.compare === 'x' ? `${bode ? 'ω' : 'σ'} = ${fmt(value[0])}${bode ? ' rad/s' : ''}`
         : field.compare === 'y' ? (pl.hover === 'bode-ph' ? `${fix(value[1], 1)}°` : pl.hover === 'bode-mag' ? `${fix(value[1], 2)} dB` : fmt(value[1]))
-          : `s = ${cplx(value[0], value[1])}`;
+          : pl.hover === 'gamma' ? gammaText(value[0], value[1])
+            : `s = ${cplx(value[0], value[1])}`;
       const pr = protractorAngle(field, value);
       return `Placed: <b>${k}</b>${pr == null ? '' : ` · protractor: <b>${pr.toFixed(1)}°</b> from the reference line`}`;
     }
