@@ -51,6 +51,7 @@ export default {
     + `<details class="howto"><summary>How to read the Smith chart (pictures)</summary>
       <img src="/library/elec4503/img/smith_normalize.png" alt="What Z0 is, and how a load is normalized onto the Smith chart" style="width:100%;margin-top:8px;border-radius:8px">
       <img src="/library/elec4503/img/smith_chart_how_to.png" alt="Reading a real and a complex load off the Smith chart in five coloured steps" style="width:100%;margin-top:8px;border-radius:8px">
+      <img src="/library/elec4503/img/smith_angle.png" alt="Why a negative reflection coefficient is an angle of 180 degrees" style="width:100%;margin-top:8px;border-radius:8px">
       <p class="note">Tip: open a picture in a new tab to see it full size.</p></details>`,
 
   intro: r`An antenna, an amplifier input or a cable end is a load \(Z_L\) at the end of a line of impedance \(Z_0\). If \(Z_L\ne Z_0\) part of the
