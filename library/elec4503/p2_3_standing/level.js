@@ -106,10 +106,8 @@ export default {
     },
     {
       id: 'rot', title: 'Rotate to the first maximum',
-      do: (p, A) => r`<b>Do:</b><br>
-        1. Click where the dashed circle crosses the horizontal line on the <b>right</b>.<br>
-        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b> (go past \(0^\circ\) if you have to).<br>
-        <b>Why:</b> at that point the reflected wave lines up with the incoming wave, so they add and the voltage is biggest (\(V_{\max}\)). Clockwise is the direction of walking from the load toward the generator.`,
+      do: (p, A) => r`1. Click the circle at \(r=S=${nt(A.s, 3)}\) on the horizontal line: that is \(V_{\max}\).<br>
+        2. Rotation = the angle of \(\Gamma_L\) (\(${nt(A.ang, 4)}^\circ\)${A.ang < 0 ? r`, plus \(360^\circ\)` : ''}).`,
       formula: { sheet: 'tl.smith', near: ['tl.gammad', 'tl.dmax', 'tl.quarter'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

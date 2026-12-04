@@ -63,11 +63,8 @@ export default {
     },
     {
       id: 'vmax', title: '(b) First voltage maximum',
-      do: (p, A) => r`<b>Do:</b><br>
-        1. Click where the dashed circle crosses the horizontal line on the <b>right</b>.<br>
-        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b>.<br>
-        3. Turn those degrees into cm: \(d=(\lambda/4)(\theta/180^\circ)\), with \(\lambda=c/f=${nt(A.lam, 4)}\) cm.<br>
-        <b>Why:</b> at that point the reflected wave lines up with the incoming wave, so they add and the voltage is biggest (\(V_{\max}\)).`,
+      do: (p, A) => r`1. Click the circle at \(r=S=${nt(A.s, 3)}\) on the horizontal line: that is \(V_{\max}\).<br>
+        2. Rotation = the angle of \(\Gamma_L\) (\(${nt(A.ang, 4)}^\circ\)${A.ang < 0 ? r`, plus \(360^\circ\)` : ''}); then \(d=(\lambda/4)(\theta/180^\circ)\) with \(\lambda=${nt(A.lam, 4)}\) cm.`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'c.lambda'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
@@ -81,11 +78,8 @@ export default {
     },
     {
       id: 'vmin', title: '(b) First voltage minimum',
-      do: (p, A) => r`<b>Do:</b><br>
-        1. Click where the dashed circle crosses the horizontal line on the <b>left</b>.<br>
-        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b> (go past \(0^\circ\) if you have to).<br>
-        3. Turn those degrees into cm with the same formula.<br>
-        <b>Why:</b> at that point the reflected wave is opposite the incoming wave, so it cancels part of it and the voltage is smallest (\(V_{\min}\)).`,
+      do: (p, A) => r`1. Click the circle at \(r=1/S=${nt(1 / A.s, 3)}\) on the horizontal line: that is \(V_{\min}\).<br>
+        2. Rotation = the angle of \(\Gamma_L\) plus \(180^\circ\) (\(${nt(A.ang, 4)}^\circ+180^\circ\)${A.ang + 180 >= 360 ? r`, minus \(360^\circ\)` : ''}); then \(d=(\lambda/4)(\theta/180^\circ)\).`,
       formula: { sheet: 'tl.dmax', near: ['tl.smith', 'tl.zext', 'tl.quarter'] },
       fields: [
         Pt('pmin', 'first minimum', 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
