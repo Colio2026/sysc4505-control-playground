@@ -90,6 +90,13 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
   }
 
   // ---------- right column: plots and sliders ----------
+  // Shown under every Smith chart: what the point is and what the printed numbers are.
+  const SMITH_KEY = `<div class="smithkey"><b>Reading this chart</b><ul>
+    <li><b>A point is Γ.</b> Its distance from the centre is |Γ| (centre = 0, rim = 1). Its angle is measured from the right-hand half of the horizontal line.</li>
+    <li><b>Numbers printed on the horizontal line are r</b> = resistance ÷ Z₀. <b>Numbers round the rim are x</b> = reactance ÷ Z₀. A load in ohms sits where its r circle meets its x arc: that is how you find Γ without dividing complex numbers.</li>
+    <li><b>The dashed circle</b> is every spot with the same |Γ|. Walking along the line keeps |Γ| the same and only turns Γ round this circle (clockwise toward the generator).</li>
+  </ul></div>`;
+
   function buildRight() {
     right.innerHTML = level.plots.map(pl => `
       <div class="card plotcard" data-plot="${pl.id}"><div class="plothead"><h3>${pl.title}</h3>${pl.svg ? '' : '<div class="plotbar" hidden></div>'}</div>
@@ -98,6 +105,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
         <div class="hoverout"></div><div class="measureout"></div>`}
         ${pl.legend ? `<div class="legend">${pl.legend.map(([c, t]) => `<span><i style="background:var(${c})"></i>${t}</span>`).join('')}</div>` : ''}
         ${pl.note ? `<div class="note">${pl.note}</div>` : ''}
+        ${pl.hover === 'gamma' ? SMITH_KEY : ''}
       </div>`).join('') + '<div class="card" id="controls" hidden></div>';
     for (const k of Object.keys(inputs)) delete inputs[k];
     level.plots.filter(pl => !pl.svg).forEach(pl => {

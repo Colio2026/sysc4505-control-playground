@@ -194,3 +194,6 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .sheetpick .sp-opt.wrong{border-color:var(--bad);opacity:.6}
 .sheetpick .sp-ref{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
 .sheetpick .sp-msg{font-size:13px;min-height:18px;margin-top:6px}
+.smithkey{font-size:13px;line-height:1.5;margin-top:8px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--a) 7%,var(--bg))}
+.smithkey ul{margin:4px 0 0;padding-left:18px}
+.smithkey li{margin:2px 0}
