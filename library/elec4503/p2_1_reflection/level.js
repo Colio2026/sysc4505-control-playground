@@ -131,10 +131,8 @@ export default {
     },
     {
       id: 'zC', title: '(c) Plot the load on the Smith chart', when: p => p.loads.length > 2,
-      do: p => r`<b>Do:</b><br>
-        1. Divide the load by the line, \(Z_0=${p.Z0}\ \Omega\). The real part divided by ${p.Z0} is \(r\); the j part divided by ${p.Z0} is \(x\). Type both.<br>
-        2. On the chart, find the circle labelled with your \(r\) (numbers on the horizontal line) and the arc labelled with your \(x\) (numbers round the rim). Click where they cross. Hover first: the readout under the chart shows \(z\) under your mouse.<br>
-        <b>Why:</b> the chart is labelled in \(r\) and \(x\) so you can find a load's \(\Gamma\) without calculating it. The point you click <i>is</i> \(\Gamma\): measure it from the centre in the next step.`,
+      do: p => r`1. \(r=R_L/Z_0=${p.loads[2][0]}/${p.Z0}\) and \(x=X_L/Z_0=${p.loads[2][1]}/${p.Z0}\): type them.<br>
+        2. Click where the \(r\) circle (numbers on the horizontal line) meets the \(x\) arc (numbers round the rim): that point is \(\Gamma_L\).`,
       formula: { sheet: 'tl.smith', near: ['tl.gammad', 'tl.zext', 'tl.dmax'] },
       fields: [F('zr', r`\(r=R_L/Z_0\)`, (p, A) => A.list[2].z[0]), F('zi', r`\(x=X_L/Z_0\)`, (p, A) => A.list[2].z[1]),
         Pt('pC', r`\(z_L\) on the chart`, 'smith', (p, A) => A.list[2].G, { tol: { r: 0.04 } })],

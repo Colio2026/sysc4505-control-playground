@@ -72,11 +72,8 @@ export default {
     },
     {
       id: 'rot', title: 'Rotate back to the load',
-      do: (p, A) => r`<b>Do:</b><br>
-        1. Put your finger where the dashed circle crosses the horizontal line on the <b>${p.kind === 'max' ? 'right' : 'left'}</b> (\(${p.kind === 'max' ? 0 : 180}^\circ\)). That is the measured ${one(p)}.<br>
-        2. Turn ${p.dnear} cm into degrees: \(\theta=180^\circ\times\dfrac{d}{\lambda/4}=180^\circ\times\dfrac{${p.dnear}}{${n(A.lam / 4)}}\).<br>
-        3. From there, go that many degrees <b>counter-clockwise</b> round the circle. Click that point (the antenna) and give its angle.<br>
-        <b>Why:</b> walking along the line turns \(\Gamma\) round the circle; going back toward the antenna turns it counter-clockwise. So the antenna is ${p.dnear} cm of turning away from the ${one(p)}.`,
+      do: (p, A) => r`1. Start at the measured ${one(p)}: the circle at \(r=${p.kind === 'max' ? r`S=${p.s}` : r`1/S=${nt(1 / p.s, 3)}`}\) on the horizontal line (\(${p.kind === 'max' ? 0 : 180}^\circ\)).<br>
+        2. Angle of \(\Gamma_L\) = \(${p.kind === 'max' ? 0 : 180}^\circ+180^\circ\times\dfrac{${p.dnear}}{${n(A.lam / 4)}}\) (counter-clockwise, toward the antenna). Click there.`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'tl.quarter'] },
       fields: [
         Pt('pL', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.05 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

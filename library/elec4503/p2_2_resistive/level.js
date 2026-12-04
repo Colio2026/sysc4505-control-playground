@@ -47,10 +47,8 @@ export default {
     },
     {
       id: 'max', title: 'Voltage maximum at the load',
-      do: r`<b>Do:</b><br>
-        1. Click where the dashed circle crosses the horizontal line on the <b>right</b>.<br>
-        2. Give \(R_L=S\,Z_0\).<br>
-        <b>Why:</b> a resistor sits on the horizontal line, at one of the two crossings. On the right, the reflected wave adds to the incoming one, so the voltage at the load is biggest. That is the "maximum at the load" case.`,
+      do: p => r`1. Click the circle at \(r=S=${p.s}\) on the horizontal line: a voltage maximum at the load.<br>
+        2. \(R_L=r\,Z_0=S\,Z_0\).`,
       formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.vswr', 'tl.gammad'] },
       fields: [
         Pt('pmax', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
@@ -63,10 +61,8 @@ export default {
     },
     {
       id: 'min', title: 'Voltage minimum at the load',
-      do: r`<b>Do:</b><br>
-        1. Click where the dashed circle crosses the horizontal line on the <b>left</b>.<br>
-        2. Give \(R_L=Z_0/S\).<br>
-        <b>Why:</b> on the left, the reflected wave cancels part of the incoming one, so the voltage at the load is smallest. That is the "minimum at the load" case.`,
+      do: p => r`1. Click the circle at \(r=1/S=${nt(1 / p.s, 3)}\) on the horizontal line: a voltage minimum at the load.<br>
+        2. \(R_L=r\,Z_0=Z_0/S\).`,
       formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.special', 'tl.vmax'] },
       fields: [
         Pt('pmin', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

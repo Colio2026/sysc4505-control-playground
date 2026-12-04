@@ -105,11 +105,8 @@ export default {
     },
     {
       id: 'rot', title: 'Back to the load on the chart',
-      do: (p, A) => r`<b>Do:</b><br>
-        1. Put your finger where the dashed circle crosses the horizontal line on the <b>left</b> (\(180^\circ\)). That is the measured minimum.<br>
-        2. Turn \(d_{\min}\) into degrees: \(\theta=180^\circ\times\dfrac{d_{\min}}{\lambda_g/4}=180^\circ\times\dfrac{${n(A.dmin)}}{${n(A.lg / 4)}}\).<br>
-        3. From there, go that many degrees <b>counter-clockwise</b> round the circle. Click that point (the load) and give its angle.<br>
-        <b>Why:</b> walking along the guide turns \(\Gamma\) round the circle; going back toward the load turns it counter-clockwise, so the load is \(d_{\min}\)'s worth of turning away from the minimum.`,
+      do: (p, A) => r`1. Start at the measured minimum: the circle at \(r=1/S=${nt(1 / A.s, 3)}\) on the horizontal line (\(180^\circ\)).<br>
+        2. Angle of \(\Gamma_L\) = \(180^\circ+180^\circ\times\dfrac{${n(A.dmin)}}{${n(A.lg / 4)}}\) (counter-clockwise, toward the load; subtract \(360^\circ\) if over \(180^\circ\)). Click there.`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'tl.zext'] },
       fields: [
         Pt('pL', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
