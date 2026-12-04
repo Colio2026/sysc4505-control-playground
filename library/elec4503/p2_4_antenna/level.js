@@ -72,7 +72,11 @@ export default {
     },
     {
       id: 'rot', title: 'Rotate back to the load',
-      do: p => r`On the chart, start at the voltage ${one(p)} (where the circle crosses the real axis on the ${p.kind === 'max' ? 'right' : 'left'}) and walk ${p.dnear} cm toward the load: counter-clockwise. Click \(\Gamma_L\) and give its angle.`,
+      do: (p, A) => r`<b>Do:</b><br>
+        1. Put your finger where the dashed circle crosses the horizontal line on the <b>${p.kind === 'max' ? 'right' : 'left'}</b> (\(${p.kind === 'max' ? 0 : 180}^\circ\)). That is the measured ${one(p)}.<br>
+        2. Turn ${p.dnear} cm into degrees: \(\theta=180^\circ\times\dfrac{d}{\lambda/4}=180^\circ\times\dfrac{${p.dnear}}{${n(A.lam / 4)}}\).<br>
+        3. From there, go that many degrees <b>counter-clockwise</b> round the circle. Click that point (the antenna) and give its angle.<br>
+        <b>Why:</b> walking along the line turns \(\Gamma\) round the circle; going back toward the antenna turns it counter-clockwise. So the antenna is ${p.dnear} cm of turning away from the ${one(p)}.`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'tl.quarter'] },
       fields: [
         Pt('pL', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.05 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

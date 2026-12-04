@@ -106,8 +106,10 @@ export default {
     },
     {
       id: 'rot', title: 'Rotate to the first maximum',
-      do: r`Why the right-hand crossing is the maximum: the voltage is \(V_0(1+\Gamma)\), and moving along the line only turns \(\Gamma\) round its circle. \(|1+\Gamma|\) is the distance from the chart's left edge to \(\Gamma\), largest at the circle's <b>right-hand crossing</b> of the axis (\(V_{\max}\)), smallest at the left one (\(V_{\min}\)).
-        Now go from \(\Gamma_L\) clockwise (toward the generator) round the circle to the right-hand crossing. Click it, and give the angle you turned through.`,
+      do: (p, A) => r`<b>Do:</b><br>
+        1. Click where the dashed circle crosses the horizontal line on the <b>right</b>.<br>
+        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b> (go past \(0^\circ\) if you have to).<br>
+        <b>Why:</b> at that point the reflected wave lines up with the incoming wave, so they add and the voltage is biggest (\(V_{\max}\)). Clockwise is the direction of walking from the load toward the generator.`,
       formula: { sheet: 'tl.smith', near: ['tl.gammad', 'tl.dmax', 'tl.quarter'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),

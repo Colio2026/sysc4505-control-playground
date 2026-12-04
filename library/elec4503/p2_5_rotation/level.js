@@ -63,8 +63,11 @@ export default {
     },
     {
       id: 'vmax', title: '(b) First voltage maximum',
-      do: r`The voltage is \(V_0(1+\Gamma)\): biggest where \(\Gamma\) points right (it adds to the 1), so \(V_{\max}\) is the circle's <b>right-hand crossing</b> of the axis.
-        Turn \(\Gamma_L\) clockwise round its circle to that crossing. Click it, give the angle you turned through and the distance from the load in cm.`,
+      do: (p, A) => r`<b>Do:</b><br>
+        1. Click where the dashed circle crosses the horizontal line on the <b>right</b>.<br>
+        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b>.<br>
+        3. Turn those degrees into cm: \(d=(\lambda/4)(\theta/180^\circ)\), with \(\lambda=c/f=${nt(A.lam, 4)}\) cm.<br>
+        <b>Why:</b> at that point the reflected wave lines up with the incoming wave, so they add and the voltage is biggest (\(V_{\max}\)).`,
       formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'c.lambda'] },
       fields: [
         Pt('pmax', 'first maximum', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
@@ -78,7 +81,11 @@ export default {
     },
     {
       id: 'vmin', title: '(b) First voltage minimum',
-      do: r`\(V_{\min}\) is where \(\Gamma\) points left (it subtracts from the 1): the circle's <b>left-hand crossing</b>. Turning clockwise from \(\Gamma_L\), click it and give the angle and the distance from the load (it may come before or after the maximum).`,
+      do: (p, A) => r`<b>Do:</b><br>
+        1. Click where the dashed circle crosses the horizontal line on the <b>left</b>.<br>
+        2. Count the degrees from your load (at \(${nt(A.ang, 4)}^\circ\)) to that point, turning <b>clockwise</b> (go past \(0^\circ\) if you have to).<br>
+        3. Turn those degrees into cm with the same formula.<br>
+        <b>Why:</b> at that point the reflected wave is opposite the incoming wave, so it cancels part of it and the voltage is smallest (\(V_{\min}\)).`,
       formula: { sheet: 'tl.dmax', near: ['tl.smith', 'tl.zext', 'tl.quarter'] },
       fields: [
         Pt('pmin', 'first minimum', 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
