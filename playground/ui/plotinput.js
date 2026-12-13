@@ -164,7 +164,7 @@ export function attachPlotInput(card, pl, api) {
       if (g > 1.001) return `|Γ| = ${fmt(g)}: outside the chart (passive loads have |Γ| ≤ 1)`;
       const den = (1 - x) ** 2 + y * y, zr = (1 - x * x - y * y) / den, zi = (2 * y) / den;
       const z0 = pl.z0 ? pl.z0(api.ctx()) : null;
-      return `Γ = ${fmt(g)} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}° · z = ${cplx(zr, zi)}${z0 ? ` · Z = ${cplx(zr * z0, zi * z0)} Ω` : ''} · VSWR = ${g < 0.9999 ? fmt((1 + g) / (1 - g)) : '∞'}`;
+      return `z = ${z2(zr, zi)} · Γ = ${fmt(g)} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}°${z0 ? ` · Z = ${cplx(zr * z0, zi * z0)} Ω` : ''} · VSWR = ${g < 0.9999 ? fmt((1 + g) / (1 - g)) : '∞'}`;
     }
     if (kind === 'polar') {
       const th = Math.atan2(x, y) * 180 / Math.PI, rr = Math.hypot(x, y);
@@ -224,7 +224,11 @@ export function attachPlotInput(card, pl, api) {
   // A point on the Smith chart is a reflection coefficient: say it as Γ (size and angle) and as z.
   function gammaText(x, y) {
     const den = (1 - x) ** 2 + y * y, zr = (1 - x * x - y * y) / den, zi = (2 * y) / den;
-    return `Γ = ${fmt(Math.hypot(x, y))} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}° · z = ${cplx(zr, zi)}`;
+    return `z = ${z2(zr, zi)} · Γ = ${fmt(Math.hypot(x, y))} ∠ ${fix(Math.atan2(y, x) * 180 / Math.PI, 1)}°`;
+  }
+  // z = r + jx to two decimals: the precision the chart's printed numbers can be read to.
+  function z2(zr, zi) {
+    return `${zr.toFixed(2)} ${zi < 0 ? '−' : '+'} j${Math.abs(zi).toFixed(2)}`;
   }
 
   function answerText(field, value) {

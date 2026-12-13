@@ -51,9 +51,10 @@ async function main() {
 
   await test('map shows both courses, every level, and the ELEC chapters', async () => {
     await open('/');
-    const want = (await Promise.all(['set1', 'elec4503'].map(async id => (await (await fetch(`/library/${id}/set.json`)).json()).levels.length))).reduce((a, b) => a + b, 0);
+    const sets = (await (await fetch('/library/index.json')).json()).sets;
+    const want = (await Promise.all(sets.map(async id => (await (await fetch(`/library/${id}/set.json`)).json()).levels.length))).reduce((a, b) => a + b, 0);
     expect($$('.lvl').length === want, `found ${$$('.lvl').length} level cards, want ${want}`);
-    expect($$('.course').length === 2, 'expected a block per course');
+    expect($$('.course').length === sets.length, `expected a block per set (${sets.length}), found ${$$('.course').length}`);
     expect(/WAVEGUIDES/i.test($$('.chapter-h').map(h => h.textContent).join(' ')), 'no chapter heading');
     expect(/PROBLEM 1\.2/.test($$('.lvl .day').map(d => d.textContent).join(' ')), 'ELEC cards should be labelled by problem number');
   });
@@ -62,19 +63,15 @@ async function main() {
     await open('/level/elec4503/p1_2?auto=0');
     click($('[data-act="sheet"]'));
     await until(() => $('.sheetpanel:not([hidden]) .sheet-line'), 'the sheet panel');
-    expect($$('.sheet-sec').length === 7, `found ${$$('.sheet-sec').length} sections`);
+    const want = (await import('/library/elec4503/sheet.js')).default.sections.length;
+    expect($$('.sheet-sec').length === want, `found ${$$('.sheet-sec').length} sections, the sheet has ${want}`);
     expect($$('.sheet-line.hl').length >= 1, 'Learn mode should mark the line the current step uses');
   });
 
-  await test('ELEC Exam: pick the right line from the sheet to unlock the boxes', async () => {
+  await test('ELEC Exam: questions only, no formula and no sheet picking', async () => {
     await open('/level/elec4503/p1_2?mode=exam&auto=0');
-    await until(() => $$('.step.cur .sp-opt').length >= 3, 'the sheet picker');
-    expect(!$('.step.cur .fields'), 'answer boxes are visible before the line is picked');
-    const wrong = $$('.step.cur .sp-opt').find(b => b.dataset.id !== 'wg.cutoffs');
-    click(wrong); await sleep(80);
-    expect(/Not that one/.test($('.step.cur .sp-msg').textContent), 'a wrong line was not refused');
-    click($$('.step.cur .sp-opt').find(b => b.dataset.id === 'wg.cutoffs'));
-    await until(() => $('.step.cur .fields'), 'the answer boxes after the right line');
+    await until(() => $('.step.cur .fields'), 'the answer boxes');
+    expect(!$('.step.cur .sp-opt') && !$('.step.cur .formula'), 'Exam mode shows a formula or a sheet picker');
     expect(!$$('.sheet-line.hl').length, 'Exam mode must not mark lines on the sheet');
   });
 
@@ -98,7 +95,7 @@ async function main() {
     expect(/minimum side/.test(feedback()), `the left crossing got "${feedback()}"`);
     sm.click(0.3, 0.3);                                    // off the circle: projected onto |Γ| = 0.4286 at 45°
     const chip = $('.step.cur .pickfld').textContent;
-    expect(/0\.30\d* \+ j0\.30/.test(chip), `the point was not projected onto the VSWR circle: "${chip}"`);
+    expect(/z = 1\.41 \+ j1\.05/.test(chip), `the point was not projected onto the VSWR circle (Γ = 0.4286∠45° is z = 1.41 + j1.05): "${chip}"`);
     sm.click(0.6, 0.02);
     await check();
     expect(/Voltage minimum at the load/.test(curTitle()), `still on "${curTitle()}" (${feedback()})`);
@@ -175,18 +172,12 @@ async function main() {
     expect($$('.step.done')[2].open, 'the working of a shown step should be open');
   });
 
-  await test('exam mode: formula tiles gate the answer boxes', async () => {
+  await test('exam mode: questions only, the answer boxes are open at once', async () => {
     await open('/level/set1/day05?mode=exam');
-    await until(() => $('.step.cur .tile'), 'the tile bank');
-    expect(!$('.step.cur .fields'), 'answer boxes are visible before the formula is built');
-    expect(/Hidden in Exam mode/.test($('.step.locked h3').textContent), 'later step titles are not hidden');
-    // Step 1 has two blanks. Click tiles until the boxes appear; wrong tiles go back to the bank.
-    for (let n = 0; n < 60 && !$('.step.cur .fields'); n++) {
-      const free = $$('.step.cur .tile:not(.used)');
-      click(free[n % free.length]);
-      await sleep(520);
-    }
-    expect($('.step.cur .fields'), 'the answer boxes never unlocked');
+    await until(() => $('.step.cur .fields'), 'the answer boxes');
+    expect(!$('.step.cur .tile') && !$('.step.cur .formula'), 'Exam mode shows a formula or formula tiles');
+    expect(!$('.step.cur [data-act="hint"]') && !$('.step.cur [data-act="show"]'), 'Exam mode offers Hint or Show me');
+    expect(!/Hidden/.test($('.step.locked h3').textContent), 'Exam mode should show the same step titles as Learn');
     type($('.step.cur input'), '1');
     click($('.step.cur [data-act="check"]'));
     await sleep(700);

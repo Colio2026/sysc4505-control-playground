@@ -1,6 +1,6 @@
 // Day 2: simulation diagram -> state model -> transfer function -> step response by partial fractions.
 import {
-  F, Grid, n, nt, dg, pick, roots, sim, polyTex, fac, range,
+  F, Grid, W, n, nt, dg, pick, roots, sim, polyTex, fac, range,
   frame, text, note, mark, css, timePlot, line,
 } from '../../../playground/kit.js';
 
@@ -70,7 +70,17 @@ export default {
         { when: (v, p) => v.c1 === -p.a1 && v.c2 === -p.a0 && p.a0 !== p.a1, say: 'Check which signal each feedback gain taps: the top path takes x₁, the bottom path takes x₂.' },
       ],
       hints: ['Follow each arrow into the summing junction: what signal is it carrying, through what gain, with what sign?', p => r`Top path: \(-${p.a0}x_1\). Bottom path: \(-${p.a1}x_2\). Forward: \(+${p.b0}e\).`],
-      working: p => r`\[\dot x_1=x_2,\qquad\dot x_2=-${p.a0}x_1-${p.a1}x_2+${p.b0}e,\qquad y=x_1\]`,
+      working: p => W({
+        given: r`front gain ${p.b0}; feedback ${p.a0} on \(x_1\) (top) and ${p.a1} on \(x_2\) (bottom), both into the junction with \(-\)`,
+        need: r`\(c_1, c_2, c_3\) in \(\dot x_2=c_1x_1+c_2x_2+c_3e\)`,
+        formulas: [r`integrator input \(=\) derivative of its output`, r`junction output \(=\) signed sum of its inputs`],
+        work: [
+          r`first integrator: input \(x_2\), so \(\dot x_1=x_2\)`,
+          r`top path: \(-${p.a0}x_1\); bottom path: \(-${p.a1}x_2\); forward: \(+${p.b0}e\)`,
+          r`\(\dot x_2=-${p.a0}x_1-${p.a1}x_2+${p.b0}e\), \(\ y=x_1\)`,
+        ],
+        therefore: r`\(c_1=-${p.a0}\), \(c_2=-${p.a1}\), \(c_3=${p.b0}\).`,
+      }),
     },
     {
       id: 'mats', title: '(a) Matrix form',
@@ -83,7 +93,17 @@ export default {
         Grid(r`\(C=\)`, 2, [F('C1', '', () => 1), F('C2', '', () => 0)], { matrix: true, short: 'C' }),
       ],
       hints: [r`First row of \(A\) comes from \(\dot x_1=0\cdot x_1+1\cdot x_2\).`, r`\(y=x_1\) means \(C=[1\ \ 0]\).`],
-      working: p => r`\[A=\begin{bmatrix}0&1\\-${p.a0}&-${p.a1}\end{bmatrix},\quad B=\begin{bmatrix}0\\${p.b0}\end{bmatrix},\quad C=\begin{bmatrix}1&0\end{bmatrix}\]`,
+      working: p => W({
+        given: r`\(\dot x_1=x_2\), \(\ \dot x_2=-${p.a0}x_1-${p.a1}x_2+${p.b0}e\), \(\ y=x_1\)`,
+        need: r`\(A\), \(B\), \(C\) in \(\dot{\mathbf x}=A\mathbf x+Be\), \(y=C\mathbf x\)`,
+        formulas: r`row \(i\) of \(A\): coefficients of \(x_1,x_2\) in \(\dot x_i\); \(B\): coefficient of \(e\); \(C\): picks \(y\)`,
+        work: [
+          r`row 1: \(\dot x_1=0\cdot x_1+1\cdot x_2+0\cdot e\)`,
+          r`row 2: \(\dot x_2=-${p.a0}x_1-${p.a1}x_2+${p.b0}e\)`,
+          r`output: \(y=1\cdot x_1+0\cdot x_2\)`,
+        ],
+        therefore: r`\(A=\begin{bmatrix}0&1\\-${p.a0}&-${p.a1}\end{bmatrix}\), \(B=\begin{bmatrix}0\\${p.b0}\end{bmatrix}\), \(C=\begin{bmatrix}1&0\end{bmatrix}\).`,
+      }),
     },
     {
       id: 'H', title: '(b) Transfer function',
@@ -99,7 +119,18 @@ export default {
         Grid('denominator', 3, [{ given: '1' }, F('h1', '', p => p.a1), F('h0', '', p => p.a0)], { heads: ['s²', 's¹', 's⁰'], short: 'den' }),
       ],
       hints: [p => r`Inner loop: an integrator with feedback ${p.a1} is \(\dfrac{1}{s+${p.a1}}\).`, 'The front gain multiplies the whole thing.'],
-      working: (p, A) => r`\[H(s)=\frac{${p.b0}}{${polyTex(A.den)}}\]`,
+      working: (p, A) => W({
+        given: r`front gain ${p.b0}, two integrators, feedback ${p.a1} on \(x_2\) and ${p.a0} on \(x_1\)`,
+        need: r`\(H(s)=Y(s)/E(s)\)`,
+        formulas: [r`loop: \(\dfrac{G}{1+GH}\); series blocks multiply`, r`check: denominator \(=\det(sI-A)\)`],
+        work: [
+          r`inner loop: \(\dfrac{1/s}{1+${p.a1}/s}=\dfrac{1}{s+${p.a1}}\)`,
+          r`times \(\dfrac1s\): \(\dfrac{1}{s(s+${p.a1})}\)`,
+          r`outer loop: \(\dfrac{1}{s(s+${p.a1})+${p.a0}}=\dfrac{1}{${polyTex(A.den)}}\)`,
+          r`front gain: \(H(s)=\dfrac{${p.b0}}{${polyTex(A.den)}}\)`,
+        ],
+        therefore: r`\(H(s)=\dfrac{${p.b0}}{${polyTex(A.den)}}\): numerator ${p.b0}, denominator coefficients 1, ${p.a1}, ${p.a0}.`,
+      }),
       draws: 'The step response is ready to be built.',
     },
     {
@@ -110,7 +141,16 @@ export default {
       unordered: [['p1', 'p2']],
       mistakes: [{ when: (v, p, A) => Math.abs(v.p1 + A.p1) < 1e-6 || Math.abs(v.p1 + A.p2) < 1e-6, say: r`A factor \((s+a)\) is zero at \(s=-a\). The poles are negative.` }],
       hints: [p => r`Two numbers that multiply to ${p.a0} and add to ${p.a1}.`],
-      working: (p, A) => r`\[${polyTex(A.den)}=${fac(-A.p1)}${fac(-A.p2)}\ \Rightarrow\ s=${n(A.p1)},\ ${n(A.p2)}\]`,
+      working: (p, A) => W({
+        given: r`denominator \(${polyTex(A.den)}\)`,
+        need: r`the two poles of \(H(s)\)`,
+        formulas: r`\(s^2+(q_1+q_2)s+q_1q_2=(s+q_1)(s+q_2)\), zero at \(s=-q_1,-q_2\)`,
+        work: [
+          r`product: \(${n(-A.p1)}\cdot${n(-A.p2)}=${p.a0}\); sum: \(${n(-A.p1)}+${n(-A.p2)}=${p.a1}\)`,
+          r`\(${polyTex(A.den)}=${fac(-A.p1)}${fac(-A.p2)}\)`,
+        ],
+        therefore: r`The poles are \(s=${n(A.p1)}\) and \(s=${n(A.p2)}\).`,
+      }),
       draws: 'The poles are on the s-plane.', pulse: ['sp'],
     },
     {
@@ -121,7 +161,17 @@ export default {
       fields: [F('rA', r`\(A\)`, (p, A) => A.rA), F('rB', r`\(B\)`, (p, A) => A.rB), F('rC', r`\(C\)`, (p, A) => A.rC)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.rB - A.rC) < 1e-6 && Math.abs(v.rC - A.rB) < 1e-6 && A.rB !== A.rC, say: 'B and C are swapped: match each residue to the factor written under it.' }],
       hints: [(p, A) => r`\(A\): cover \(s\), put \(s=0\): \(\dfrac{${p.b0}}{(${n(-A.p1)})(${n(-A.p2)})}\).`, (p, A) => r`\(B\): cover \(${fac(-A.p1)}\), put \(s=${n(A.p1)}\): \(\dfrac{${p.b0}}{(${n(A.p1)})(${n(A.p1 - A.p2)})}\).`],
-      working: (p, A) => r`\[A=\frac{${p.b0}}{(${n(-A.p1)})(${n(-A.p2)})}=${n(A.rA)},\quad B=\frac{${p.b0}}{(${n(A.p1)})(${n(A.p1 - A.p2)})}=${n(A.rB)},\quad C=\frac{${p.b0}}{(${n(A.p2)})(${n(A.p2 - A.p1)})}=${n(A.rC)}\]`,
+      working: (p, A) => W({
+        given: r`\(Y(s)=\dfrac{${p.b0}}{s${fac(-A.p1)}${fac(-A.p2)}}\), poles \(0\), \(${n(A.p1)}\), \(${n(A.p2)}\)`,
+        need: r`the residues \(A\), \(B\), \(C\)`,
+        formulas: r`cover-up: residue at \(p_i\) \(=\big[(s-p_i)Y(s)\big]_{s=p_i}\)`,
+        work: [
+          r`\(A=\dfrac{${p.b0}}{(${n(-A.p1)})(${n(-A.p2)})}=\dfrac{${p.b0}}{${n(A.p1 * A.p2)}}=${n(A.rA)}\)`,
+          r`\(B=\dfrac{${p.b0}}{(${n(A.p1)})(${n(A.p1 - A.p2)})}=\dfrac{${p.b0}}{${n(A.p1 * (A.p1 - A.p2))}}=${n(A.rB)}\)`,
+          r`\(C=\dfrac{${p.b0}}{(${n(A.p2)})(${n(A.p2 - A.p1)})}=\dfrac{${p.b0}}{${n(A.p2 * (A.p2 - A.p1))}}=${n(A.rC)}\)`,
+        ],
+        therefore: r`\(A=${n(A.rA)}\), \(B=${n(A.rB)}\), \(C=${n(A.rC)}\).`,
+      }),
       draws: 'Each residue draws its own term of y(t).', pulse: ['time'],
     },
     {
@@ -134,8 +184,16 @@ export default {
       ],
       fields: [F('y0', r`\(y(0)\)`, () => 0), F('yinf', r`\(y(\infty)\)`, (p, A) => A.yinf)],
       hints: [r`At \(t=0\) every exponential is 1, so \(y(0)=A+B+C\).`, r`As \(t\to\infty\) the exponentials die and only \(A\) is left. It must equal \(H(0)\).`],
-      working: (p, A) => r`\[y(0)=${n(A.rA)}${A.rB < 0 ? '' : '+'}${n(A.rB)}${A.rC < 0 ? '' : '+'}${n(A.rC)}=0,\qquad y(\infty)=${n(A.rA)}=H(0)=\frac{${p.b0}}{${p.a0}}\]
-        The output cannot jump at \(t=0\) (two integrators stand between input and output), so the residues must sum to zero. If they do not, one of them is wrong.`,
+      working: (p, A) => W({
+        given: r`\(y(t)=${n(A.rA)}${A.rB < 0 ? '' : '+'}${n(A.rB)}e^{${n(A.p1)}t}${A.rC < 0 ? '' : '+'}${n(A.rC)}e^{${n(A.p2)}t}\)`,
+        need: r`\(y(0)\) and \(y(\infty)\)`,
+        formulas: [r`\(e^{0}=1\); \(e^{-at}\to0\) as \(t\to\infty\) for \(a>0\)`, r`check: \(y(\infty)=H(0)\)`],
+        work: [
+          r`\(y(0)=${n(A.rA)}${A.rB < 0 ? '' : '+'}${n(A.rB)}${A.rC < 0 ? '' : '+'}${n(A.rC)}=${n(A.rA + A.rB + A.rC)}\)`,
+          r`\(y(\infty)=${n(A.rA)}\); \(H(0)=\dfrac{${p.b0}}{${p.a0}}=${n(A.yinf)}\) ✓`,
+        ],
+        therefore: r`\(y(0)=0\) (two integrators: the output cannot jump) and \(y(\infty)=${n(A.yinf)}\), so the residues check out.`,
+      }),
       draws: 'The terms are added into y(t).', pulse: ['time'],
     },
   ],

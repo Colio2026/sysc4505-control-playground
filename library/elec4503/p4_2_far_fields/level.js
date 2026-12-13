@@ -1,10 +1,11 @@
 // ELEC 4503 practice 4.2: far-zone H from E = cos(2 theta) / r, the radiated power, and the fraction in a belt.
-import { F, Choice, n, nt, pick, rf, css } from '../../../playground/kit.js';
+import { F, W, Choice, n, nt, pick, rf, css } from '../../../playground/kit.js';
 import { patternPlot } from '../common.js';
-import { FH, FU, FPRAD, areaPlot } from '../radiation.js';
+import { FH, FPAVE, FPRAD, FTRIG, Q, USUB, POWER, areaPlot } from '../radiation.js';
 
 const r = String.raw;
 const ETA = rf.ETA0;
+const cf = x => (x === 1 ? '' : x);              // a coefficient of 1 is not written
 // integral of cos^2(2 theta) sin(theta) from theta1 to theta2, via u = cos(theta): (2u^2 - 1)^2 = 4u^4 - 4u^2 + 1
 const prim = u => (4 * u ** 5) / 5 - (4 * u ** 3) / 3 + u;
 const part = (t1, t2) => prim(Math.cos((t1 * Math.PI) / 180)) - prim(Math.cos((t2 * Math.PI) / 180));
@@ -48,18 +49,46 @@ export default {
       formula: FH(),
       fields: [F('H0', r`\(H_0\)`, (p, A) => A.H0, { unit: 'A' }), Choice('hdir', 'direction', ['a_φ', 'a_θ', 'a_r'], () => 0)],
       mistakes: [{ when: (v, p) => Math.abs(v.H0 - p.E0 * ETA) < 1, say: r`Divide by \(\eta\), do not multiply.` }],
-      hints: [p => r`\(H_0=${p.E0}/(120\pi)\); \(\hat{\mathbf{a}}_r\times\hat{\mathbf{a}}_\theta=\hat{\mathbf{a}}_\phi\).`],
-      working: (p, A) => r`\[\mathbf{H}=\frac{${p.E0}\cos2\theta}{120\pi\,r}\hat{\mathbf{a}}_\phi=\frac{${n(A.H0)}\cos2\theta}{r}\hat{\mathbf{a}}_\phi\]`,
+      hints: [r`Use \(\mathbf{H}_s=\hat{\mathbf{a}}_r\times\mathbf{E}_s/\eta\): divide by \(\eta\), and work out \(\hat{\mathbf{a}}_r\times\hat{\mathbf{a}}_\theta\).`],
+      working: (p, A) => W({
+        given: r`\(\mathbf E=\dfrac{${cf(p.E0)}\cos2\theta}{r}\hat{\mathbf a}_\theta\) V/m, \(\eta=120\pi\ \Omega\)`,
+        need: r`\(H_0\) in \(H=H_0\cos2\theta/r\), and the direction of \(\mathbf H\)`,
+        formulas: Q.h,
+        work: [r`\(\mathbf{H}_s=\dfrac{1}{120\pi}\cdot\dfrac{${cf(p.E0)}\cos2\theta}{r}\,(\hat{\mathbf a}_r\times\hat{\mathbf a}_\theta)\)`,
+          r`\(\hat{\mathbf a}_r\times\hat{\mathbf a}_\theta=\hat{\mathbf a}_\phi\) (right-handed \(r,\theta,\phi\))`,
+          r`\(H_0=\dfrac{${p.E0}}{120\pi}=\dfrac{${p.E0}}{${n(120 * Math.PI)}}=${n(A.H0)}\) A`],
+        therefore: r`\(\mathbf H=\dfrac{${n(A.H0)}\cos2\theta}{r}\hat{\mathbf a}_\phi\) A/m.`,
+      }),
       draws: 'The pattern is drawn.', pulse: ['cut'],
     },
     {
       id: 'int', title: '(b) The θ integral',
-      do: r`\(U=\dfrac{E_0^2\cos^22\theta}{2\eta}\). Evaluate \(\int_0^\pi\cos^22\theta\,\sin\theta\,d\theta\).`,
-      formula: [FU(), FPRAD()],
-      derivation: r`\(U=r^2|E|^2/(2\eta)\), then integrate \(U\sin\theta\) over \(\theta\) and \(\phi\).`,
-      fields: [F('int', r`\(\int_0^\pi\cos^22\theta\sin\theta\,d\theta\)`, (p, A) => A.int)],
-      hints: [r`\(u=\cos\theta\), \(\cos2\theta=2u^2-1\): \(\int_{-1}^{1}(2u^2-1)^2\,du=\int_{-1}^1(4u^4-4u^2+1)\,du\).`],
-      working: () => r`\[\left[\frac{4u^5}{5}-\frac{4u^3}{3}+u\right]_{-1}^{1}=2\left(\frac45-\frac43+1\right)=\frac{14}{15}\]`,
+      do: r`Set up \(P_{\text{rad}}\) for this antenna and evaluate its \(\theta\) integral.`,
+      formula: [FPRAD(), FPAVE(), FTRIG()],
+      derivation: r`\(\mathcal{P}_{\text{ave}}=|E_s|^2/(2\eta)\) is the power per m² through the sphere; \(r^2\sin\theta\,d\theta\,d\phi\) is the area of a patch of it. Summing over every patch gives \(P_{\text{rad}}\).`,
+      fields: [F('int', r`\(\theta\) integral`, (p, A) => A.int)],
+      hints: [r`Put \(|E_s|^2/(2\eta)\) into \(P_{\text{rad}}\) and keep the \(\theta\) part with its \(\sin\theta\). Write \(\cos2\theta\) in \(\cos\theta\) (the sheet's \(\cos A\cos B\) with \(A=B=\theta\)), then put \(u=\cos\theta\).`],
+      working: p => W({
+        given: r`\(\mathbf E=\dfrac{${cf(p.E0)}\cos2\theta}{r}\hat{\mathbf a}_\theta\) V/m, \(\eta=120\pi\ \Omega\)`,
+        need: r`the \(\theta\) integral in \(P_{\text{rad}}\)`,
+        formulas: [Q.prad, Q.pave, Q.trig],
+        work: [r`\(|E_s|^2=\left(\dfrac{${cf(p.E0)}\cos2\theta}{r}\right)^2=\dfrac{${cf(p.E0 * p.E0)}\cos^22\theta}{r^2}\)`,
+          r`\(\mathcal{P}_{\text{ave}}r^2=\dfrac{|E_s|^2r^2}{2\eta}=\dfrac{${cf(p.E0 * p.E0)}\cos^22\theta}{2\eta}\) (no \(\phi\), no \(r\))`,
+          r`\(P_{\text{rad}}=\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}\dfrac{${cf(p.E0 * p.E0)}\cos^22\theta}{2\eta}\sin\theta\,d\theta\,d\phi\)`,
+          r`\(=\dfrac{${p.E0 * p.E0}}{2\eta}\displaystyle\int_0^{2\pi}d\phi\int_0^{\pi}\cos^22\theta\sin\theta\,d\theta\)`,
+          r`so the \(\theta\) integral is \(\displaystyle\int_0^{\pi}\cos^22\theta\sin\theta\,d\theta\)`,
+          r`sheet identity with \(A=B=\theta\): \(\cos^2\theta=\tfrac12[\cos0+\cos2\theta]=\tfrac12(1+\cos2\theta)\)`,
+          r`so \(\cos2\theta=2\cos^2\theta-1\)`,
+          USUB,
+          r`then \(\cos2\theta=2u^2-1\), and \((2u^2-1)^2=4u^4-4u^2+1\)`,
+          r`\(\displaystyle\int_0^{\pi}\cos^22\theta\sin\theta\,d\theta=\int_{1}^{-1}(2u^2-1)^2(-du)\)`,
+          r`\(=\displaystyle\int_{-1}^{1}(4u^4-4u^2+1)\,du\)`,
+          POWER,
+          r`\(\displaystyle\int_{-1}^{1}(4u^4-4u^2+1)\,du=\left[\dfrac{4u^5}{5}-\dfrac{4u^3}{3}+u\right]_{-1}^{1}\)`,
+          r`\(=\left(\dfrac45-\dfrac43+1\right)-\left(-\dfrac45+\dfrac43-1\right)\)`,
+          r`\(=\dfrac{7}{15}+\dfrac{7}{15}=\dfrac{14}{15}\)`],
+        therefore: r`the \(\theta\) integral is \(14/15=0.9333\).`,
+      }),
       draws: 'The integrand and its area are drawn.', pulse: ['area'],
     },
     {
@@ -68,8 +97,19 @@ export default {
       formula: FPRAD(),
       fields: [F('pradmW', r`\(P_{\text{rad}}\)`, (p, A) => A.pradmW, { unit: 'mW' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.pradmW - A.prad) < 0.02 * A.prad, say: 'In mW: multiply the watts by 1000.' }],
-      hints: [(p, A) => r`\(2\pi\cdot\dfrac{${p.E0 * p.E0}}{240\pi}\cdot\dfrac{14}{15}\) W.`],
-      working: (p, A) => r`\[P_{\text{rad}}=2\pi\cdot\frac{${p.E0 * p.E0}}{240\pi}\cdot\frac{14}{15}=${n(A.prad)}\ \text{W}=${n(A.pradmW)}\ \text{mW}\]`,
+      hints: [r`The \(\phi\) integral has nothing in it but \(d\phi\). Multiply it, \(E_0^2/(2\eta)\) and the \(\theta\) integral, then convert to mW.`],
+      working: (p, A) => W({
+        given: r`\(E_0=${p.E0}\) V, \(\eta=120\pi\ \Omega\); \(\theta\) integral \(=14/15\) (step before)`,
+        need: r`\(P_{\text{rad}}\) in mW`,
+        formulas: [Q.prad,
+          r`with \(\mathcal{P}_{\text{ave}}r^2=\dfrac{E_0^2\cos^22\theta}{2\eta}\): \(\ P_{\text{rad}}=\dfrac{E_0^2}{2\eta}\displaystyle\int_0^{2\pi}d\phi\int_0^{\pi}\cos^22\theta\sin\theta\,d\theta\)`],
+        work: [r`\(\displaystyle\int_0^{2\pi}d\phi=2\pi\)`,
+          r`\(\dfrac{E_0^2}{2\eta}=\dfrac{${p.E0 * p.E0}}{2(120\pi)}=${n((p.E0 * p.E0) / (2 * ETA))}\) W/sr`,
+          r`\(P_{\text{rad}}=(${n((p.E0 * p.E0) / (2 * ETA))})(2\pi)\left(\dfrac{14}{15}\right)\)`,
+          r`\(=(${n((p.E0 * p.E0) / (2 * ETA))})(${n(2 * Math.PI)})(${n(14 / 15)})=${n(A.prad)}\) W`,
+          r`\(${n(A.prad)}\) W \(\times1000=${n(A.pradmW)}\) mW`],
+        therefore: r`\(P_{\text{rad}}=${n(A.pradmW)}\) mW.`,
+      }),
     },
     {
       id: 'belt', title: '(c) Power in the belt',
@@ -77,8 +117,26 @@ export default {
       formula: FPRAD(),
       fields: [F('belt', 'fraction', (p, A) => A.belt)],
       mistakes: [{ when: (v, p) => Math.abs(v.belt - (p.t2 - p.t1) / 180) < 0.01, say: r`Power is not spread evenly in \(\theta\): integrate \(\cos^22\theta\sin\theta\) over the belt and divide by the total.` }],
-      hints: [p => r`Same antiderivative, limits \(u=\cos${p.t2}^\circ\) to \(\cos${p.t1}^\circ\); divide by 14/15.`],
-      working: (p, A) => r`\[\frac{\int_{${p.t1}^\circ}^{${p.t2}^\circ}}{\int_0^{180^\circ}}=\frac{${n(A.beltInt)}}{${n(A.int)}}=${n(A.belt)}\]`,
+      hints: [r`The power in the belt is the same \(P_{\text{rad}}\) integral with \(\theta\) only across the belt. Divide it by the total: the constants cancel. Same antiderivative in \(u=\cos\theta\), new limits.`],
+      working: (p, A) => {
+        const u1 = Math.cos((p.t1 * Math.PI) / 180), u2 = Math.cos((p.t2 * Math.PI) / 180);
+        return W({
+          given: r`the belt \(${p.t1}^\circ\lt\theta\lt${p.t2}^\circ\); the full \(\theta\) integral \(=14/15=${n(A.int)}\)`,
+          need: r`the fraction of \(P_{\text{rad}}\) in the belt`,
+          formulas: Q.prad,
+          work: [r`the belt's power: the same integral with \(\theta\) from \(${p.t1}^\circ\) to \(${p.t2}^\circ\)`,
+            r`\(P_{\text{belt}}=\dfrac{E_0^2}{2\eta}\displaystyle\int_0^{2\pi}d\phi\int_{${p.t1}^\circ}^{${p.t2}^\circ}\cos^22\theta\sin\theta\,d\theta\)`,
+            r`\(\dfrac{P_{\text{belt}}}{P_{\text{rad}}}\): \(\dfrac{E_0^2}{2\eta}\) and \(2\pi\) cancel, leaving the ratio of the \(\theta\) integrals`,
+            r`substitute \(u=\cos\theta\) as before, \(du=-\sin\theta\,d\theta\); new limits:`,
+            r`\(\theta=${p.t1}^\circ\to u=\cos${p.t1}^\circ=${n(u1, 3)}\), \(\ \theta=${p.t2}^\circ\to u=\cos${p.t2}^\circ=${n(u2, 3)}\)`,
+            r`antiderivative (step before): \(F(u)=\dfrac{4u^5}{5}-\dfrac{4u^3}{3}+u\)`,
+            r`belt integral \(=\displaystyle\int_{${n(u1, 3)}}^{${n(u2, 3)}}(4u^4-4u^2+1)(-du)\)`,
+            r`\(=\displaystyle\int_{${n(u2, 3)}}^{${n(u1, 3)}}(4u^4-4u^2+1)\,du=F(${n(u1, 3)})-F(${n(u2, 3)})\)`,
+            r`\(=${n(prim(u1))}-(${n(prim(u2))})=${n(A.beltInt)}\)`,
+            r`fraction \(=\dfrac{${n(A.beltInt)}}{${n(A.int)}}=${n(A.belt)}\)`],
+          therefore: r`\(${n(100 * A.belt, 3)}\,\%\) of the power goes out through the belt.`,
+        });
+      },
       draws: 'The belt is shaded.', pulse: ['area', 'cut'],
     },
   ],

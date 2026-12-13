@@ -1,0 +1,7 @@
+{
+  "_comment": "Assignments set, Bode and lag levels (library/asg a4q4, a5q1, a5q2, a5q3). The professor's solutions are not available. a5q3: the owner's own hand solution (straight-line magnitudes, Prof. Schwartz's lag steps notes p.72-75: K 80, crossover 8.94, PM 24.1, wc 2.8, 17.1 dB, alpha 0.14, zero 0.28, pole 0.039 (0.0392), T 25.5, aT 3.57, lag -4.9 deg, PM 50.1). a5q2 (Ogata B-7-24): true-curve margins computed by hand and checked by a dense sweep. a4q4 (Ogata B-7-32): Prof. Schwartz's lead steps (notes p.62-65) on the straight lines with a 12 degree allowance, checked on the true compensated curves. a5q1 (Ogata A-6-15): lag zero -0.05 as in Ogata, pole z/beta, Kc from the magnitude condition at s1 = -2 + j sqrt(6) (Ogata rounds it to 1).",
+  "asg/a5q3": { "K": 80, "wgc": 8.944, "pm": 24.1, "target": -125, "wc": 2.8, "magWc": 17.1, "alpha": 0.14, "z": 0.28, "pl": 0.0392, "T": 25.5, "aT": 3.57, "lagWc": -4.9, "pmC": 50.1 },
+  "asg/a5q2": { "Kb": 2.5, "lowDb": 7.96, "wgc": 1.423, "pm": 27.0, "wpc": 3.162, "gm": 12.87 },
+  "asg/a4q4": { "K": 4, "wgc": 2, "pm": 15.26, "phim": 41.74, "alpha": 0.2006, "dbm": -6.977, "wm": 2.988, "T": 0.7471, "aT": 0.1499, "wgcC": 2.777, "pmC": 45.96, "wpcC": 7.823, "gmC": 14.13 },
+  "asg/a5q1": { "zeta": 0.6325, "wn": 3.162, "KvOld": 2.5, "beta": 20, "pl": 0.0025, "lagAng": -0.6737, "Kc": 1.0095, "KvNew": 50.48, "re": -1.9758, "im": 2.4495, "third": -0.05097 }
+}

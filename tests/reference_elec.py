@@ -377,7 +377,104 @@ def p4_3(N=50):
     return {"pk": float(pk), "rk": float(rk), "R": float(rk) * (2 * math.pi / N) ** 2}
 
 
+# Chapter 5: links. Route: the receiving antenna is an aperture A_e = G lambda^2 / (4 pi) collecting the power density
+# P_t G / (4 pi r^2) (Friis is never used directly), and dB values are converted with numpy's log10 on the linear result.
+def _ae(G, f):
+    lam = C0 / f
+    return G * lam ** 2 / (4 * math.pi)
+
+
+def _density(Pt, G, r):
+    return Pt * G / (4 * math.pi * r ** 2)
+
+
+def p5_3(Gt=25, Gr=20, r=42e3, f=3e9, Pr=3e-6):
+    per_watt = _density(1.0, 10 ** (Gt / 10), r) * _ae(10 ** (Gr / 10), f)   # received W per transmitted W
+    return {"PtkW": Pr / per_watt / 1000}
+
+
+def p5_8(f=4e9, GdB=30, Pt=80e3, r=10e3, sigma=12):
+    return {"Pc": sigma * _density(Pt, 10 ** (GdB / 10), r)}
+
+
+def _echo(Pt, G_t, G_r_ae, sigma, r1, r2):
+    """Radar return, as a chain of physical steps: density at the target, power it captures, density back, aperture."""
+    return _density(Pt, G_t, r1) * sigma / (4 * math.pi * r2 ** 2) * G_r_ae
+
+
+def p5_1(rad=1.8, Pt=60e3, f=6000e6, Pmin=0.26e-3, sigma=5, eff=0.7):
+    lam = C0 / f
+    Ae = eff * math.pi * rad ** 2
+    G = 4 * math.pi * Ae / lam ** 2
+    Rmax = _bisect(lambda r: _echo(Pt, G, Ae, sigma, r, r) - Pmin, 1.0, 1e7)
+    return {"Ae": Ae, "G": G, "GdB": 10 * np.log10(G), "Rmax": Rmax, "Rnmi": Rmax / 1852, "dens": _density(Pt, G, Rmax / 2)}
+
+
+def p5_2(Pt=0.12, f=200e6, GtdB=15, Pr=4e-9, miles=238857):
+    r = miles * 1609
+    per_unit_gain = _density(Pt, 10 ** (GtdB / 10), r) * _ae(1.0, f)
+    Gr = Pr / per_unit_gain
+    return {"r": r, "Gr": Gr, "GrdB": 10 * np.log10(Gr)}
+
+
+def p5_4(Pt=320, GtdB=40, f=15e9, GrdB=32, r=24567e3):
+    Pr = _density(Pt, 10 ** (GtdB / 10), r) * _ae(10 ** (GrdB / 10), f)
+    return {"PrpW": Pr * 1e12, "PrdBm": 10 * np.log10(Pr / 1e-3)}
+
+
+def p5_5(GdB=25, r=450, Pr=4e-3, f=600e6):
+    G = 10 ** (GdB / 10)
+    return {"Pt": Pr / (_density(1.0, G, r) * _ae(G, f))}
+
+
+def p5_6(d=12, f=5e9, ratio_dB=-30):
+    G = _bisect(lambda G: _density(1.0, G, d) * _ae(G, f) - 10 ** (ratio_dB / 10), 1.0, 1e6)
+    return {"G": G, "GdB": 10 * np.log10(G)}
+
+
+def p5_7(G=3500, f=1500e6, Pt=200e3, r=120e3, sigma=8):
+    eta = _eta()
+    Ei = math.sqrt(2 * eta * _density(Pt, G, r))
+    Es = Ei * math.sqrt(sigma / (4 * math.pi)) / r          # the scattered field falls as 1/r from the target
+    Ae = _ae(G, f)
+    Pc = sigma * Ei ** 2 / (2 * eta)
+    return {"Ei": Ei, "EsuV": Es * 1e6, "PcmW": Pc * 1e3, "PrpW": Ae * Es ** 2 / (2 * eta) * 1e12, "Ae": Ae}
+
+
+def p5_9(f=6e9, GdB=40, sigma=0.8, r=250, Pr=2e-6):
+    G = 10 ** (GdB / 10)
+    return {"Pt": _bisect(lambda Pt: _echo(Pt, G, _ae(G, f), sigma, r, r) - Pr, 1e-6, 1e9)}
+
+
+def p5_10(base=4e3, up=3e3, sigma=2.4, f=5e9, GtdB=36, GrdB=20, Pr=8e-12):
+    r2 = math.hypot(base, up)
+    Gt, Gr = 10 ** (GtdB / 10), 10 ** (GrdB / 10)
+    Pt = _bisect(lambda P: _echo(P, Gt, _ae(Gr, f), sigma, up, r2) - Pr, 1e-6, 1e9)
+    return {"PtkW": Pt / 1000}
+
+
+def p5_11(f=1800e6, h1=8.33, d=1e3):
+    # Exact path lengths of the direct and the ground-reflected ray, Gamma = -1: |1 - e^{-jk(R2 - R1)}|, first maximum in h2.
+    k = 2 * math.pi * f / C0
+    h = np.linspace(0.01, 12, 240001)
+    dR = np.sqrt(d ** 2 + (h + h1) ** 2) - np.sqrt(d ** 2 + (h - h1) ** 2)
+    mag = np.abs(1 - np.exp(-1j * k * dR))
+    i = int(np.argmax(mag[: np.searchsorted(h, 8.0)]))
+    return {"h2": float(h[i])}
+
+
 REFERENCE = {
+    "elec4503/p5_1": p5_1,
+    "elec4503/p5_2": p5_2,
+    "elec4503/p5_3": p5_3,
+    "elec4503/p5_4": p5_4,
+    "elec4503/p5_5": p5_5,
+    "elec4503/p5_6": p5_6,
+    "elec4503/p5_7": p5_7,
+    "elec4503/p5_8": p5_8,
+    "elec4503/p5_9": p5_9,
+    "elec4503/p5_10": p5_10,
+    "elec4503/p5_11": p5_11,
     "elec4503/p1_2": p1_2,
     "elec4503/p1_2@daily": lambda: p1_2(fmax=17e9, fB=None),
     "elec4503/p1_1": p1_1,

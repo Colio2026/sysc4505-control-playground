@@ -1,9 +1,13 @@
 // ELEC 4503 practice 2.6: load impedance in a waveguide from a slotted-line measurement (short first, then the load).
 // Daily numbers: Finals Daily Problems, ELEC 4503 Day 8.
-import { F, Pt, n, nt, pick, rf, css, frame, line, text, mark } from '../../../playground/kit.js';
-import { smithPlot } from '../common.js';
+import { F, W, Pt, n, nt, pick, rf, css, frame, line, text, mark } from '../../../playground/kit.js';
+import { smithPlot, zTex, zFromGammaLines } from '../common.js';
 
 const r = String.raw;
+// Break a long "\(... = result\)" line before its last "=", so it fits the step card.
+const splitEq = s => { const i = s.lastIndexOf('='); return [s.slice(0, i) + r`\)`, r`\(` + s.slice(i)]; };
+const RULES_CX = [r`rule (Pythagoras): \(|a+jb|=\sqrt{a^2+b^2}\), angle \(\tan^{-1}(b/a)\)`,
+  r`rule: \(\left|\dfrac{N}{D}\right|=\dfrac{|N|}{|D|}\), \(\ \angle\dfrac{N}{D}=\angle N-\angle D\)`];
 const rad = d => (d * Math.PI) / 180;
 const wrap = d => ((((d + 180) % 360) + 360) % 360) - 180;
 
@@ -62,72 +66,137 @@ export default {
       do: r`From the load's \(V_{\max}\) and \(V_{\min}\), find the VSWR and \(|\Gamma_L|\).`,
       formula: { sheet: 'tl.vswr', near: ['tl.vmax', 'tl.zext', 'tl.loss'] },
       fields: [F('s', r`\(S\)`, (p, A) => A.s), F('g', r`\(|\Gamma_L|\)`, (p, A) => A.g)],
-      hints: [p => r`\(S=${p.Vmax}/${p.Vmin}\), then \(|\Gamma|=(S-1)/(S+1)\).`],
-      working: (p, A) => r`\[S=\frac{${p.Vmax}}{${p.Vmin}}=${n(A.s)},\qquad |\Gamma_L|=\frac{${n(A.s)}-1}{${n(A.s)}+1}=${n(A.g)}\]`,
+      hints: [r`Both forms of the VSWR line: the first with the two readings, the last solved for \(|\Gamma_L|\).`],
+      working: (p, A) => W({
+        given: r`load: \(V_{\max}=${p.Vmax}\), \(V_{\min}=${p.Vmin}\)`,
+        need: r`\(S\) and \(|\Gamma_L|\)`,
+        formulas: r`\(S=\dfrac{V_{\max}}{V_{\min}}=\dfrac{1+|\Gamma_L|}{1-|\Gamma_L|},\qquad |\Gamma_L|=\dfrac{S-1}{S+1}\) (sheet §3)`,
+        work: [r`\(S=\dfrac{${p.Vmax}}{${p.Vmin}}=${n(A.s)}\)`, r`\(|\Gamma_L|=\dfrac{${n(A.s)}-1}{${n(A.s)}+1}=\dfrac{${n(A.s - 1)}}{${n(A.s + 1)}}=${n(A.g)}\)`],
+        therefore: r`\(S=${n(A.s)}\) and \(|\Gamma_L|=${n(A.g)}\).`,
+      }),
       draws: 'The VSWR circle is on the chart.', pulse: ['smith'],
     },
     {
       id: 'lg', title: 'Guide wavelength from the short',
-      do: r`With the short, adjacent nulls are half a guide wavelength apart. Find \(\lambda_g\) in mm.`,
-      formula: { sheet: 'tl.smith', near: ['tl.dmax', 'wg.vel', 'tl.quarter'] },
+      do: r`From the short's two nulls, find \(\lambda_g\) in mm.`,
+      formula: { sheet: 'tl.spacing', near: ['tl.dmax', 'wg.vel', 'wg.lg'] },
       fields: [F('lg', r`\(\lambda_g\)`, (p, A) => A.lg, { unit: 'mm' })],
       mistakes: [{ when: (v, p) => Math.abs(v.lg - (p.n2 - p.n1)) < 0.05, say: r`That is the null spacing, \(\lambda_g/2\). Double it.` }],
-      hints: [p => r`\(\lambda_g=2(${p.n2.toFixed(2)}-${p.n1.toFixed(2)})\).`],
-      working: (p, A) => r`\[\lambda_g=2(${p.n2.toFixed(2)}-${p.n1.toFixed(2)})=${n(A.lg)}\ \text{mm}\]`,
+      hints: [r`The spacing line: how far apart are successive minima (nulls), in guide wavelengths?`],
+      working: (p, A) => W({
+        given: r`short in place: adjacent nulls at ${p.n1.toFixed(2)} mm and ${p.n2.toFixed(2)} mm`,
+        need: r`\(\lambda_g\) in mm`,
+        formulas: r`successive minima (or maxima): \(\lambda_g/2\) apart (sheet §3)`,
+        work: [r`null spacing \(=${p.n2.toFixed(2)}-${p.n1.toFixed(2)}=${n(p.n2 - p.n1)}\) mm \(=\lambda_g/2\)`,
+          r`\(\lambda_g=2(${n(p.n2 - p.n1)})=${n(A.lg)}\) mm`],
+        therefore: r`\(\lambda_g=${n(A.lg)}\) mm.`,
+      }),
       draws: 'The guide wavelength is marked on the slot scale.', pulse: ['slot'],
     },
     {
       id: 'f', title: 'Frequency',
       do: r`Find the operating frequency from \(\lambda_g\) and \(a\).`,
-      formula: { sheet: 'tl.wg', near: ['wg.vel', 'c.lambda', 'wg.fc'] },
+      formula: [{ sheet: 'wg.lg', near: ['wg.vel', 'wg.fc', 'wg.beta'] }, { sheet: 'c.lambda', near: ['c.consts', 'wg.vel', 'c.eta'] }],
       fields: [F('f', r`\(f\)`, (p, A) => A.f, { unit: 'GHz' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.f - 300 / A.lg) < 0.02 * 300 / A.lg, say: r`\(c/\lambda_g\) treats the guide as free space. Add the cutoff term: \(f=c\sqrt{1/\lambda_g^2+1/(2a)^2}\).` }],
-      hints: [(p, A) => r`\(1/\lambda_g=1/${n(A.lg / 1000)}\) m⁻¹ and \(1/(2a)=1/${n(2 * p.a)}\) m⁻¹.`],
-      working: (p, A) => r`\[f=3\times10^8\sqrt{\frac{1}{${n(A.lg / 1000)}^2}+\frac{1}{${n(2 * p.a)}^2}}=${n(A.f)}\ \text{GHz}\]`,
+      hints: [r`The \(\lambda_0\), \(\lambda_g\), \(a\) line gives \(1/\lambda_0^2\) (lengths in metres); then \(f=c/\lambda_0\).`],
+      working: (p, A) => W({
+        given: r`\(\lambda_g=${n(A.lg)}\) mm \(=${n(A.lg / 1000)}\) m, \(a=${nt(p.a * 1000, 4)}\) mm, so \(2a=${n(2 * p.a)}\) m; TE\(_{10}\), air`,
+        need: r`\(f\)`,
+        formulas: [r`\(\dfrac{1}{\lambda_0^2}=\dfrac{1}{\lambda_g^2}+\dfrac{1}{(2a)^2}\) (TE\(_{10}\), air-filled) (sheet §2)`, r`\(\lambda=v/f\) (free space: \(v=c\)) (sheet §1)`],
+        work: [r`\(\dfrac{1}{\lambda_g^2}=\dfrac{1}{${n(A.lg / 1000)}^2}=${n(1 / (A.lg / 1000) ** 2)}\) m\(^{-2}\)`,
+          r`\(\dfrac{1}{(2a)^2}=\dfrac{1}{${n(2 * p.a)}^2}=${n(1 / (2 * p.a) ** 2)}\) m\(^{-2}\)`,
+          r`\(\dfrac{1}{\lambda_0^2}=${n(1 / (A.lg / 1000) ** 2 + 1 / (2 * p.a) ** 2)}\) m\(^{-2}\), \(\ \lambda_0=${n(1 / Math.sqrt(1 / (A.lg / 1000) ** 2 + 1 / (2 * p.a) ** 2))}\) m`,
+          r`\(f=\dfrac{c}{\lambda_0}=\dfrac{3\times10^8}{${n(1 / Math.sqrt(1 / (A.lg / 1000) ** 2 + 1 / (2 * p.a) ** 2))}}=${n(A.f)}\times10^9\) Hz`],
+        therefore: r`\(f=${n(A.f)}\) GHz.`,
+      }),
     },
     {
       id: 'zte', title: 'Wave impedance',
       do: r`Find \(Z_{\text{TE}_{10}}\) at this frequency.`,
-      formula: { sheet: 'wg.zte', near: ['wg.zdef', 'c.eta', 'tl.wg'] },
+      formula: { sheet: 'wg.zte', near: ['c.eta', 'wg.lg', 'wg.iface'] },
       fields: [F('zte', r`\(Z_{\text{TE}}\)`, (p, A) => A.zte, { unit: 'Ω' })],
       mistakes: [{ when: v => Math.abs(v.zte - 377) < 2, say: r`377 Ω is free space. In the guide \(Z_{\text{TE}}=\eta_0/\sqrt{1-(f_c/f)^2}\), larger.` }],
-      hints: [(p, A) => r`\(f_c=c/(2a)=${n(A.fc)}\) GHz; \(Z=377/\sqrt{1-(${n(A.fc)}/${n(A.f)})^2}\).`],
-      working: (p, A) => r`\[Z_{\text{TE}}=\frac{377}{\sqrt{1-(${n(A.fc)}/${n(A.f)})^2}}=${n(A.zte)}\ \Omega\]`,
+      hints: [r`The guide is air-filled: the air form of the TE impedance line. You already have \(\lambda_g\), and \(\lambda_0\) from the frequency step.`],
+      working: (p, A) => W({
+        given: r`\(\lambda_g=${n(A.lg)}\) mm, \(f=${n(A.f)}\) GHz, air-filled, so \(\eta_0=120\pi=377\ \Omega\)`,
+        need: r`\(Z_{\text{TE}_{10}}\)`,
+        formulas: r`in air, \(Z_{\text{TE}}=\eta_0\lambda_g/\lambda_0=\dfrac{\eta_0}{\sqrt{1-(f_c/f)^2}}\) (sheet §2)`,
+        work: [r`\(\lambda_0=\dfrac{c}{f}=\dfrac{3\times10^8}{${n(A.f)}\times10^9}=${n(300 / A.f)}\) mm`,
+          r`\(\dfrac{\lambda_g}{\lambda_0}=\dfrac{${n(A.lg)}}{${n(300 / A.f)}}=${n(A.lg * A.f / 300)}\)`,
+          r`\(Z_{\text{TE}}=120\pi(${n(A.lg * A.f / 300)})=${n(A.zte)}\ \Omega\)`],
+        therefore: r`\(Z_{\text{TE}}=${n(A.zte)}\ \Omega\): this is the guide's "\(Z_0\)".`,
+      }),
     },
     {
       id: 'dmin', title: 'Shift of the minimum',
       do: p => r`The short's null at ${p.n1.toFixed(2)} mm stands for the load plane. How far toward the generator from it is the load's minimum (${p.xmin.toFixed(2)} mm)?`,
-      formula: { sheet: 'tl.dmax', near: ['tl.smith', 'tl.zlmin', 'tl.gammad'] },
+      formula: [{ sheet: 'tl.spacing', near: ['tl.dmax', 'tl.phimin', 'tl.zext'] }, { sheet: 'tl.vz', near: ['tl.gamma', 'tl.vmax', 'tl.dmax'] }],
       fields: [F('dmin', r`\(d_{\min}\)`, (p, A) => A.dmin, { unit: 'mm' })],
-      hints: [p => r`The slot scale increases toward the generator: \(d_{\min}=${p.xmin.toFixed(2)}-${p.n1.toFixed(2)}\) (minus whole multiples of \(\lambda_g/2\)).`],
-      working: (p, A) => r`\[d_{\min}=${p.xmin.toFixed(2)}-${p.n1.toFixed(2)}=${n(A.dmin)}\ \text{mm}=${n(A.dmin / A.lg)}\lambda_g\]`,
+      hints: [r`The slot scale increases toward the generator. Measure from the short's null to the load's minimum; the pattern repeats every \(\lambda_g/2\) (spacing line), so remove whole half-wavelengths.`],
+      working: (p, A) => {
+        const raw = p.xmin - p.n1, k = Math.round((raw - A.dmin) / (A.lg / 2));
+        return W({
+          given: r`short's null at ${p.n1.toFixed(2)} mm, load minimum at ${p.xmin.toFixed(2)} mm, \(\lambda_g=${n(A.lg)}\) mm`,
+          need: r`\(d_{\min}\), the distance from the load to its first minimum`,
+          formulas: [r`\(V(z)\propto1+\Gamma_Le^{-j2\beta z}\) (\(z\) measured from the load) (sheet §3)`, r`successive minima (or maxima): \(\lambda_g/2\) apart (sheet §3)`],
+          work: [r`a short has \(\Gamma_L=-1\): \(V(0)\propto1-1=0\), a null at the load plane`,
+            r`the nulls repeat every \(\lambda_g/2\), so each null on the scale is an image of the load plane`,
+            r`distance from the null to the load's minimum: \(${p.xmin.toFixed(2)}-${p.n1.toFixed(2)}=${n(raw)}\) mm`,
+            ...(k ? [r`\(${n(raw)}${k > 0 ? '-' : '+'}${Math.abs(k)}(${n(A.lg / 2)})=${n(A.dmin)}\) mm`] : []),
+            r`as a fraction: \(\dfrac{${n(A.dmin)}}{${n(A.lg)}}=${n(A.dmin / A.lg)}\lambda_g\)`],
+          therefore: r`\(d_{\min}=${n(A.dmin)}\) mm \(=${n(A.dmin / A.lg)}\lambda_g\).`,
+        });
+      },
       draws: 'The shift is marked on the slot scale.', pulse: ['slot'],
     },
     {
       id: 'rot', title: 'Back to the load on the chart',
-      do: (p, A) => r`1. Start at the measured minimum: the circle at \(r=1/S=${nt(1 / A.s, 3)}\) on the horizontal line (\(180^\circ\)).<br>
-        2. Angle of \(\Gamma_L\) = \(180^\circ+180^\circ\times\dfrac{${n(A.dmin)}}{${n(A.lg / 4)}}\) (counter-clockwise, toward the load; subtract \(360^\circ\) if over \(180^\circ\)). Click there.`,
-      formula: { sheet: 'tl.smith', near: ['tl.dmax', 'tl.gammad', 'tl.zext'] },
+      do: r`From the load's minimum, find \(\Gamma_L\): click it on the chart and give its angle.`,
+      formula: { sheet: 'tl.phimin', near: ['tl.dmax', 'tl.vz', 'tl.gamma'] },
       fields: [
         Pt('pL', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
         F('phi', r`\(\angle\Gamma_L\)`, (p, A) => A.phi, { unit: '°', mod: 360, tol: { abs: 0.5 }, graph: { abs: 2 } }),
       ],
       mistakes: [{ when: (v, p, A) => Number.isFinite(v.phi) && Math.abs(wrap(v.phi - (180 - A.rot))) < 1, say: 'That rotated clockwise, toward the generator. The load is the other way.' }],
-      hints: [(p, A) => r`\(720^\circ\times${n(A.dmin)}/${n(A.lg)}=${n(A.rot)}^\circ\), added to \(180^\circ\).`],
-      working: (p, A) => r`\[\angle\Gamma_L=180^\circ+${n(A.rot)}^\circ=${n(A.phi)}^\circ\ (\text{mod }360^\circ),\qquad \Gamma_L=${n(A.g)}\angle${n(A.phi)}^\circ\]`,
+      hints: [r`The load-phase-at-a-minimum line, with \(\beta=2\pi/\lambda_g\) and your \(d_{\min}\). On the chart: start at the minimum (left crossing) and turn counter-clockwise, toward the load, by \(2\beta d_{\min}\).`],
+      working: (p, A) => W({
+        given: r`\(|\Gamma_L|=${n(A.g)}\), \(d_{\min}=${n(A.dmin)}\) mm, \(\lambda_g=${n(A.lg)}\) mm`,
+        need: r`\(\angle\Gamma_L=\phi_L\) (and the point on the chart)`,
+        formulas: [r`at a voltage minimum: \(\phi_L=\pi+2\beta d_{\min}\) (sheet §3)`, r`\(\lambda_g=2\pi/\beta\) (sheet §2)`],
+        work: [r`\(\beta=\dfrac{2\pi}{\lambda_g}\), so \(2\beta d_{\min}=4\pi\dfrac{d_{\min}}{\lambda_g}\) rad \(=720^\circ\cdot\dfrac{d_{\min}}{\lambda_g}\) (\(\pi\) rad \(=180^\circ\))`,
+          r`\(2\beta d_{\min}=720^\circ\cdot\dfrac{${n(A.dmin)}}{${n(A.lg)}}=${n(A.rot)}^\circ\)`,
+          ...(Math.abs(180 + A.rot - A.phi) > 1e-6 ? [r`rule: adding or subtracting \(360^\circ\) gives the same angle`] : []),
+          r`\(\phi_L=180^\circ+${n(A.rot)}^\circ=${n(180 + A.rot)}^\circ${Math.abs(180 + A.rot - A.phi) > 1e-6 ? r`\equiv${n(A.phi)}^\circ` : ''}\)`,
+          r`on the chart: from the minimum (\(180^\circ\)) turn counter-clockwise (toward the load) by \(${n(A.rot)}^\circ\)`],
+        therefore: r`\(\Gamma_L=${n(A.g)}\angle${n(A.phi)}^\circ\).`,
+      }),
       draws: 'The rotation to the load is drawn.', pulse: ['smith'],
     },
     {
       id: 'zl', title: 'Load impedance',
       do: r`Find the normalized \(z_L\) and the load impedance \(Z_L=z_LZ_{\text{TE}}\).`,
-      formula: { sheet: 'tl.zlmin', near: ['tl.gammad', 'tl.zd', 'tl.wg'] },
+      formula: { sheet: 'tl.gamma', near: ['tl.phimin', 'tl.zext', 'tl.y'] },
       fields: [
         F('zr', r`\(\text{Re}\,z_L\)`, (p, A) => A.zr, { graph: { rel: 0.05 } }), F('zi', r`\(\text{Im}\,z_L\)`, (p, A) => A.zi, { graph: { rel: 0.06 } }),
         F('ZLr', r`\(R_L\)`, (p, A) => A.ZLr, { unit: 'Ω', graph: { rel: 0.05 } }), F('ZLi', r`\(X_L\)`, (p, A) => A.ZLi, { unit: 'Ω', graph: { rel: 0.06 } }),
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.ZLr - 50 * A.zr) < 0.03 * 50 * A.zr || Math.abs(v.ZLr - 377 * A.zr) < 0.01 * 377 * A.zr, say: r`Denormalize with this guide's \(Z_{\text{TE}}\), not 50 Ω or 377 Ω.` }],
-      hints: [(p, A) => r`\(\beta d_{\min}=360^\circ\times${n(A.dmin / A.lg)}=${n(A.rot / 2)}^\circ\); \(z_L=\dfrac{1-jS\tan\beta d_{\min}}{S-j\tan\beta d_{\min}}\) with \(S=${n(A.s)}\).`],
-      working: (p, A) => r`\[z_L=\frac{1-j(${n(A.s)})\tan ${n(A.rot / 2)}^\circ}{${n(A.s)}-j\tan ${n(A.rot / 2)}^\circ}=${n(A.zr)}${A.zi < 0 ? '-' : '+'}j${n(Math.abs(A.zi))},\qquad Z_L=${n(A.ZLr)}${A.ZLi < 0 ? '-' : '+'}j${n(Math.abs(A.ZLi))}\ \Omega\]`,
+      hints: [r`Write \(\Gamma_L\) in rectangular form and use the second form of the \(\Gamma_L\) line divided by \(Z_0\) (here \(Z_{\text{TE}}\)) for \(z_L\); or read \(z\) at your point. Then multiply by \(Z_{\text{TE}}\).`],
+      working: (p, A) => {
+        const zl = zFromGammaLines(A.G, 1).map(s => s.replaceAll('Z_L', 'z_L').replace(r`z_L=1\cdot`, 'z_L=').replace(r`\ \Omega`, ''));
+        return W({
+          given: r`\(\Gamma_L=${n(A.g)}\angle${n(A.phi)}^\circ\), \(Z_{\text{TE}}=${n(A.zte)}\ \Omega\) (the guide's \(Z_0\))`,
+          need: r`\(z_L\) and \(Z_L=R_L+jX_L\)`,
+          formulas: r`\(\Gamma_L=|\Gamma_L|e^{j\phi_L},\qquad Z_L=Z_0\dfrac{1+\Gamma_L}{1-\Gamma_L}\) (sheet §3)`,
+          work: [r`in the guide \(Z_0\to Z_{\text{TE}}\); divide by it: \(z_L=\dfrac{Z_L}{Z_{\text{TE}}}=\dfrac{1+\Gamma_L}{1-\Gamma_L}\)`,
+            r`rule (Euler): \(e^{j\phi}=\cos\phi+j\sin\phi\)`,
+            r`\(\Gamma_L=${n(A.g)}\cos(${n(A.phi)}^\circ)+j\,${n(A.g)}\sin(${n(A.phi)}^\circ)\)`, zl[0],
+            RULES_CX[0], zl[1], RULES_CX[1], ...splitEq(zl[2]), r`back to rectangular with Euler again:`, ...splitEq(zl[3]),
+            r`\(Z_L=z_LZ_{\text{TE}}=(${zTex([A.zr, A.zi])})(${n(A.zte)})\)`, r`\(=${zTex([A.ZLr, A.ZLi])}\ \Omega\)`],
+          therefore: r`\(z_L=${zTex([A.zr, A.zi])}\) and \(Z_L=${zTex([A.ZLr, A.ZLi])}\ \Omega\).`,
+        });
+      },
       draws: 'The load is on the chart.', pulse: ['smith'],
     },
   ],
@@ -176,6 +245,6 @@ export default {
   remember: [
     r`Short's nulls: \(\lambda_g/2\) apart, each an image of the load plane.`,
     r`\(f=c\sqrt{1/\lambda_g^2+1/(2a)^2}\); \(Z_0\to Z_{\text{TE}}\) in a guide.`,
-    r`\(z_L=\dfrac{1-jS\tan\beta d_{\min}}{S-j\tan\beta d_{\min}}\), \(d_{\min}\) from the load plane to the load's minimum.`,
+    r`\(\phi_L=\pi+2\beta d_{\min}\), \(d_{\min}\) from the load plane to the load's minimum; then \(z_L=(1+\Gamma_L)/(1-\Gamma_L)\) and \(Z_L=z_LZ_{\text{TE}}\).`,
   ],
 };

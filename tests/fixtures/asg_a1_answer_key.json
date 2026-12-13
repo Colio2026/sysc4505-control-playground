@@ -1,0 +1,14 @@
+{
+  "_comment": "Assignment 1 (SYSC 4505, Fall 2026), a1 = 0.2, a2 = 1.0, a3 = 3.0. The professor's solutions are not available: every value was worked by hand from the simulation diagram (state equations read off the integrators, then H(s) = (s+1)/((s^2+a1 s+a2)(s+a3))), and recomputed independently in tests/reference_asg_a1.py (sympy solve of the Laplace-domain diagram equations; numpy evaluation of H(jw) with an unwrapped phase sweep; sympy residues; an RK4 simulation for y(t)). Phases in degrees, L and Ang are the vectors to the complex pole p from the zero -1, the pole 0, conj(p) and the pole -3.",
+  "asg/a1a": { "A": [-0.2, -1, 0, 1, 0, 0, 0, 1, -3], "B": [0.8, 1, 0], "Cm": [0, 0, 1], "den": [1, 3.2, 1.6, 3], "dc": 0.3333 },
+  "asg/a1bcd": {
+    "lowDb": -9.542, "wn": 1, "zeta": 0.1, "hiSl": -40,
+    "m10": 2.236, "db10": 6.99, "ph10": -63.43, "m08": 1.047, "db08": 0.3988, "ph08": -0.2337,
+    "m12": 0.9646, "db12": -0.3133, "ph12": -122.99, "m20": 0.2049, "db20": -13.77, "ph20": -142.66,
+    "db04": -7.499, "ph04": 8.766, "db5": -28.78, "ph5": -157.96,
+    "ssAmp": 2.236, "ssPh": -63.43,
+    "pRe": -0.1, "pIm": 0.995, "rA": 0.3333, "rC": 0.07092,
+    "L": [1.3416, 1, 1.99, 3.0659], "Ang": [47.87, 95.74, 90, 18.94], "Bmag": 0.2199, "Bang": -156.81, "amp2": 0.4398, "y0": 0,
+    "ytab": [0.2691, 0.5978, 0.6492, 0.4282, 0.1682, 0.093, 0.4299, 0.4301, 0.2041, 0.4245]
+  }
+}

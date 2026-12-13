@@ -1,6 +1,6 @@
 // ELEC 4503 practice 1.2: modes in an X-band waveguide (WR-90). Cutoffs, the single-mode band, which modes propagate.
 // Daily numbers: Finals Daily Problems, ELEC 4503 Day 1 (same guide, one test frequency).
-import { F, Choice, n, nt, pick, rf } from '../../../playground/kit.js';
+import { F, W, Choice, n, nt, pick, rf } from '../../../playground/kit.js';
 import { modeChart } from '../common.js';
 
 const r = String.raw, G = 1e9;
@@ -27,6 +27,18 @@ function solve(p) {
   };
 }
 const mm = x => +(x * 1e3).toFixed(2);
+const giv = p => r`air-filled (\(\mu_r=\varepsilon_r=1\)), \(c=3\times10^8\) m/s, \(a=${mm(p.a)}\) mm \(=${n(p.a)}\) m, \(b=${mm(p.b)}\) mm \(=${n(p.b)}\) m`;
+// The sheet lines as printed, for the workings.
+const FC = r`\(f_{c,mn}=\dfrac{c}{2\sqrt{\mu_r\varepsilon_r}}\sqrt{\left(\dfrac{m}{a}\right)^2+\left(\dfrac{n}{b}\right)^2}\) (sheet §2)`;
+const BAND = r`single-mode (TE\(_{10}\) only): \(f_{c,10}\lt f\lt\min(f_{c,20},f_{c,01})\) (sheet §2)`;
+const BETA = r`\(k_c=\sqrt{(m\pi/a)^2+(n\pi/b)^2},\quad \beta=\sqrt{\mu_r\varepsilon_r k_0^2-k_c^2}\) (sheet §2)`;
+// From the sheet's beta line to "a mode travels when f > fc".
+const travels = [r`\(\beta\) is real (the mode travels) when \(\mu_r\varepsilon_rk_0^2>k_c^2\); in air \(k_0>k_c\)`,
+  r`\(k_0=\dfrac{2\pi f}{c}\), so \(\dfrac{2\pi f}{c}>k_c\ \Leftrightarrow\ f>\dfrac{ck_c}{2\pi}\)`,
+  r`\(\dfrac{ck_c}{2\pi}=\dfrac{c}{2}\sqrt{\left(\dfrac{m}{a}\right)^2+\left(\dfrac{n}{b}\right)^2}=f_{c,mn}\)`,
+  r`so a mode travels when \(f>f_{c,mn}\) and is cut off (decays) when \(f\lt f_{c,mn}\)`];
+// One line per mode: its cutoff against the test frequency, and whether it travels.
+const cmpLines = (A, f) => A.list.map(m => r`${m.name.slice(0, 2)}\(_{${m.name.slice(2)}}\): \(f_c=${n(m.fc / G)}\ \text{GHz}${m.fc < f ? r`\lt` : '>'}${nt(f / G, 3)}\ \text{GHz}\) \(\Rightarrow\) ${m.fc < f ? 'travels' : 'cut off'}`);
 
 export default {
   id: 'p1_2',
@@ -76,69 +88,127 @@ export default {
     {
       id: 'fc10', title: '(a) The dominant mode, TE10',
       do: r`Find the cutoff of TE\(_{10}\). The rest of the problem is measured against it.`,
-      formula: { sheet: 'wg.cutoffs', near: ['wg.fc', 'wg.band', 'c.lambda'] },
+      formula: { sheet: 'wg.fc', near: ['wg.band', 'c.lambda', 'wg.beta'] },
       fields: [F('fc10', r`\(f_{c,10}\)`, (p, A) => A.fc10, { unit: 'GHz' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.fc10 - A.fc01) < 0.02 * A.fc01, say: r`That used \(b\). TE\(_{10}\) has its half-wavelength across the wide side \(a\).` }],
-      hints: [p => r`\(f_{c1}=c/(2a)=\dfrac{3\times10^8}{2\times${n(p.a)}}\) Hz.`],
-      working: (p, A) => r`\[f_{c,10}=\frac{c}{2a}=\frac{3\times10^8}{2(${n(p.a)})}=${n(A.fc10)}\ \text{GHz}\]`,
+      hints: [r`Put \(m=1\), \(n=0\) and air (\(\mu_r=\varepsilon_r=1\)) into the cutoff line, with \(a\) in metres.`],
+      working: (p, A) => W({
+        given: giv(p),
+        need: r`\(f_{c,10}\)`,
+        formulas: FC,
+        work: [r`TE\(_{10}\): \(m=1\), \(n=0\), \(\sqrt{\mu_r\varepsilon_r}=1\)`,
+          r`\(f_{c,10}=\dfrac{c}{2}\sqrt{\left(\dfrac{1}{a}\right)^2+0}=\dfrac{c}{2a}\)`,
+          r`\(f_{c,10}=\dfrac{3\times10^8}{2(${n(p.a)})}=${n(A.fc10)}\times10^9\) Hz`],
+        therefore: r`\(f_{c,10}=${n(A.fc10)}\) GHz.`,
+      }),
       draws: 'TE10 is on the mode chart.', pulse: ['chart'],
     },
     {
       id: 'fc2', title: '(a) TE20 and TE01',
       do: r`Find the cutoffs of TE\(_{20}\) and TE\(_{01}\).`,
-      formula: { sheet: 'wg.cutoffs', near: ['wg.fc', 'wg.beta', 'wg.band'] },
+      formula: { sheet: 'wg.fc', near: ['wg.beta', 'wg.band', 'c.lambda'] },
       fields: [F('fc20', r`\(f_{c,20}\)`, (p, A) => A.fc20, { unit: 'GHz' }), F('fc01', r`\(f_{c,01}\)`, (p, A) => A.fc01, { unit: 'GHz' })],
-      hints: [r`TE\(_{20}\) is twice the TE\(_{10}\) cutoff. TE\(_{01}\) is the same formula with \(b\) instead of \(a\).`],
-      working: (p, A) => r`\[f_{c,20}=\frac{c}{a}=${n(A.fc20)}\ \text{GHz},\qquad f_{c,01}=\frac{c}{2b}=\frac{3\times10^8}{2(${n(p.b)})}=${n(A.fc01)}\ \text{GHz}\]`,
+      hints: [r`Same cutoff line twice: \(m=2\), \(n=0\) for TE\(_{20}\); \(m=0\), \(n=1\) for TE\(_{01}\). A zero index drops its term.`],
+      working: (p, A) => W({
+        given: giv(p),
+        need: r`\(f_{c,20}\) and \(f_{c,01}\)`,
+        formulas: FC,
+        work: [r`TE\(_{20}\): \(m=2\), \(n=0\): \(f_{c,20}=\dfrac{c}{2}\cdot\dfrac{2}{a}=\dfrac{c}{a}\)`,
+          r`\(f_{c,20}=\dfrac{3\times10^8}{${n(p.a)}}=${n(A.fc20)}\times10^9\) Hz`,
+          r`TE\(_{01}\): \(m=0\), \(n=1\): \(f_{c,01}=\dfrac{c}{2}\cdot\dfrac{1}{b}=\dfrac{c}{2b}\)`,
+          r`\(f_{c,01}=\dfrac{3\times10^8}{2(${n(p.b)})}=${n(A.fc01)}\times10^9\) Hz`],
+        therefore: r`\(f_{c,20}=${n(A.fc20)}\) GHz and \(f_{c,01}=${n(A.fc01)}\) GHz.`,
+      }),
       draws: 'TE20 and TE01 join the chart.', pulse: ['chart'],
     },
     {
       id: 'fc11', title: '(a) TE11 and TM11',
-      do: r`Modes with both indices non-zero need the general cutoff formula. Find the TE\(_{11}\)/TM\(_{11}\) cutoff.`,
-      formula: { name: 'Cutoff of the mn mode', tex: r`f_{c,mn}=\frac{c}{2}\sqrt{\left(\frac{[[m]]}{a}\right)^2+\left(\frac{[[n]]}{b}\right)^2}`, wrong: ['2m', 'n^2', r`\pi`] },
-      derivation: r`The sheet gives \(f_{c,n}=nc/(2a)\) for TE\(_{n0}\) only. In general the cutoff wavenumber is \(k_c=\sqrt{(m\pi/a)^2+(n\pi/b)^2}\) and \(f_c=ck_c/(2\pi)\): put \(n=0\) and you get the sheet's line back.`,
+      do: r`Find the TE\(_{11}\)/TM\(_{11}\) cutoff.`,
+      formula: { sheet: 'wg.fc', near: ['wg.beta', 'wg.band', 'wg.modes'] },
+      derivation: r`The cutoff wavenumber is \(k_c=\sqrt{(m\pi/a)^2+(n\pi/b)^2}\) and \(f_c=ck_c/(2\pi)\), which is the sheet's \(f_{c,mn}\) line in air. With \(n=0\) it is \(mc/(2a)\).`,
       fields: [F('fc11', r`\(f_{c,11}\)`, (p, A) => A.fc11, { unit: 'GHz' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.fc11 - (A.fc10 + A.fc01)) < 0.02 * (A.fc10 + A.fc01), say: 'The cutoffs do not add: they add in quadrature, under a square root.' }],
-      hints: [(p, A) => r`\(f_{c,11}=\sqrt{f_{c,10}^2+f_{c,01}^2}=\sqrt{${n(A.fc10)}^2+${n(A.fc01)}^2}\)`],
-      working: (p, A) => r`\[f_{c,11}=\frac{c}{2}\sqrt{\frac{1}{a^2}+\frac{1}{b^2}}=\sqrt{f_{c,10}^2+f_{c,01}^2}=${n(A.fc11)}\ \text{GHz}\]`,
+      hints: [r`Put \(m=n=1\) and air into the cutoff line: both terms stay under the square root.`],
+      working: (p, A) => W({
+        given: r`${giv(p)}; \(m=1\), \(n=1\)`,
+        need: r`\(f_{c,11}\) (TE\(_{11}\) and TM\(_{11}\) share it)`,
+        formulas: FC,
+        work: [r`\(f_{c,11}=\dfrac{c}{2}\sqrt{\left(\dfrac{1}{a}\right)^2+\left(\dfrac{1}{b}\right)^2}\)`,
+          r`\(\left(\dfrac{1}{${n(p.a)}}\right)^2=${n(1 / p.a ** 2)}\) m\(^{-2}\), \(\ \left(\dfrac{1}{${n(p.b)}}\right)^2=${n(1 / p.b ** 2)}\) m\(^{-2}\)`,
+          r`sum \(=${n(1 / p.a ** 2 + 1 / p.b ** 2)}\) m\(^{-2}\), \(\sqrt{\ }=${n(Math.sqrt(1 / p.a ** 2 + 1 / p.b ** 2))}\) m\(^{-1}\)`,
+          r`\(f_{c,11}=\dfrac{3\times10^8}{2}(${n(Math.sqrt(1 / p.a ** 2 + 1 / p.b ** 2))})=${n(A.fc11)}\times10^9\) Hz`],
+        therefore: r`\(f_{c,11}=${n(A.fc11)}\) GHz.`,
+      }),
       draws: 'TE11 and TM11 are on the chart.', pulse: ['chart'],
     },
     {
       id: 'more', title: '(a) The rest below the top frequency', when: p => !!p.fB,
       do: p => r`Which other modes start below ${nt(p.fmax / G, 3)} GHz? Find the TE\(_{30}\) and TE\(_{21}\)/TM\(_{21}\) cutoffs.`,
-      formula: { name: 'Cutoff of the mn mode', tex: r`f_{c,mn}=\frac{c}{2}\sqrt{\left(\frac{[[m]]}{a}\right)^2+\left(\frac{[[n]]}{b}\right)^2}`, wrong: ['2m', 'n^2', r`\pi`] },
+      formula: { sheet: 'wg.fc', near: ['wg.modes', 'wg.band', 'wg.beta'] },
       fields: [F('fc30', r`\(f_{c,30}\)`, (p, A) => A.fc30, { unit: 'GHz' }), F('fc21', r`\(f_{c,21}\)`, (p, A) => A.fc21, { unit: 'GHz' })],
-      hints: [r`\(f_{c,30}=3f_{c,10}\). \(f_{c,21}=\sqrt{f_{c,20}^2+f_{c,01}^2}\).`],
-      working: (p, A) => r`\[f_{c,30}=3f_{c,10}=${n(A.fc30)}\ \text{GHz},\qquad f_{c,21}=\sqrt{f_{c,20}^2+f_{c,01}^2}=${n(A.fc21)}\ \text{GHz}\]`,
+      hints: [r`The cutoff line again: \(m=3\), \(n=0\) for TE\(_{30}\); \(m=2\), \(n=1\) for TE\(_{21}\) (TM\(_{21}\) shares it).`],
+      working: (p, A) => W({
+        given: r`${giv(p)}`,
+        need: r`\(f_{c,30}\) and \(f_{c,21}\)`,
+        formulas: FC,
+        work: [r`TE\(_{30}\): \(m=3\), \(n=0\): \(f_{c,30}=\dfrac{c}{2}\cdot\dfrac{3}{a}=\dfrac{3c}{2a}\)`,
+          r`\(f_{c,30}=\dfrac{3(3\times10^8)}{2(${n(p.a)})}=${n(A.fc30)}\times10^9\) Hz`,
+          r`TE\(_{21}\): \(m=2\), \(n=1\): \(f_{c,21}=\dfrac{c}{2}\sqrt{\left(\dfrac{2}{a}\right)^2+\left(\dfrac{1}{b}\right)^2}\)`,
+          r`\(\left(\dfrac{2}{${n(p.a)}}\right)^2=${n(4 / p.a ** 2)}\) m\(^{-2}\), \(\ \left(\dfrac{1}{${n(p.b)}}\right)^2=${n(1 / p.b ** 2)}\) m\(^{-2}\)`,
+          r`\(\sqrt{${n(4 / p.a ** 2 + 1 / p.b ** 2)}}=${n(Math.sqrt(4 / p.a ** 2 + 1 / p.b ** 2))}\) m\(^{-1}\)`,
+          r`\(f_{c,21}=\dfrac{3\times10^8}{2}(${n(Math.sqrt(4 / p.a ** 2 + 1 / p.b ** 2))})=${n(A.fc21)}\times10^9\) Hz`],
+        therefore: r`\(f_{c,30}=${n(A.fc30)}\) GHz and \(f_{c,21}=${n(A.fc21)}\) GHz (TE\(_{21}\) and TM\(_{21}\)).`,
+      }),
       draws: 'The chart is complete.', pulse: ['chart'],
     },
     {
       id: 'band', title: '(b) Single-mode band',
       do: r`Over what range does only TE\(_{10}\) propagate? Give both ends.`,
-      formula: { sheet: 'wg.band', near: ['wg.cutoffs', 'wg.fc', 'wg.vel'] },
+      formula: { sheet: 'wg.band', near: ['wg.fc', 'wg.vel', 'wg.modes'] },
       fields: [F('bandLo', 'from', (p, A) => A.bandLo, { unit: 'GHz' }), F('bandHi', 'to', (p, A) => A.bandHi, { unit: 'GHz' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.bandHi - A.fc01) < 0.02 * A.fc01 && A.fc01 > A.fc20, say: 'TE20 starts before TE01 here: the single-mode band ends at the second mode, whichever it is.' }],
-      hints: ['From the first cutoff to the second one, whichever mode that is.'],
-      working: (p, A) => r`\[${n(A.bandLo)}\ \text{GHz}\lt f\lt ${n(A.bandHi)}\ \text{GHz}\] The upper end is TE\(_{${A.fc20 < A.fc01 ? '20' : '01'}}\), the next mode to switch on.`,
+      hints: [r`The single-mode line: the lower end is \(f_{c,10}\), the upper end the smaller of \(f_{c,20}\) and \(f_{c,01}\), all from (a).`],
+      working: (p, A) => W({
+        given: r`\(f_{c,10}=${n(A.fc10)}\), \(f_{c,20}=${n(A.fc20)}\), \(f_{c,01}=${n(A.fc01)}\) GHz`,
+        need: r`the range where only TE\(_{10}\) travels`,
+        formulas: BAND,
+        work: [r`lower end: \(f_{c,10}=${n(A.bandLo)}\) GHz`,
+          r`upper end: \(\min(f_{c,20},f_{c,01})=\min(${n(A.fc20)},\ ${n(A.fc01)})=${n(A.bandHi)}\) GHz (TE\(_{${A.fc20 < A.fc01 ? '20' : '01'}}\))`],
+        therefore: r`only TE\(_{10}\) travels for \(${n(A.bandLo)}\ \text{GHz}\lt f\lt ${n(A.bandHi)}\ \text{GHz}\).`,
+      }),
       draws: 'The single-mode band is shaded.', pulse: ['chart'],
     },
     {
       id: 'prop', title: '(c) Which modes propagate',
-      do: p => r`A mode propagates when the frequency is above its cutoff. Which modes travel at ${nt(p.fA / G, 3)} GHz${p.fB ? r` and at ${nt(p.fB / G, 3)} GHz` : ''}?`,
-      formula: { sheet: 'wg.beta', near: ['wg.alpha', 'wg.cutoffs', 'wg.vel'] },
-      derivation: r`\(\beta_z\) is real (the mode travels) only when \(\omega/c\) is bigger than the cutoff term; below it the square root turns imaginary and the mode decays instead (that is the attenuator of Prob. 4).`,
+      do: p => r`Which modes travel at ${nt(p.fA / G, 3)} GHz${p.fB ? r` and at ${nt(p.fB / G, 3)} GHz` : ''}?`,
+      formula: { sheet: 'wg.beta', near: ['wg.fc', 'wg.band', 'wg.vel'] },
+      derivation: r`\(\beta\) is real (the mode travels) only when \(k_0\) is bigger than \(k_c\); below it the square root turns imaginary and the mode decays instead (that is the attenuator of Prob. 4).`,
       fields: [Choice('nA', p => `at ${nt(p.fA / G, 3)} GHz`, (p, A) => prefixes(A.list), (p, A) => A.nA - 1)],
-      hints: ['Draw a vertical line at the frequency on the mode chart: every bar it crosses is a propagating mode.'],
-      working: (p, A) => r`At ${nt(p.fA / G, 3)} GHz every mode with a lower cutoff travels: ${prefixes(A.list)[A.nA - 1]}.`,
+      hints: [r`A mode travels when its \(\beta\) is real. Turn that into a condition on \(f\), then compare the frequency with each cutoff from (a), or draw a vertical line at it on the mode chart.`],
+      working: (p, A) => W({
+        given: r`\(f=${nt(p.fA / G, 3)}\) GHz and the cutoffs from (a)`,
+        need: r`the modes that propagate at ${nt(p.fA / G, 3)} GHz`,
+        formulas: BETA,
+        work: [...travels, ...cmpLines(A, p.fA)],
+        therefore: r`at ${nt(p.fA / G, 3)} GHz: ${prefixes(A.list)[A.nA - 1]} (${A.nA} mode${A.nA > 1 ? 's' : ''}).`,
+      }),
       draws: 'The test frequency is drawn across the chart.', pulse: ['chart'],
     },
     {
       id: 'propB', title: '(c) And at the second frequency', when: p => !!p.fB,
       do: p => r`Same question at ${nt(p.fB / G, 3)} GHz.`,
-      formula: { sheet: 'wg.beta', near: ['wg.alpha', 'wg.cutoffs', 'wg.vel'] },
+      formula: [{ sheet: 'wg.beta', near: ['wg.fc', 'wg.band', 'wg.vel'] }, { sheet: 'wg.modes', near: ['wg.band', 'wg.fc', 'wg.zte'] }],
       fields: [Choice('nB', p => `at ${nt((p.fB || 0) / G, 3)} GHz`, (p, A) => prefixes(A.list), (p, A) => Math.max(0, A.nB - 1))],
-      hints: ['Count the cutoffs below this frequency. TE and TM with the same indices count as two modes.'],
-      working: (p, A) => r`At ${nt((p.fB || 0) / G, 3)} GHz: ${prefixes(A.list)[Math.max(0, A.nB - 1)]}.`,
+      hints: ['Count the cutoffs below this frequency. Check which index pairs allow a TM mode as well as a TE mode: each counts.'],
+      working: (p, A) => W({
+        given: r`\(f=${nt((p.fB || 0) / G, 3)}\) GHz and the cutoffs from (a)`,
+        need: r`the modes that propagate at ${nt((p.fB || 0) / G, 3)} GHz`,
+        formulas: [BETA, r`TE\(_{mn}\): \(m,n\) not both zero; TM\(_{mn}\) requires \(m,n\ge1\) (sheet §2)`],
+        work: [r`from \(\beta\) real: a mode travels when \(f>f_{c,mn}\) (as at the first frequency)`,
+          r`every \(m,n\ge1\) pair is two modes, TE\(_{mn}\) and TM\(_{mn}\), with the same cutoff`,
+          ...cmpLines(A, p.fB || 0)],
+        therefore: r`at ${nt((p.fB || 0) / G, 3)} GHz: ${prefixes(A.list)[Math.max(0, A.nB - 1)]} (${A.nB} modes).`,
+      }),
       draws: 'The second frequency is drawn across the chart.', pulse: ['chart'],
     },
   ],
@@ -166,7 +236,7 @@ export default {
   controlsNote: 'Slide the frequency across the chart: below the first cutoff the guide passes nothing; in the shaded band it passes exactly one mode.',
 
   remember: [
-    r`TE\(_{n0}\): \(f_c=nc/(2a)\); TE\(_{01}\): \(c/(2b)\) (on the sheet). General \(f_{c,mn}=\frac{c}{2}\sqrt{(m/a)^2+(n/b)^2}\) (not on the sheet).`,
+    r`On the sheet: \(f_{c,mn}=\frac{c}{2}\sqrt{(m/a)^2+(n/b)^2}\) in air, so TE\(_{n0}\): \(f_c=nc/(2a)\) and TE\(_{01}\): \(c/(2b)\).`,
     r`TM modes need \(m,n\ge1\); TE\(_{mn}\) and TM\(_{mn}\) share a cutoff.`,
     r`Single-mode band: from the first cutoff to the second (TE\(_{20}\) when \(a>2b\)).`,
     'A mode propagates when f is above its cutoff; list them by reading the chart at that frequency.',

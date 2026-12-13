@@ -158,16 +158,8 @@ function play(level, mode, style, seed, where, variant = null) {
   while (!run.finished && guard++ < 500) {
     const step = level.steps[run.i], at = run.i;
     if (style === 'reveal' && !run.steps.some(s => s.revealed)) { reveal(run); continue; }
-    if (mode === 'exam') {
-      formulasOf(step).forEach((f, j) => {
-        if (pendingFormula(run) !== j) fail(where, `step ${at + 1}: formula ${j} should be pending`);
-        if (style === 'fumble' && j === 0 && (f.sheet || f.wrong?.length)) {
-          if (submitFormula(run, j, wrongBuild(f)).ok) fail(where, `step ${at + 1}: a wrong formula was accepted`);
-        }
-        if (!submitFormula(run, j, rightBuild(f)).ok) fail(where, `step ${at + 1}: the right formula was refused`);
-      });
-      if (pendingFormula(run) !== -1) fail(where, `step ${at + 1}: formulas still pending`);
-    }
+    // Exam mode asks the questions only: no formula may gate the answer boxes.
+    if (mode === 'exam' && pendingFormula(run) !== -1) fail(where, `step ${at + 1}: Exam mode is gating on a formula`);
     if (step.build) {
       if (style === 'fumble') {
         const bad = blanksOf(step.build.tex); bad[0] = step.build.wrong[0];
@@ -256,7 +248,8 @@ async function main() {
         if (play(level, 'learn', 'clean', null, `${where} learn`).stars !== 0) fail(where, 'learn mode must not give stars');
         if (play(level, 'exam', 'clean', null, `${where} exam`).stars !== 3) fail(where, 'a clean exam run must give 3 stars');
         const fum = play(level, 'exam', 'fumble', null, `${where} fumble`);
-        if (fum.stars !== (level.steps.length > DEFAULTS.stars.maxWrongFor3 ? 2 : 3) && fum.stars !== 2) fail(where, `fumbled exam run gave ${fum.stars} stars`);
+        const played = fum.steps.filter(s => !s.skipped).length;      // steps this number set actually asks
+        if (fum.stars !== (played > DEFAULTS.stars.maxWrongFor3 ? 2 : 3) && fum.stars !== 2) fail(where, `fumbled exam run gave ${fum.stars} stars`);
         if (play(level, 'exam', 'reveal', null, `${where} reveal`).stars !== 1) fail(where, 'a reveal must cap the level at 1 star');
         // redo: reopen a finished step of the fumbled run, get it wrong once, then right: back at the finish, same stars
         {
@@ -264,7 +257,6 @@ async function main() {
           if (!redoStep(fum, k0) || fum.finished || fum.i !== k0) fail(where, 'redo did not reopen the step');
           else {
             const st = level.steps[fum.i];
-            formulasOf(st).forEach((f, j) => submitFormula(fum, j, rightBuild(f)));
             if (!st.build && submitStep(fum, wrongAnswers(fum, st)).ok) fail(where, 'redo: a wrong answer advanced');
             if (st.build) submitBuild(fum, blanksOf(st.build.tex)); else submitStep(fum, rightAnswers(fum, st));
             if (!fum.finished || fum.stars !== before) fail(where, `redo: finished ${fum.finished}, stars ${fum.stars} (were ${before})`);

@@ -47,6 +47,22 @@
         "p4_4",
         "p4_3"
       ]
+    },
+    {
+      "title": "5 · Friis, radar and ground reflection",
+      "levels": [
+        "p5_3",
+        "p5_5",
+        "p5_4",
+        "p5_2",
+        "p5_6",
+        "p5_8",
+        "p5_9",
+        "p5_1",
+        "p5_7",
+        "p5_10",
+        "p5_11"
+      ]
     }
   ],
   "levels": [
@@ -209,6 +225,83 @@
       "label": "4.3",
       "title": "Radiation resistance",
       "builds": "4.6 and 4.1 (P_rad per ampere, R_rad)"
+    },
+    {
+      "id": "p5_3",
+      "dir": "p5_3_min_power",
+      "label": "5.3",
+      "title": "Minimum transmit power",
+      "builds": "a new chapter: the Friis link budget"
+    },
+    {
+      "id": "p5_5",
+      "dir": "p5_5_identical",
+      "label": "5.5",
+      "title": "Transmitted power between identical antennas",
+      "builds": "5.3 (Friis budget), the same gain at both ends"
+    },
+    {
+      "id": "p5_4",
+      "dir": "p5_4_satellite",
+      "label": "5.4",
+      "title": "Satellite downlink",
+      "builds": "5.3 (Friis budget), forward to the received power in dBm"
+    },
+    {
+      "id": "p5_2",
+      "dir": "p5_2_moon",
+      "label": "5.2",
+      "title": "Telemetry link from the Moon",
+      "builds": "5.4 (Friis budget), solved for the receiving gain"
+    },
+    {
+      "id": "p5_6",
+      "dir": "p5_6_chamber",
+      "label": "5.6",
+      "title": "Gain measurement in an anechoic chamber",
+      "builds": "5.5 (identical antennas), solved for G"
+    },
+    {
+      "id": "p5_8",
+      "dir": "p5_8_intercepted",
+      "label": "5.8",
+      "title": "Power intercepted by a target",
+      "builds": "5.3 (spreading over a sphere), now to a radar target"
+    },
+    {
+      "id": "p5_9",
+      "dir": "p5_9_tracking",
+      "label": "5.9",
+      "title": "Tracking radar",
+      "builds": "5.8 (power on the target), now the echo back: the full radar equation"
+    },
+    {
+      "id": "p5_1",
+      "dir": "p5_1_radar_range",
+      "label": "5.1",
+      "title": "C-band radar range",
+      "builds": "5.9 (radar equation), solved for the range"
+    },
+    {
+      "id": "p5_7",
+      "dir": "p5_7_pulse_radar",
+      "label": "5.7",
+      "title": "L-band pulse radar",
+      "builds": "5.8 and 5.9, followed as fields out and back"
+    },
+    {
+      "id": "p5_10",
+      "dir": "p5_10_bistatic",
+      "label": "5.10",
+      "title": "Bistatic radar",
+      "builds": "5.8 and 5.9 (the radar equation), now with two different paths"
+    },
+    {
+      "id": "p5_11",
+      "dir": "p5_11_ground",
+      "label": "5.11",
+      "title": "Effect of ground reflection",
+      "builds": "a new idea: two rays over flat ground, the image antenna"
     }
   ]
 }

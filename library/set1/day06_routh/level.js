@@ -1,6 +1,6 @@
 // Day 6: Routh stability. Range of K, the oscillation frequency at the limit, and a zero in the right half plane.
 import {
-  F, Grid, Choice, n, nt, dg, pick, pmul, padd, pscale, roots, sim, memo, locusBranches,
+  F, W, Grid, Choice, n, nt, dg, pick, pmul, padd, pscale, roots, sim, memo, locusBranches,
   frame, line, text, note, mark, band, css, timePlot, drawBranches,
 } from '../../../playground/kit.js';
 
@@ -77,8 +77,18 @@ export default {
         p => r`\(T=\dfrac{N}{D+N}=\dfrac{K}{s(s+${p.p1})(s+${p.p2})+K}\). The \(K\) on the bottom is the numerator of \(G\), added to its denominator.`,
         p => r`\((s+${p.p1})(s+${p.p2})=s^2+${p.p1 + p.p2}s+${p.p1 * p.p2}\). Multiply by \(s\), then add \(K\).`,
       ],
-      working: (p, A) => r`\[T(s)=\frac{\dfrac{K}{s(s+${p.p1})(s+${p.p2})}}{1+\dfrac{K}{s(s+${p.p1})(s+${p.p2})}}=\frac{K}{s(s+${p.p1})(s+${p.p2})+K}=\frac{K}{s^3+${A.a2}s^2+${A.a1}s+K}\]
-        The closed-loop poles are the roots of \(s^3+${A.a2}s^2+${A.a1}s+K\). \(K\) lands in the last term because it is the top of \(G\), and the bottom of \(T\) is bottom plus top of \(G\).`,
+      working: (p, A) => W({
+        given: r`\(G(s)=${GA(p)}\): \(N=K\), \(D=s(s+${p.p1})(s+${p.p2})\)`,
+        need: r`the denominator of \(T(s)=Y/R\), expanded`,
+        formulas: r`\(T=\dfrac{G}{1+G}=\dfrac{N}{D+N}\)`,
+        work: [
+          r`\((s+${p.p1})(s+${p.p2})=s^2+(${p.p1}+${p.p2})s+${p.p1}\cdot${p.p2}\)`,
+          r`\(=s^2+${A.a2}s+${A.a1}\)`,
+          r`\(D=s(s^2+${A.a2}s+${A.a1})=s^3+${A.a2}s^2+${A.a1}s\)`,
+          r`\(D+N=s^3+${A.a2}s^2+${A.a1}s+K\)`,
+        ],
+        therefore: r`\(T(s)=\dfrac{K}{s^3+${A.a2}s^2+${A.a1}s+K}\): coefficients \(1,\ ${A.a2},\ ${A.a1},\ K\).`,
+      }),
       draws: 'The closed-loop poles for one value of K are on the s-plane.', pulse: ['spA', 'tA'],
     },
     {
@@ -95,7 +105,18 @@ export default {
         F('rc', r`\(c\)`, (p, A) => A.rc), F('rd', r`\(d\)`, (p, A) => A.rd),
       ],
       hints: [r`Row \(s^3\) takes the 1st and 3rd coefficients, row \(s^2\) the 2nd and 4th.`, (p, A) => r`\(b_1=\dfrac{${A.a2}\cdot${A.a1}-1\cdot K}{${A.a2}}\)`],
-      working: (p, A) => r`\[\begin{array}{c|cc}s^3&1&${A.a1}\\ s^2&${A.a2}&K\\ s^1&\dfrac{${A.rc}-K}{${A.rd}}&0\\ s^0&K&\end{array}\]`,
+      working: (p, A) => W({
+        given: [r`\(s^3+${A.a2}s^2+${A.a1}s+K\)`, r`\(a_0=1\), \(a_1=${A.a2}\), \(a_2=${A.a1}\), \(a_3=K\)`],
+        need: r`the Routh array, and \(c\), \(d\) in the \(s^1\) entry \(\dfrac{c-K}{d}\)`,
+        formulas: [r`rows \(s^3\): \(a_0,\ a_2\); \(s^2\): \(a_1,\ a_3\)`, r`\(b_1=\dfrac{a_1a_2-a_0a_3}{a_1}\), \(\ c_1=\dfrac{b_1a_3-a_1\cdot0}{b_1}\)`],
+        work: [
+          r`\(s^3\): \(1,\ ${A.a1}\); \(\ s^2\): \(${A.a2},\ K\)`,
+          r`\(b_1=\dfrac{${A.a2}\cdot${A.a1}-1\cdot K}{${A.a2}}=\dfrac{${A.rc}-K}{${A.rd}}\)`,
+          r`\(c_1=\dfrac{b_1\cdot K-${A.a2}\cdot0}{b_1}=K\)`,
+          r`first column: \(1,\ ${A.a2},\ \dfrac{${A.rc}-K}{${A.rd}},\ K\)`,
+        ],
+        therefore: r`\(c=${A.rc}\) and \(d=${A.rd}\): the \(s^1\) entry is \(\dfrac{${A.rc}-K}{${A.rd}}\).`,
+      }),
     },
     {
       id: 'Kmax', title: 'Range of K',
@@ -106,8 +127,17 @@ export default {
       ],
       fields: [F('Kmax', r`\(K<\)`, (p, A) => A.Kmax)],
       hints: [r`The \(s^1\) entry \(\dfrac{c-K}{d}\) must stay positive.`],
-      working: (p, A) => r`\[\frac{${A.rc}-K}{${A.rd}}>0\ \Rightarrow\ K<${A.Kmax},\qquad s^0:\ K>0\qquad\Longrightarrow\qquad 0\lt K\lt ${A.Kmax}\]
-        Shortcut check: \(a_1a_2=${A.a2}\cdot${A.a1}=${A.rc}>a_0a_3=K\).`,
+      working: (p, A) => W({
+        given: r`first column \(1,\ ${A.a2},\ \dfrac{${A.rc}-K}{${A.rd}},\ K\)`,
+        need: r`the upper limit on \(K\)`,
+        formulas: [r`stable \(\iff\) no sign change in the first column`, r`shortcut: \(a_1a_2>a_0a_3\)`],
+        work: [
+          r`\(s^1\): \(\dfrac{${A.rc}-K}{${A.rd}}>0\ \Rightarrow\ K\lt ${A.rc}\)`,
+          r`\(s^0\): \(K>0\)`,
+          r`check: \(a_1a_2=${A.a2}\cdot${A.a1}=${A.rc}>a_0a_3=1\cdot K\)`,
+        ],
+        therefore: r`The loop is stable for \(0\lt K\lt ${n(A.Kmax)}\).`,
+      }),
       draws: 'The K slider is unlocked. Drag it through your limit and watch the poles cross.', pulse: ['spA', 'tA'],
     },
     {
@@ -118,7 +148,17 @@ export default {
       fields: [F('w', r`\(\omega\)`, (p, A) => A.w, { unit: 'rad/s' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.w - A.a1) < 1e-6, say: r`That is \(\omega^2\). Take the square root.` }],
       hints: [(p, A) => r`The \(s^2\) row is \(${A.a2},\ K\). With \(K=${A.Kmax}\): \(${A.a2}s^2+${A.Kmax}=0\).`],
-      working: (p, A) => r`\[${A.a2}s^2+${A.Kmax}=0\ \Rightarrow\ s^2=-${A.a1}\ \Rightarrow\ s=\pm j\sqrt{${A.a1}}=\pm j${n(A.w)}\ \text{rad/s}\]`,
+      working: (p, A) => W({
+        given: r`\(K=${n(A.Kmax)}\); row above the zero row: \(s^2\): \(${A.a2},\ K\)`,
+        need: r`the frequency \(\omega\) of the poles on the \(j\omega\) axis`,
+        formulas: r`auxiliary equation \(a_1s^2+K=0\), roots \(s=\pm j\omega\)`,
+        work: [
+          r`\(${A.a2}s^2+${n(A.Kmax)}=0\)`,
+          r`\(s^2=-\dfrac{${n(A.Kmax)}}{${A.a2}}=-${A.a1}\)`,
+          r`\(s=\pm j\sqrt{${A.a1}}=\pm j${n(A.w)}\)`,
+        ],
+        therefore: r`At the limit the loop oscillates at \(\omega=${n(A.w)}\) rad/s.`,
+      }),
       draws: 'The crossing points ±jω are marked.', pulse: ['spA'],
     },
     {
@@ -131,7 +171,21 @@ export default {
         F('c0', r`\(s^0\):`, (p, A) => A.c0, { unit: p => `− ${p.z === 1 ? '' : p.z}K` }),
       ],
       hints: [p => r`\((s+${p.a})(s^2+${p.b}s+${p.c})=s^3+${p.a + p.b}s^2+${p.a * p.b + p.c}s+${p.a * p.c}\). Then add \(Ks\) and \(-${p.z}K\).`],
-      working: (p, A) => r`\[s^3+${A.c2}s^2+(${A.c1}+K)s+(${A.c0}-${p.z === 1 ? '' : p.z}K)=0\] The minus sign in the last term comes from the zero at \(s=+${p.z}\).`,
+      working: (p, A) => {
+        const zK = `${p.z === 1 ? '' : p.z}K`;
+        return W({
+          given: r`\(G(s)=${GB(p)}\): \(N=K(s-${p.z})\), \(D=(s+${p.a})(s^2+${p.b}s+${p.c})\)`,
+          need: r`the coefficients of the bottom of \(T\), \(D+N\)`,
+          formulas: [r`\(T=\dfrac{N}{D+N}\)`, r`stable only if all coefficients are present and positive`],
+          work: [
+            r`\(D=s^3+(${p.a}+${p.b})s^2+(${p.a}\cdot${p.b}+${p.c})s+${p.a}\cdot${p.c}\)`,
+            r`\(D=s^3+${A.c2}s^2+${A.c1}s+${A.c0}\)`,
+            r`\(N=Ks-${zK}\)`,
+            r`\(D+N=s^3+${A.c2}s^2+(${A.c1}+K)s+(${A.c0}-${zK})\)`,
+          ],
+          therefore: r`\(s^2\): \(${A.c2}\), \(s^1\): \(${A.c1}+K\), \(s^0\): \(${A.c0}-${zK}\); the minus comes from the zero at \(s=+${p.z}\).`,
+        });
+      },
       draws: 'The closed-loop poles for part (b) are drawn.', pulse: ['spB'],
     },
     {
@@ -149,9 +203,22 @@ export default {
         (p, A) => r`\(b_1=\dfrac{${A.c2}(${A.c1}+K)-1\cdot(${A.c0}-${p.z === 1 ? '' : p.z}K)}{${A.c2}}\). Careful with the minus in front of the bracket.`,
         (p, A) => r`The \(s^0\) row is just \(a_3=${A.c0}-${p.z === 1 ? '' : p.z}K\). It must be positive too.`,
       ],
-      working: (p, A) => r`\[\begin{array}{c|cc}s^3&1&${A.c1}+K\\ s^2&${A.c2}&${A.c0}-${p.z === 1 ? '' : p.z}K\\ s^1&b_1&0\\ s^0&${A.c0}-${p.z === 1 ? '' : p.z}K&\end{array}\]
-        \[b_1=\frac{${A.c2}(${A.c1}+K)-(${A.c0}-${p.z === 1 ? '' : p.z}K)}{${A.c2}}=\frac{${A.c2 * A.c1 - A.c0}+${A.c2 + p.z}K}{${A.c2}}\]
-        \(b_1>0\) for every \(K>0\): no limit from this row. The \(s^0\) row gives the limit: \(${A.c0}-${p.z === 1 ? '' : p.z}K>0\Rightarrow K\lt ${n(A.KmaxB)}\). Range: \(0\lt K\lt ${n(A.KmaxB)}\).`,
+      working: (p, A) => {
+        const zK = `${p.z === 1 ? '' : p.z}K`;
+        return W({
+          given: [r`\(s^3+${A.c2}s^2+(${A.c1}+K)s+(${A.c0}-${zK})\)`, r`\(a_0=1\), \(a_1=${A.c2}\), \(a_2=${A.c1}+K\), \(a_3=${A.c0}-${zK}\)`],
+          need: r`the entry that limits \(K\), and the upper limit`,
+          formulas: [r`\(b_1=\dfrac{a_1a_2-a_0a_3}{a_1}\), \(\ c_1=a_3\)`, r`stable \(\iff\) first column all positive`],
+          work: [
+            r`\(s^3\): \(1,\ ${A.c1}+K\); \(\ s^2\): \(${A.c2},\ ${A.c0}-${zK}\)`,
+            r`\(b_1=\dfrac{${A.c2}(${A.c1}+K)-1\cdot(${A.c0}-${zK})}{${A.c2}}\)`,
+            r`\(b_1=\dfrac{${A.c2 * A.c1}-${A.c0}+(${A.c2}+${p.z})K}{${A.c2}}=\dfrac{${A.c2 * A.c1 - A.c0}+${A.c2 + p.z}K}{${A.c2}}\)`,
+            r`\(b_1>0\) for every \(K>0\): no limit from \(s^1\)`,
+            r`\(s^0\): \(${A.c0}-${zK}>0\ \Rightarrow\ K\lt\dfrac{${A.c0}}{${p.z}}=${n(A.KmaxB)}\)`,
+          ],
+          therefore: r`The \(s^0\) row sets the limit: stable for \(0\lt K\lt ${n(A.KmaxB)}\).`,
+        });
+      },
       draws: 'The part (b) K slider is unlocked.', pulse: ['spB'],
     },
     {
@@ -160,8 +227,21 @@ export default {
       formula: { name: 'Zero constant term', tex: r`a_n=0\ \Rightarrow\ s\cdot(\dots)=0\ \Rightarrow\ \text{a root at }[[s=0]]`, wrong: [r`s=\pm j\omega`, 's=-1', r`s=\infty`] },
       fields: [Choice('poleB', 'The pole sits', ['at the origin, s = 0', 'on the jω axis as a pair ±jω', 'at s = −∞', 'on top of the zero'], () => 0)],
       hints: ['If the constant term is zero you can factor an s out of the whole polynomial.', 'Drag the part (b) slider to the limit and look.'],
-      working: (p, A) => r`With \(K=${n(A.KmaxB)}\): \(s^3+${A.c2}s^2+${n(A.c1 + A.KmaxB)}s=s\,(s^2+${A.c2}s+${n(A.c1 + A.KmaxB)})=0\). One pole is at \(s=0\).
-        It leaves along the <b>real axis</b>, so the output drifts away without oscillating. In (a) a pair crossed at \(\pm j\omega\) and the output oscillated. Past the limit that real pole is pulled toward the zero at \(s=+${p.z}\).`,
+      working: (p, A) => {
+        const zK = `${p.z === 1 ? '' : p.z}K`, k1 = n(A.c1 + A.KmaxB);
+        return W({
+          given: [r`\(K=${n(A.KmaxB)}\)`, r`\(s^3+${A.c2}s^2+(${A.c1}+K)s+(${A.c0}-${zK})\)`],
+          need: r`where the pole that is about to leave the left half plane sits`,
+          formulas: r`constant term \(a_n=0\ \Rightarrow\ s\cdot(\dots)=0\ \Rightarrow\) a root at \(s=0\)`,
+          work: [
+            r`\(s^0\): \(${A.c0}-${p.z}\cdot${n(A.KmaxB)}=0\)`,
+            r`\(s^1\): \(${A.c1}+${n(A.KmaxB)}=${k1}\)`,
+            r`\(s^3+${A.c2}s^2+${k1}s=s\,(s^2+${A.c2}s+${k1})=0\)`,
+            r`roots: \(s=0\), and the roots of \(s^2+${A.c2}s+${k1}\) (left half plane: both coefficients positive)`,
+          ],
+          therefore: r`One pole sits at the origin, \(s=0\): it leaves along the <b>real axis</b>, so the output drifts away without oscillating (unlike the \(\pm j\omega\) pair in (a)).`,
+        });
+      },
     },
   ],
 

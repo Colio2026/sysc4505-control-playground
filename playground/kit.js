@@ -58,6 +58,13 @@ export const Sketch = (id, label, plot, ans, view, opts = {}) => ({ id, label, p
 // with the exact value shown beside it.
 export const GRAPH = { angle: { abs: 2 }, length: { rel: 0.04 }, gain: { rel: 0.08 }, dB: { abs: 0.5 } };
 
+// A step's worked answer, in the owner's format (2026-12-05): Given, Need, Formulas used, Work (every value substituted),
+// Therefore. Each part is HTML with inline TeX; `work` may be an array of lines.
+export function W({ given, need, formulas, work, therefore }) {
+  const row = (label, body) => (body ? `<div class="wk-row"><span class="wk-lbl">${label}</span><div class="wk-body">${[].concat(body).map(l => `<div class="wk-ln">${l}</div>`).join('')}</div></div>` : '');
+  return `<div class="wk">${row('Given', given)}${row('Need', need)}${row('Formulas used', formulas)}${row('Work', work)}${row('Therefore', therefore)}</div>`;
+}
+
 // Integer from lo to hi inclusive.
 export const randInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
 export const range = (a, b, nPts) => Array.from({ length: nPts + 1 }, (_, i) => a + (b - a) * i / nPts);

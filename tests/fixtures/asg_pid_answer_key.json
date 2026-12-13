@@ -1,0 +1,6 @@
+{
+  "_comment": "Assignments set, PID and error levels. No professor's solutions: every key was worked by hand and checked by tests/reference_asg_pid.py. a4q1 (A4 Q1, assignment numbers): D(s) = (s^2+2.828s+4)(s+4) expanded; gains by matching s^3+(2+2kD)s^2+2kPs+2kI; c_ss = 0 by the final value theorem; pdOffset = 1/kP with kI = 0. a3q1 and a3q2 are symbolic in the assignment; these numbers are the example each level states (a3q1: a=4, b=8, K=2, e_ss = (a-K)/b; a3q2: K=4, T=0.25, a=2, e_ss at ki=0 is a/K, ki = 1/K).",
+  "asg/a4q1": { "re": -1.414, "im": 1.414, "D": [1, 6.828, 15.31, 16], "kD": 2.414, "kP": 7.656, "kI": 8, "css": 0, "pdOffset": 0.1306 },
+  "asg/a3q1": { "type": 1, "Kv": 4, "ess": 0.25 },
+  "asg/a3q2": { "ess0": 0.5, "ki": 0.25 }
+}

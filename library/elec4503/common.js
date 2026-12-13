@@ -1,5 +1,43 @@
 // Plots shared by the ELEC 4503 levels.
-import { frame, line, text, mark, band, note, css, nt, arrow, smithFrame, gammaCircle, polarFrame, polarCurve, rf } from '../../playground/kit.js';
+import { frame, line, text, mark, band, note, css, n, nt, arrow, smithFrame, gammaCircle, polarFrame, polarCurve, rf } from '../../playground/kit.js';
+
+// Lines for the "Work" row of a worked answer (kit W), every number substituted.
+const R = String.raw, dg = x => (x * 180) / Math.PI;
+export const zTex = z => (Math.abs(z[1]) < 1e-9 ? `${n(z[0])}` : `${n(z[0])}${z[1] < 0 ? '-' : '+'}j${n(Math.abs(z[1]))}`);
+export const par = v => (v < 0 ? `(${n(v)})` : n(v));
+
+// Gamma = (Z - Z0)/(Z + Z0): top and bottom as magnitude and angle, then divide and subtract. Z0 = 1 for a normalized z.
+export function gammaLines(Z, Z0) {
+  const N = [Z[0] - Z0, Z[1]], D = [Z[0] + Z0, Z[1]], nm = Math.hypot(...N), dm = Math.hypot(...D);
+  const G = rf.gammaL(Z, Z0), g = rf.cabs(G), ang = dg(rf.carg(G));
+  const out = [R`\(\Gamma_L=\dfrac{(${zTex(Z)})-${Z0}}{(${zTex(Z)})+${Z0}}=\dfrac{${zTex(N)}}{${zTex(D)}}\)`];
+  if (Math.abs(Z[1]) < 1e-9) {
+    out.push(N[0] < 0
+      ? R`\(=${n(N[0] / D[0])}\): negative and real, so \(|\Gamma_L|=${n(g)}\) and \(\angle\Gamma_L=180^\circ\)`
+      : R`\(=${n(N[0] / D[0])}\): positive and real, so \(|\Gamma_L|=${n(g)}\) and \(\angle\Gamma_L=0^\circ\)`);
+    return out;
+  }
+  const aN = dg(Math.atan2(N[1], N[0])), aD = dg(Math.atan2(D[1], D[0])), diff = aN - aD;
+  out.push(
+    R`top: \(\sqrt{${par(N[0])}^2+${par(N[1])}^2}=${n(nm)}\), angle \(${n(aN)}^\circ\)`,
+    R`bottom: \(\sqrt{${par(D[0])}^2+${par(D[1])}^2}=${n(dm)}\), angle \(${n(aD)}^\circ\)`,
+    R`\(|\Gamma_L|=\dfrac{${n(nm)}}{${n(dm)}}=${n(g)}\), \(\ \angle\Gamma_L=${n(aN)}^\circ-${par(aD)}^\circ=${n(diff)}^\circ${Math.abs(diff - ang) > 1e-6 ? R`\equiv${n(ang)}^\circ` : ''}\)`);
+  return out;
+}
+// Z = Z0 (1 + Gamma)/(1 - Gamma), Gamma given as [re, im]: top and bottom in polar form, then back to R + jX.
+export function zFromGammaLines(G, Z0) {
+  const T = [1 + G[0], G[1]], B = [1 - G[0], -G[1]], tm = Math.hypot(...T), bm = Math.hypot(...B);
+  const aT = dg(Math.atan2(T[1], T[0])), aB = dg(Math.atan2(B[1], B[0])), M = tm / bm, a = aT - aB, Z = rf.zFromGamma(G, Z0);
+  return [
+    R`\(\Gamma_L=${zTex(G)}\)`,
+    R`\(1+\Gamma_L=${zTex(T)}=${n(tm)}\angle${n(aT)}^\circ\), \(\ 1-\Gamma_L=${zTex(B)}=${n(bm)}\angle${n(aB)}^\circ\)`,
+    R`\(Z_L=${Z0}\cdot\dfrac{${n(tm)}}{${n(bm)}}\angle(${n(aT)}^\circ-${par(aB)}^\circ)=${n(Z0 * M)}\angle${n(a)}^\circ\)`,
+    R`\(=${n(Z0 * M)}\cos(${n(a)}^\circ)+j\,${n(Z0 * M)}\sin(${n(a)}^\circ)=${zTex(Z)}\ \Omega\)`,
+  ];
+}
+export const sLine = g => R`\(S=\dfrac{1+${n(g)}}{1-${n(g)}}=${n(rf.vswr(g))}\)`;
+export const rlLine = g => R`\(\text{RL}=-20\log_{10}(${n(g)})=${n(rf.returnLoss(g))}\) dB`;
+export const prLine = g => R`\(|\Gamma_L|^2=${n(g)}^2=${n(g * g, 4)}=${n(100 * g * g, 3)}\,\%\)`;
 
 // The mode chart: one row per mode, a bar from its cutoff to the right edge (it propagates there), and the operating
 // frequencies as vertical lines. modes: [{name, fc (Hz), show}]; o: {fmax (Hz), ops: [{f, label}], band: [f1, f2],
@@ -102,7 +140,7 @@ export function swPlot(cv, G, o) {
 // A pattern in a plane through the array (z) axis. curves: [{r: theta => value in [0, 1], col, wd, dash}];
 // o: {rays: [{deg, col, label}] drawn on both halves, note}.
 export function patternPlot(cv, curves, o = {}) {
-  const f = polarFrame(cv, { maxH: o.maxH || 380, axisLabel: o.axisLabel || 'z' });
+  const f = polarFrame(cv, { maxH: o.maxH || 380, axisLabel: o.axisLabel || 'z', rLabel: o.rLabel || (/array/.test(o.axisLabel || '') ? ['radius =', '|AF| ÷ max'] : undefined) });
   for (const c of curves) polarCurve(f, c.r, c.col || css('--a'), c.wd || 2.4, c.dash || []);
   for (const ray of o.rays || []) {
     const t = (ray.deg * Math.PI) / 180, col = ray.col || css('--b');

@@ -1,0 +1,6 @@
+{
+  "_comment": "Assignments set, lead / lead-lag levels. No professor's solutions were available. asg/a5q4: the owner's handwritten solution of A5 Q4 (wn 4, zeta 0.5, angle of G -240, deficiency 60, bisector zero -2 and pole -8, T1 1/2, gamma 4, Kc 19.2, Kv with the lead 3, beta 26.7, T2 10, lag pole 0.00375; his lag angle -1.2 is -1.209 unrounded; third pole -12 of the lead-only loop by the sum rule). asg/a4q2: computed with the compensator zero on the plant pole (T1 = 1): K = 0.3, T2 = 1/3, the same design as 0.9 (s+1)/(s+3). asg/a4q3: computed by Prof. Schwartz's bisector method (notes p.59-61) with the sensor pole in the loop.",
+  "asg/a5q4": { "wn": 4, "zeta": 0.5, "KvOld": 0.625, "angG": -240, "phi": 60, "z": 2, "pp": 8, "T1": 0.5, "gam": 4, "Kc": 19.2, "third": -12, "KvLead": 3, "beta": 26.67, "T2": 10, "pl": 0.00375, "lagAng": -1.209 },
+  "asg/a4q2": { "s1re": -1.5, "s1im": 2.598, "angG": -220.89, "phi": 40.89, "T1": 1, "thp": 60, "pp": 3, "T2": 0.3333, "K": 0.3, "a1": 3, "a0": 9 },
+  "asg/a4q3": { "s1re": -0.1, "s1im": 0.1732, "angGH": -250.89, "phi": 70.89, "z": 0.08348, "pp": 0.4791, "Kc": 0.08783, "s3": -0.1644, "s4": -1.1147 }
+}

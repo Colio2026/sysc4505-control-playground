@@ -1,5 +1,5 @@
 {
-  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6). Chapter 3: angles theta in degrees from the array axis, lists of nulls/maxima in increasing order, kd and alpha in radians. Chapter 4: eta = 120 pi; powers in W (pradmW in mW), intensities in W/sr, D as a ratio and DdB in dB, H0 in A (H = H0 f(theta)/r).",
+  "_comment": "ELEC 4503. Plain ids: the printed answers of PRACTICE_PROBLEMS_ELEC_4503_FALL_20262.pdf (chapter 5: FALL_20263.pdf) (they used c = 2.998e8; the app uses the sheet's 3e8, under 0.2% apart). '@daily': the ELEC 4503 answers of Finals_Daily_Problems.pdf. Frequencies in GHz, lengths in cm, velocities in 1e8 m/s, beta and alpha per metre, impedances in ohms. nA/nB are how many modes propagate. Chapter 2: angles in degrees, reflected power in %, currents in mA, distances in cm (2.3-2.5) or mm (2.6). Chapter 3: angles theta in degrees from the array axis, lists of nulls/maxima in increasing order, kd and alpha in radians. Chapter 4: eta = 120 pi; powers in W (pradmW in mW), intensities in W/sr, D as a ratio and DdB in dB, H0 in A (H = H0 f(theta)/r). Chapter 5: c = 3e8, eta = 120 pi; powers in W unless the name says kW/mW/pW, dBm in dBm, gains as ratios (GdB in dB), ranges in m (Rnmi in nautical miles), densities in W/m2, fields in V/m (EsuV in microvolts/m), heights in m.",
   "elec4503/p1_2": {
     "fc10": 6.557,
     "fc20": 13.115,
@@ -306,5 +306,51 @@
   "elec4503/p4_3": {
     "pk": 10,
     "rk": 20
+  },
+  "elec4503/p5_3": {
+    "PtkW": 2.643
+  },
+  "elec4503/p5_8": {
+    "Pc": 0.7639
+  },
+  "elec4503/p5_1": {
+    "Ae": 7.125,
+    "G": 35810,
+    "GdB": 45.54,
+    "Rmax": 1168.5,
+    "Rnmi": 0.631,
+    "dens": 500.9
+  },
+  "elec4503/p5_2": {
+    "r": 384300000.0,
+    "Gr": 10930000000.0,
+    "GrdB": 100.4
+  },
+  "elec4503/p5_4": {
+    "PrpW": 21.29,
+    "PrdBm": -76.72
+  },
+  "elec4503/p5_5": {
+    "Pt": 5.116
+  },
+  "elec4503/p5_6": {
+    "G": 79.48,
+    "GdB": 19.0
+  },
+  "elec4503/p5_7": {
+    "Ei": 1.708,
+    "EsuV": 11.36,
+    "PcmW": 30.95,
+    "PrpW": 1.905,
+    "Ae": 11.14
+  },
+  "elec4503/p5_9": {
+    "Pt": 77.52
+  },
+  "elec4503/p5_10": {
+    "PtkW": 1.038
+  },
+  "elec4503/p5_11": {
+    "h2": 5
   }
 }

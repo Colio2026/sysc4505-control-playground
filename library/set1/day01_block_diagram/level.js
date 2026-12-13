@@ -1,6 +1,6 @@
 // Day 1: block diagram reduction. An inner loop (1/s with feedback h) inside a unity outer loop with g/(s+a) in front.
 import {
-  F, Grid, n, nt, dg, pick, padd, roots, sim, polyTex,
+  F, Grid, W, n, nt, dg, pick, padd, roots, sim, polyTex,
   frame, text, note, mark, css, timePlot, line,
 } from '../../../playground/kit.js';
 
@@ -80,7 +80,16 @@ export default {
       fields: [F('inner', r`\(c\)`, (p, A) => A.inner)],
       mistakes: [{ when: (v, p) => Math.abs(v.inner + p.h) < 1e-6, say: 'Negative feedback gives a plus in the denominator: 1 + GH.' }],
       hints: [p => r`\(\dfrac{1/s}{1+${p.h}/s}\). Multiply top and bottom by \(s\).`],
-      working: p => r`\[\frac{1/s}{1+${p.h}\cdot\frac1s}=\frac{1}{s+${p.h}}\] Feedback around an integrator turns the pole at 0 into a pole at \(-${p.h}\).`,
+      working: p => W({
+        given: r`forward \(G=\dfrac1s\), feedback \(H=${p.h}\)`,
+        need: r`the inner loop as one block \(\dfrac{1}{s+c}\): the value of \(c\)`,
+        formulas: r`\(\dfrac{\text{out}}{\text{in}}=\dfrac{G}{1+GH}\)`,
+        work: [
+          r`\(\dfrac{G}{1+GH}=\dfrac{1/s}{1+${p.h}\cdot\frac1s}\)`,
+          r`multiply top and bottom by \(s\): \(\dfrac{1}{s+${p.h}}\)`,
+        ],
+        therefore: r`The inner loop reduces to \(\dfrac{1}{s+${p.h}}\), so \(c=${p.h}\): the integrator's pole moved from 0 to \(-${p.h}\).`,
+      }),
       draws: 'The inner loop collapses into one block.', pulse: ['dia'],
     },
     {
@@ -89,7 +98,17 @@ export default {
       formula: { name: 'Blocks in series', tex: r`G_1\text{ followed by }G_2\ \Rightarrow\ [[G_1G_2]]`, wrong: ['G_1+G_2', r`\dfrac{G_1}{1+G_2}`, r`\dfrac{G_1}{G_2}`] },
       fields: [Grid('denominator', 3, [{ given: '1' }, F('f1', '', (p, A) => A.fwd[1]), F('f0', '', (p, A) => A.fwd[2])], { heads: ['s²', 's¹', 's⁰'], short: 'den' })],
       hints: [p => r`\((s+${p.a})(s+${p.h})\): the \(s\) coefficient is the sum, the constant is the product.`],
-      working: (p, A) => r`\[G(s)=\frac{${p.g}}{(s+${p.a})(s+${p.h})}=\frac{${p.g}}{${polyTex(A.fwd)}}\]`,
+      working: (p, A) => W({
+        given: r`\(\dfrac{${p.g}}{s+${p.a}}\) in series with \(\dfrac{1}{s+${p.h}}\)`,
+        need: r`the forward path \(G(s)\) with its denominator expanded`,
+        formulas: [r`series blocks multiply: \(G=G_1G_2\)`, r`\((s+a)(s+h)=s^2+(a+h)s+ah\)`],
+        work: [
+          r`\(G=\dfrac{${p.g}}{(s+${p.a})(s+${p.h})}\)`,
+          r`\(s\) term: \(${p.a}+${p.h}=${n(A.fwd[1])}\)`,
+          r`constant: \(${p.a}\cdot${p.h}=${n(A.fwd[2])}\)`,
+        ],
+        therefore: r`\(G(s)=\dfrac{${p.g}}{${polyTex(A.fwd)}}\): denominator coefficients 1, ${n(A.fwd[1])}, ${n(A.fwd[2])}.`,
+      }),
       draws: 'The open-loop poles are on the s-plane.', pulse: ['sp'],
     },
     {
@@ -103,7 +122,17 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.t0 - A.fwd[2]) < 1e-6, say: 'Add the numerator to the denominator: the constant term grows by the forward gain.' }],
       hints: [(p, A) => r`\(D+N=${polyTex(A.fwd)}+${p.g}\)`],
-      working: (p, A) => r`\[T(s)=\frac{${p.g}}{${polyTex(A.fwd)}+${p.g}}=\frac{${p.g}}{${polyTex(A.den)}}\]`,
+      working: (p, A) => W({
+        given: r`\(G=\dfrac ND\) with \(N=${p.g}\), \(D=${polyTex(A.fwd)}\); unity feedback`,
+        need: r`\(T(s)\): numerator and denominator coefficients`,
+        formulas: r`\(T=\dfrac{G}{1+G}=\dfrac{N}{D+N}\)`,
+        work: [
+          r`\(D+N=${polyTex(A.fwd)}+${p.g}\)`,
+          r`constant: \(${n(A.fwd[2])}+${p.g}=${n(A.den[2])}\)`,
+          r`\(T(s)=\dfrac{${p.g}}{${polyTex(A.den)}}\)`,
+        ],
+        therefore: r`\(T(s)=\dfrac{${p.g}}{${polyTex(A.den)}}\): numerator ${p.g}, denominator coefficients 1, ${n(A.den[1])}, ${n(A.den[2])}.`,
+      }),
       draws: 'One block is left, and its step response is drawn.', pulse: ['dia', 'step'],
     },
     {
@@ -112,7 +141,20 @@ export default {
       formula: { name: 'Quadratic formula', tex: r`s=\dfrac{-b\pm\sqrt{[[b^2-4ac]]}}{[[2a]]}`, wrong: ['b^2+4ac', 'a', '4ac-b'] },
       fields: [F('re', 'Re', (p, A) => A.re), F('im', '|Im|', (p, A) => A.im)],
       hints: [(p, A) => r`\(b^2-4ac=${n(A.den[1] ** 2)}-${n(4 * A.den[2])}\) is negative, so the poles are a complex pair.`, (p, A) => r`Real part \(-b/2\), imaginary part \(\sqrt{${n(4 * A.den[2] - A.den[1] ** 2)}}/2\).`],
-      working: (p, A) => r`\[s=\frac{-${n(A.den[1])}\pm\sqrt{${n(A.den[1] ** 2)}-${n(4 * A.den[2])}}}{2}=${n(A.re)}\pm j${n(A.im)}\]`,
+      working: (p, A) => {
+        const b = A.den[1], c = A.den[2];
+        return W({
+          given: r`\(${polyTex(A.den)}=0\): \(a=1\), \(b=${n(b)}\), \(c=${n(c)}\)`,
+          need: r`the closed-loop poles (real part and \(|\text{Im}|\))`,
+          formulas: r`\(s=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}\)`,
+          work: [
+            r`\(b^2-4ac=${n(b * b)}-${n(4 * c)}=${n(b * b - 4 * c)}\lt0\): complex pair`,
+            r`real part \(=\dfrac{-b}{2a}=\dfrac{-${n(b)}}{2}=${n(A.re)}\)`,
+            r`\(|\text{Im}|=\dfrac{\sqrt{${n(4 * c - b * b)}}}{2}=${n(A.im)}\)`,
+          ],
+          therefore: r`The closed-loop poles are \(s=${n(A.re)}\pm j${n(A.im)}\).`,
+        });
+      },
       draws: 'The closed-loop poles are on the s-plane.', pulse: ['sp'],
     },
     {
@@ -122,7 +164,13 @@ export default {
       derivation: r`For a unit step \(R=1/s\): \(c(\infty)=\lim_{s\to0}s\cdot T(s)\cdot\dfrac1s=T(0)\). The \(s\) and the \(1/s\) cancel, so the DC gain is just the transfer function at \(s=0\). Only valid when the poles are in the left half plane.`,
       fields: [F('dc', r`\(T(0)\)`, (p, A) => A.dc)],
       hints: [(p, A) => r`Put \(s=0\): \(\dfrac{${p.g}}{${n(A.den[2])}}\).`],
-      working: (p, A) => r`\[T(0)=\frac{${p.g}}{${n(A.den[2])}}=${n(A.dc)}\] The output settles at ${n(A.dc)}, not 1: with no integrator left in the forward path the loop has a steady-state error (Day 5).`,
+      working: (p, A) => W({
+        given: r`\(T(s)=\dfrac{${p.g}}{${polyTex(A.den)}}\)`,
+        need: r`the DC gain \(T(0)\)`,
+        formulas: r`\(c(\infty)=\lim_{s\to0}s\,T(s)\dfrac1s=T(0)\)`,
+        work: r`\(T(0)=\dfrac{${p.g}}{${n(A.den[2])}}=${n(A.dc)}\)`,
+        therefore: r`\(T(0)=${n(A.dc)}\): a unit step settles at ${n(A.dc)}, not 1, because no integrator is left in the forward path.`,
+      }),
       draws: 'The final value is marked on the step response.', pulse: ['step'],
     },
   ],

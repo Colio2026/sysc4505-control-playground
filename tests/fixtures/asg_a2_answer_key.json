@@ -1,0 +1,6 @@
+{
+  "_comment": "Assignment 2 (SYSC 4505, Fall 2026), systems 1 to 3. The assignment's answers are symbolic (state model, transfer function, differential equation) and no professor's solution is available; the symbolic forms are derived in the levels and checked against sympy from the raw physical equations in tests/reference_asg_a2.py. The numbers here are the levels' example values for the plots (monic denominator, numerator, final speed or final acceleration), worked by hand from the transfer functions: S1 with R=1, kt=0.5, J1=0.05, k=2, r1/r2=1/2, J2=0.2, b=0.1, 12 V; S2 with L=0.5, R=2, kt=1, J1=1, J2=2, 3 N.m; S3 with R=1, C=0.1, Ra=2, La=0.5, kt=1, r1/r2=1/2, J=0.5, b=0.5, 12 V.",
+  "asg/a2s1": { "den": [1, 5.5, 82.5, 220], "num": 200, "wss": 10.91 },
+  "asg/a2s2": { "den": [1, 4, 3, 0], "num": 1, "accel": 1 },
+  "asg/a2s3": { "den": [1, 15, 90, 220], "num": 80, "wss": 4.364 }
+}

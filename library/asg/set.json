@@ -1,0 +1,34 @@
+{
+  "id": "asg",
+  "course": "SYSC 4505",
+  "title": "Assignments 1 to 5: the real questions",
+  "blurb": "Every assignment question with its own numbers, worked the hand way: Given, Need, Formulas, Work, Therefore, with hand tables and the construction on the plot. The final has a lead-lag, a PID, a block-diagram reduction and one more question from these.",
+  "chapters": [
+    { "title": "Named for the final", "levels": ["a5q4", "a4q1", "a1a", "a2s1", "a2s2", "a2s3"] },
+    { "title": "Assignment 1 · Linear systems", "levels": ["a1bcd"] },
+    { "title": "Assignment 3 · Error, Routh, root locus", "levels": ["a3q1", "a3q2", "a3q3", "a3q4", "a3q5", "a3q6"] },
+    { "title": "Assignment 4 · Lead design", "levels": ["a4q2", "a4q3", "a4q4"] },
+    { "title": "Assignment 5 · Lag design and Bode", "levels": ["a5q1", "a5q2", "a5q3"] }
+  ],
+  "levels": [
+    { "id": "a5q4", "dir": "a5q4_lead_lag", "label": "A5 Q4", "title": "Lead-lag compensator (root locus)", "builds": "Day 9 (lead by root locus)" },
+    { "id": "a4q1", "dir": "a4q1_pid", "label": "A4 Q1", "title": "PID: pole placement and a step disturbance", "builds": "Day 5 (final value theorem)" },
+    { "id": "a1a", "dir": "a1a_sim_diagram", "label": "A1 (a)", "title": "Simulation diagram to H(s)", "builds": "Day 1 (reducing a loop)" },
+    { "id": "a2s1", "dir": "a2s1_motor_spring", "label": "A2 S1", "title": "Motor, shaft spring and gears", "builds": "Day 4 (DC motor)" },
+    { "id": "a2s2", "dir": "a2s2_generator_motor", "label": "A2 S2", "title": "Generator driving a motor", "builds": "Day 4 (DC motor)" },
+    { "id": "a2s3", "dir": "a2s3_rc_motor", "label": "A2 S3", "title": "RC input, motor and gears", "builds": "Day 4 (DC motor)" },
+    { "id": "a1bcd", "dir": "a1bcd_bode_step", "label": "A1 (b–d)", "title": "Bode by hand, sine response, step response", "builds": "A1 (a)" },
+    { "id": "a3q1", "dir": "a3q1_open_loop_error", "label": "A3 Q1", "title": "Open loop from closed loop; ramp error", "builds": "Day 5" },
+    { "id": "a3q2", "dir": "a3q2_zero_ramp_error", "label": "A3 Q2", "title": "Zero ramp error with a feedforward", "builds": "Day 5" },
+    { "id": "a3q3", "dir": "a3q3_routh", "label": "A3 Q3", "title": "Routh: range of K", "builds": "Day 6" },
+    { "id": "a3q4", "dir": "a3q4_routh_rhp_zero", "label": "A3 Q4", "title": "Routh with a right-half-plane zero", "builds": "Day 6" },
+    { "id": "a3q5", "dir": "a3q5_locus_sketch", "label": "A3 Q5", "title": "Root locus sketch, complex poles", "builds": "Day 7" },
+    { "id": "a3q6", "dir": "a3q6_locus_gain", "label": "A3 Q6", "title": "Root locus: K for ζ = 0.5, graphically", "builds": "Day 8" },
+    { "id": "a4q2", "dir": "a4q2_lead_params", "label": "A4 Q2", "title": "Lead: K, T1 and T2 for ζ and ωn", "builds": "Day 9" },
+    { "id": "a4q3", "dir": "a4q3_space_vehicle", "label": "A4 Q3", "title": "Lead for a space vehicle (1/s², sensor lag)", "builds": "Day 9" },
+    { "id": "a4q4", "dir": "a4q4_lead_bode", "label": "A4 Q4", "title": "Lead by Bode: PM, GM and Kv", "builds": "Day 10" },
+    { "id": "a5q1", "dir": "a5q1_lag_locus", "label": "A5 Q1", "title": "Lag by root locus: raise Kv, keep the poles", "builds": "Day 9" },
+    { "id": "a5q2", "dir": "a5q2_bode_margins", "label": "A5 Q2", "title": "Bode diagram: phase and gain margin", "builds": "Day 10" },
+    { "id": "a5q3", "dir": "a5q3_lag_bode", "label": "A5 Q3", "title": "Lag by Bode: Kv and phase margin", "builds": "Day 10" }
+  ]
+}

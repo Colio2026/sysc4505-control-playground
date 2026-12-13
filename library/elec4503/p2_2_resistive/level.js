@@ -1,5 +1,5 @@
 // ELEC 4503 practice 2.2: the two resistive loads that give a measured VSWR (voltage maximum or minimum at the load).
-import { F, Pt, n, nt, pick, rf, css } from '../../../playground/kit.js';
+import { F, W, Pt, n, nt, pick, rf, css } from '../../../playground/kit.js';
 import { smithPlot, swPlot } from '../common.js';
 
 const r = String.raw;
@@ -31,7 +31,7 @@ export default {
   insights: {
     g: (p, A) => r`\(|\Gamma_L|=${nt(A.g, 4)}\): ${nt(A.prc, 3)} % of the power comes back whichever load it is. On the chart both loads lie on the circle of radius ${nt(A.g, 3)}.`,
     max: (p, A) => r`A maximum at the load means the incident and reflected voltages add there: \(\Gamma_L\) is \(+${nt(A.g, 3)}\), on the right of the real axis, and \(R_L=SZ_0=${nt(A.Zmax, 4)}\ \Omega\) is above \(Z_0\).`,
-    min: (p, A) => r`A minimum at the load means they subtract: \(\Gamma_L=-${nt(A.g, 3)}\) and \(R_L=Z_0/S=${nt(A.Zmin, 4)}\ \Omega\). The two loads multiply to \(Z_0^2\): a quarter-wave line turns one into the other (sheet: \(Z=Z_0^2/Z_L\)).`,
+    min: (p, A) => r`A minimum at the load means they subtract: \(\Gamma_L=-${nt(A.g, 3)}\) and \(R_L=Z_0/S=${nt(A.Zmin, 4)}\ \Omega\). The two loads multiply to \(Z_0^2\): a quarter-wave line turns one into the other (\(Z=Z_0^2/Z_L\)).`,
   },
 
   steps: [
@@ -41,36 +41,58 @@ export default {
       formula: { sheet: 'tl.vswr', near: ['tl.vmax', 'tl.gamma', 'tl.zext'] },
       fields: [F('g', r`\(|\Gamma_L|\)`, (p, A) => A.g)],
       mistakes: [{ when: (v, p) => Math.abs(v.g - (p.s + 1) / (p.s - 1)) < 0.02, say: r`Upside down: \(|\Gamma|=(S-1)/(S+1)\), always below 1.` }],
-      hints: [p => r`\(|\Gamma_L|=(${p.s}-1)/(${p.s}+1)\).`],
-      working: (p, A) => r`\[|\Gamma_L|=\frac{${p.s}-1}{${p.s}+1}=${n(A.g)}\]`,
+      hints: [r`The VSWR line has a second form, solved for \(|\Gamma_L|\). Put \(S\) in.`],
+      working: (p, A) => W({
+        given: r`\(S=${p.s}\)`,
+        need: r`\(|\Gamma_L|\)`,
+        formulas: r`\(S=\dfrac{1+|\Gamma_L|}{1-|\Gamma_L|},\qquad |\Gamma_L|=\dfrac{S-1}{S+1}\) (sheet §3)`,
+        work: r`\(|\Gamma_L|=\dfrac{${p.s}-1}{${p.s}+1}=\dfrac{${n(p.s - 1)}}{${n(p.s + 1)}}=${n(A.g)}\)`,
+        therefore: r`\(|\Gamma_L|=${n(A.g)}\): both loads sit on the circle of radius ${n(A.g)}.`,
+      }),
       draws: 'The VSWR circle is on the chart.', pulse: ['smith'],
     },
     {
       id: 'max', title: 'Voltage maximum at the load',
-      do: p => r`1. Click the circle at \(r=S=${p.s}\) on the horizontal line: a voltage maximum at the load.<br>
-        2. \(R_L=r\,Z_0=S\,Z_0\).`,
-      formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.vswr', 'tl.gammad'] },
+      do: r`A resistive load puts \(\Gamma_L\) on the real axis. Click where the circle crosses it for a voltage maximum at the load, and give \(R_L\).`,
+      formula: [{ sheet: 'tl.zext', near: ['tl.spacing', 'tl.vswr', 'tl.vz'] }, { sheet: 'tl.gamma', near: ['tl.vz', 'tl.y', 'tl.vswr'] }],
       fields: [
         Pt('pmax', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
         F('Zmax', r`\(R_L\)`, (p, A) => A.Zmax, { unit: 'Ω' }),
       ],
       mistakes: [{ when: (v, p, A) => Array.isArray(v.pmax) && v.pmax[0] < 0, say: 'That is the minimum side. A voltage maximum needs Γ = +|Γ|: incident and reflected waves in phase, on the right of the chart.' }],
-      hints: [r`The right-hand crossing is \(r=S\): read it off the chart, or use \(Z(d_{\max})=SZ_0\) with \(d_{\max}=0\).`],
-      working: (p, A) => r`\[\Gamma_L=+${n(A.g)},\qquad R_L=SZ_0=${p.s}(${p.Z0})=${n(A.Zmax)}\ \Omega\]`,
+      hints: [r`The load sits at the maximum, so the impedance-at-the-extremes line gives \(R_L\). Then the sign of \(Z_L-Z_0\) in the \(\Gamma_L\) line puts the point on the right or the left.`],
+      working: (p, A) => W({
+        given: r`\(Z_0=${p.Z0}\ \Omega\), \(S=${p.s}\), \(|\Gamma_L|=${n(A.g)}\), load real, voltage maximum at the load`,
+        need: r`\(\Gamma_L\) on the chart, and \(R_L\)`,
+        formulas: [r`at a \(V_{\max}\): \(Z=SZ_0\) (real) (sheet §3)`, r`\(\Gamma_L=\dfrac{Z_L-Z_0}{Z_L+Z_0}\) (sheet §3)`],
+        work: [r`the load is at the \(V_{\max}\), so \(Z_L=SZ_0\)`,
+          r`\(R_L=SZ_0=${p.s}(${p.Z0})=${n(A.Zmax)}\ \Omega\)`,
+          r`\(R_L>Z_0\), so \(Z_L-Z_0>0\) and \(\Gamma_L\) is positive and real: \(\Gamma_L=+${n(A.g)}\)`,
+          r`on the chart: the right-hand crossing of the circle, at \(r=R_L/Z_0=S=${p.s}\)`],
+        therefore: r`\(R_L=${n(A.Zmax)}\ \Omega\) (above \(Z_0\)).`,
+      }),
       draws: 'The high load and its standing wave are drawn.', pulse: ['smith', 'sw'],
     },
     {
       id: 'min', title: 'Voltage minimum at the load',
-      do: p => r`1. Click the circle at \(r=1/S=${nt(1 / p.s, 3)}\) on the horizontal line: a voltage minimum at the load.<br>
-        2. \(R_L=r\,Z_0=Z_0/S\).`,
-      formula: { sheet: 'tl.zext', near: ['tl.quarter', 'tl.special', 'tl.vmax'] },
+      do: r`Now a voltage minimum at the load: click the other crossing and give \(R_L\).`,
+      formula: [{ sheet: 'tl.zext', near: ['tl.spacing', 'tl.vswr', 'tl.vmax'] }, { sheet: 'tl.gamma', near: ['tl.vz', 'tl.y', 'tl.vswr'] }],
       fields: [
         Pt('pmin', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => [-A.g, 0], { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
         F('Zmin', r`\(R_L\)`, (p, A) => A.Zmin, { unit: 'Ω' }),
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.Zmin - A.Zmax) < 1, say: 'That is the other load. At a minimum the impedance is Z0/S, below Z0.' }],
-      hints: [r`The left-hand crossing is \(r=1/S\): \(Z(d_{\min})=Z_0/S\).`],
-      working: (p, A) => r`\[\Gamma_L=-${n(A.g)},\qquad R_L=\frac{Z_0}{S}=\frac{${p.Z0}}{${p.s}}=${n(A.Zmin)}\ \Omega\]`,
+      hints: [r`The same two sheet lines as for the maximum, now at a \(V_{\min}\).`],
+      working: (p, A) => W({
+        given: r`\(Z_0=${p.Z0}\ \Omega\), \(S=${p.s}\), \(|\Gamma_L|=${n(A.g)}\), load real, voltage minimum at the load`,
+        need: r`\(\Gamma_L\) on the chart, and \(R_L\)`,
+        formulas: [r`at a \(V_{\min}\): \(Z=Z_0/S\) (real) (sheet §3)`, r`\(\Gamma_L=\dfrac{Z_L-Z_0}{Z_L+Z_0}\) (sheet §3)`],
+        work: [r`the load is at the \(V_{\min}\), so \(Z_L=Z_0/S\)`,
+          r`\(R_L=\dfrac{Z_0}{S}=\dfrac{${p.Z0}}{${p.s}}=${n(A.Zmin)}\ \Omega\)`,
+          r`\(R_L\lt Z_0\), so \(Z_L-Z_0\lt0\) and \(\Gamma_L\) is negative and real: \(\Gamma_L=-${n(A.g)}\) (angle \(180^\circ\))`,
+          r`on the chart: the left-hand crossing, at \(r=R_L/Z_0=1/S=${n(1 / p.s)}\)`],
+        therefore: r`\(R_L=${n(A.Zmin)}\ \Omega\) (below \(Z_0\)).`,
+      }),
       draws: 'The low load and its standing wave are drawn.', pulse: ['smith', 'sw'],
     },
   ],

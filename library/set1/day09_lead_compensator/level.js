@@ -1,7 +1,7 @@
 // Day 9: lead compensator by root locus. Plant Kg / (s (s+a)); find Gc = Kc (s+z)/(s+p) for a desired pole pair.
 // Two methods: the zero is given (the problem set), or both are placed by Prof. Schwartz's bisector construction (notes p.59-61).
 import {
-  F, Pt, Dir, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, pscale, roots, sim, memo, deg, rad, cabs, csub, wrap180,
+  F, Pt, Dir, Sketch, GRAPH, W, n, nt, dg, pick, C, pmul, padd, pscale, roots, sim, memo, deg, rad, cabs, csub, wrap180,
   angleFrom, angleSum, gainAt, locusBranches,
   frame, line, text, note, mark, zetaRay, wnCircle, css, timePlot, drawBranches,
 } from '../../../playground/kit.js';
@@ -13,6 +13,11 @@ const clDen = (p, z, pp, Kc) => padd(olDen(p, pp), pscale([1, z], Kc * p.Kg));
 const pol = rs => rs.map(q => (Math.abs(q[1]) < 1e-9 ? nt(q[0], 3) : `${nt(q[0], 3)}${q[1] < 0 ? '−' : '+'}j${nt(Math.abs(q[1]), 3)}`)).join(',  ');
 const given = p => p.method !== 'bisector';
 const bisector = p => p.method === 'bisector';
+// Workings: a square with negatives in brackets; the protractor angle of a vector (dx, dy), dy > 0; a distance to s1.
+const sq = x => (x < 0 ? `(${n(x)})^2` : `${n(x)}^2`);
+const angTex = (dx, dy) => (Math.abs(dx) < 1e-9 ? r`90^\circ` : dx > 0 ? r`\tan^{-1}\dfrac{${n(dy)}}{${n(dx)}}` : r`180^\circ-\tan^{-1}\dfrac{${n(dy)}}{${n(-dx)}}`);
+const distTex = (dx, dy, d) => r`\sqrt{${sq(dx)}+${sq(dy)}}=${n(d)}`;
+const s1Tex = A => r`s_1=${n(A.s1re)}+j${n(A.s1im)}`;
 
 // Where a ray from s1 at angle g (degrees, pointing below the axis) meets the real axis: returns the distance to the left of 0.
 const hitAxis = (s1, g) => { const t = s1[1] / -Math.sin(rad(g)); return -(s1[0] + t * Math.cos(rad(g))); };
@@ -95,7 +100,17 @@ export default {
       fields: [F('s1re', 'Re', (p, A) => A.s1re), F('s1im', 'Im', (p, A) => A.s1im)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.s1re - A.sig) < 0.02, say: 'Left half plane: the real part is negative.' }],
       hints: [p => r`Real part \(-${p.zeta}\cdot${p.wn}\). Imaginary part \(${p.wn}\sqrt{1-${p.zeta}^2}\).`],
-      working: (p, A) => r`\[s_1=-${p.zeta}\cdot${p.wn}\pm j${p.wn}\sqrt{1-${p.zeta}^2}=${n(A.s1re)}\pm j${n(A.s1im)}\]`,
+      working: (p, A) => W({
+        given: r`\(\zeta=${p.zeta}\), \(\omega_n=${p.wn}\) rad/s`,
+        need: r`the desired closed-loop poles \(s_1\)`,
+        formulas: r`\(s_1=-\zeta\omega_n\pm j\,\omega_n\sqrt{1-\zeta^2}\)`,
+        work: [
+          r`\(\sigma=\zeta\omega_n=${p.zeta}\times${p.wn}=${n(A.sig)}\)`,
+          r`\(\omega_d=${p.wn}\sqrt{1-${p.zeta}^2}=${p.wn}\sqrt{${n(1 - p.zeta * p.zeta)}}\)`,
+          r`\(\phantom{\omega_d}=${p.wn}\times${n(Math.sqrt(1 - p.zeta * p.zeta))}=${n(A.wd)}\)`,
+        ],
+        therefore: r`The desired poles are \(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\).`,
+      }),
       draws: 'The target poles are on the s-plane. The grey locus (gain alone) does not pass through them.', pulse: ['sp', 'step'],
     },
     {
@@ -108,7 +123,17 @@ export default {
         F('angG', r`\(\angle G(s_1)\)`, (p, A) => A.angG, { unit: '°', tol: { abs: 0.8 }, graph: { abs: 3 }, mod: 360 }),
       ],
       hints: [(p, A) => r`From 0 the vector is \((${n(A.s1re)},\ ${n(A.s1im)})\): second quadrant, so \(180^\circ-\tan^{-1}(${n(A.s1im)}/${n(A.sig)})\).`, 'The plant has no zeros, so the angle of G is minus the sum of the two pole angles.'],
-      working: (p, A) => r`\[\angle G(s_1)=-(${n(A.ang0)}^\circ+${n(A.anga)}^\circ)=${n(A.angG)}^\circ\]`,
+      working: (p, A) => W({
+        given: r`\(${s1Tex(A)}\); plant poles at \(0\) and \(-${p.a}\), no zeros`,
+        need: r`the angle from each plant pole to \(s_1\), and \(\angle G(s_1)\)`,
+        formulas: r`\(\angle G(s_1)=-(\theta_0+\theta_a)\) (no zeros)`,
+        work: [
+          r`\(\theta_0=${angTex(A.s1re, A.wd)}=${n(A.ang0)}^\circ\)`,
+          r`\(\theta_a=${angTex(p.a - A.sig, A.wd)}=${n(A.anga)}^\circ\)`,
+          r`\(\angle G(s_1)=-(${n(A.ang0)}^\circ+${n(A.anga)}^\circ)=${n(A.angG)}^\circ\)`,
+        ],
+        therefore: r`\(\theta_0=${n(A.ang0)}^\circ\), \(\theta_a=${n(A.anga)}^\circ\), so \(\angle G(s_1)=${n(A.angG)}^\circ\), not \(-180^\circ\): \(s_1\) is not on the gain-alone locus.`,
+      }),
       draws: 'The vectors from the plant poles are drawn with their angles.', pulse: ['sp'],
     },
     {
@@ -119,7 +144,13 @@ export default {
         <p>On the plot: the angle at \(s_1\) between the line to the lead zero and the line to the lead pole <i>is</i> the lead angle. That is what you set with the protractor in the next step.</p>`,
       fields: [F('phi', r`\(\phi_{def}\)`, (p, A) => A.phi, { unit: '°', tol: { abs: 0.8 }, graph: { abs: 3 } })],
       hints: [(p, A) => r`\(${n(-A.angG)}^\circ-180^\circ\)`],
-      working: (p, A) => r`\[\phi_{def}=${n(-A.angG)}^\circ-180^\circ=${n(A.phi)}^\circ\] The lead must add \(+${n(A.phi)}^\circ\) at \(s_1\).`,
+      working: (p, A) => W({
+        given: r`\(\angle G(s_1)=${n(A.angG)}^\circ\); the angle condition needs \(-180^\circ\)`,
+        need: r`the angle deficiency \(\phi_{def}\)`,
+        formulas: r`\(\phi_{def}=\big|\angle G(s_1)\big|-180^\circ\)`,
+        work: r`\(\phi_{def}=${n(-A.angG)}^\circ-180^\circ=${n(A.phi)}^\circ\)`,
+        therefore: r`The compensator must add \(+${n(A.phi)}^\circ\) at \(s_1\).`,
+      }),
     },
 
     // ---- zero given (the problem set) ----
@@ -132,7 +163,17 @@ export default {
         F('thp', r`\(\theta_p\)`, (p, A) => A.thp, { unit: '°', tol: { abs: 0.8 }, graph: { abs: 3 } }),
       ],
       hints: [(p, A) => r`From the zero the vector is \((${n(p.z - A.sig)},\ ${n(A.s1im)})\).`, r`\(\theta_p=\theta_z-\phi_{def}\)`],
-      working: (p, A) => r`\[\theta_z=\tan^{-1}\frac{${n(A.s1im)}}{${n(p.z - A.sig)}}=${n(A.thz)}^\circ,\qquad\theta_p=${n(A.thz)}^\circ-${n(A.phi)}^\circ=${n(A.thp)}^\circ\]`,
+      working: (p, A) => W({
+        given: r`\(${s1Tex(A)}\), zero at \(-${p.z}\), \(\phi_{def}=${n(A.phi)}^\circ\)`,
+        need: r`the zero's angle \(\theta_z\) and the pole's angle \(\theta_p\)`,
+        formulas: [r`\(\theta_z=\tan^{-1}\dfrac{\omega_d}{z-\sigma}\)`, r`\(\theta_z-\theta_p=\phi_{def}\)`],
+        work: [
+          r`\(z-\sigma=${p.z}-${n(A.sig)}=${n(p.z - A.sig)}\)`,
+          r`\(\theta_z=${angTex(p.z - A.sig, A.wd)}=${n(A.thz)}^\circ\)`,
+          r`\(\theta_p=${n(A.thz)}^\circ-${n(A.phi)}^\circ=${n(A.thp)}^\circ\)`,
+        ],
+        therefore: r`\(\theta_z=${n(A.thz)}^\circ\), and the pole must have \(\theta_p=${n(A.thp)}^\circ\).`,
+      }),
       draws: 'The zero\'s vector and angle are drawn.', pulse: ['sp'],
     },
     {
@@ -148,7 +189,17 @@ export default {
       })],
       mistakes: [{ when: (v, p, A) => v.pole[0] > -A.z, say: 'A lead pole sits further from the origin than its zero (left of it).' }],
       hints: [(p, A) => r`The protractor should read \(${n(A.phi)}^\circ\) when you are on the pole.`, (p, A) => r`By trigonometry: \(p=${n(A.sig)}+\dfrac{${n(A.wd)}}{\tan ${n(A.thp)}^\circ}\).`],
-      working: (p, A) => r`\[p=${n(A.sig)}+\frac{${n(A.wd)}}{\tan${n(A.thp)}^\circ}=${n(A.pp)}\qquad\Rightarrow\qquad G_c(s)=K_c\,\frac{s+${n(A.z)}}{s+${n(A.pp)}}\]`,
+      working: (p, A) => W({
+        given: r`\(\sigma=${n(A.sig)}\), \(\omega_d=${n(A.wd)}\), \(\theta_z=${n(A.thz)}^\circ\), \(\theta_p=${n(A.thp)}^\circ\), zero at \(-${n(A.z)}\)`,
+        need: r`the lead pole \(p\)`,
+        formulas: r`\(p=\sigma+\dfrac{\omega_d}{\tan\theta_p}\) (line to the zero turned by \(\phi_{def}\))`,
+        work: [
+          r`\(p=${n(A.sig)}+\dfrac{${n(A.wd)}}{\tan ${n(A.thp)}^\circ}\)`,
+          r`\(\phantom{p}=${n(A.sig)}+\dfrac{${n(A.wd)}}{${n(Math.tan(rad(A.thp)))}}=${n(A.sig)}+${n(A.pp - A.sig)}=${n(A.pp)}\)`,
+          r`check: \(\theta_z-\theta_p=${n(A.thz)}^\circ-${n(A.thp)}^\circ=${n(A.phi)}^\circ=\phi_{def}\)`,
+        ],
+        therefore: r`The lead pole is at \(s=-${n(A.pp)}\): \(G_c(s)=K_c\dfrac{s+${n(A.z)}}{s+${n(A.pp)}}\).`,
+      }),
       draws: 'The lead pole is placed. The angles at s₁ now add to −180°.', pulse: ['sp'],
     },
 
@@ -161,7 +212,16 @@ export default {
       derivation: r`The bisector is the line around which the zero and the pole are placed symmetrically, \(\phi_{def}/2\) either side. Of all the zero/pole pairs that add \(\phi_{def}\), this one keeps the pole and zero as close together as the geometry allows, which keeps the extra gain small (notes p.59).`,
       fields: [Dir('bis', 'Bisector', 'sp', (p, A) => s1Of(A), (p, A) => A.bis, { tol: { abs: 3 } })],
       hints: [(p, A) => r`The line to the origin points at \(${n(A.toOrigin)}^\circ\), the horizontal at \(180^\circ\) (same as \(-180^\circ\)). The bisector is halfway between them, below the axis.`],
-      working: (p, A) => r`\[\text{bisector}=\tfrac12\big(${n(A.toOrigin)}^\circ+(-180^\circ)\big)=${n(A.bis)}^\circ\]`,
+      working: (p, A) => W({
+        given: r`\(${s1Tex(A)}\), so \(\sigma=${n(A.sig)}\), \(\omega_d=${n(A.wd)}\)`,
+        need: r`the direction of the bisector from \(s_1\)`,
+        formulas: [r`line \(s_1\to0\): \(-\tan^{-1}\dfrac{\omega_d}{\sigma}\)`, r`horizontal to the left: \(-180^\circ\)`, r`bisector \(=\tfrac12(\text{sum of the two})\)`],
+        work: [
+          r`\(s_1\to0\): \(-\tan^{-1}\dfrac{${n(A.wd)}}{${n(A.sig)}}=${n(A.toOrigin)}^\circ\)`,
+          r`bisector \(=\tfrac12\big((${n(A.toOrigin)}^\circ)+(-180^\circ)\big)=${n(A.bis)}^\circ\)`,
+        ],
+        therefore: r`The bisector leaves \(s_1\) at \(${n(A.bis)}^\circ\), \(${n(A.bis + 180)}^\circ\) below the leftward horizontal.`,
+      }),
       draws: 'The bisector is drawn.', pulse: ['sp'],
     },
     {
@@ -175,8 +235,28 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => v.bz[0] < v.bp[0], say: 'Zero and pole are swapped: in a lead compensator the zero is the one nearer the origin.' }],
       hints: [(p, A) => r`The protractor should read \(${n(A.phi / 2)}^\circ\) for each.`, (p, A) => r`The zero line points at \(${n(A.bis + A.phi / 2)}^\circ\), the pole line at \(${n(A.bis - A.phi / 2)}^\circ\).`],
-      working: (p, A) => r`Zero line at \(${n(A.bis)}^\circ+${n(A.phi / 2)}^\circ=${n(A.bis + A.phi / 2)}^\circ\) hits the axis at \(-${n(A.z)}\); pole line at \(${n(A.bis - A.phi / 2)}^\circ\) at \(-${n(A.pp)}\).
-        \[G_c(s)=K_c\,\frac{s+${n(A.z)}}{s+${n(A.pp)}}\] (Prof. Schwartz's example, the same numbers: zero \(-2.9\), pole \(-5.5\).)`,
+      working: (p, A) => {
+        const zl = A.bis + A.phi / 2, pl = A.bis - A.phi / 2;
+        const ex = p.Kg === 4 && p.a === 2 && p.zeta === 0.5 && p.wn === 4;
+        return W({
+          given: r`\(${s1Tex(A)}\), bisector at \(${n(A.bis)}^\circ\), \(\phi_{def}=${n(A.phi)}^\circ\)`,
+          need: r`the lead zero \(z\) and pole \(p\) on the real axis`,
+          formulas: [
+            r`zero line: bisector \(+\tfrac{\phi_{def}}{2}\)`,
+            r`pole line: bisector \(-\tfrac{\phi_{def}}{2}\)`,
+            r`a line at angle \(g\) from \(s_1\) meets the axis at`,
+            r`\(-\Big(\sigma+\dfrac{\omega_d}{\tan\theta}\Big)\), with \(\theta=180^\circ+g\)`,
+          ],
+          work: [
+            r`zero line: \(${n(A.bis)}^\circ+${n(A.phi / 2)}^\circ=${n(zl)}^\circ\), so \(\theta_z=${n(A.thz)}^\circ\)`,
+            r`\(z=${n(A.sig)}+\dfrac{${n(A.wd)}}{\tan ${n(A.thz)}^\circ}=${n(A.sig)}+${n(A.z - A.sig)}=${n(A.z)}\)`,
+            r`pole line: \(${n(A.bis)}^\circ-${n(A.phi / 2)}^\circ=${n(pl)}^\circ\), so \(\theta_p=${n(A.thp)}^\circ\)`,
+            r`\(p=${n(A.sig)}+\dfrac{${n(A.wd)}}{\tan ${n(A.thp)}^\circ}=${n(A.sig)}+${n(A.pp - A.sig)}=${n(A.pp)}\)`,
+          ],
+          therefore: r`Zero at \(-${n(A.z)}\), pole at \(-${n(A.pp)}\): \(G_c(s)=K_c\dfrac{s+${n(A.z)}}{s+${n(A.pp)}}\).`
+            + (ex ? r` (Prof. Schwartz's example, the same numbers: zero \(-2.9\), pole \(-5.5\).)` : ''),
+        });
+      },
       draws: 'The lead zero and pole are placed. The angles at s₁ now add to −180°.', pulse: ['sp'],
     },
 
@@ -192,7 +272,20 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.Kc - A.Kc * p.Kg) < 0.06 * A.Kc * p.Kg && p.Kg !== 1, say: (v, p) => r`Divide by the plant gain ${p.Kg} too: it is already part of the loop.` }],
       hints: [(p, A) => r`\(|s_1|=\omega_n=${p.wn}\). The others are \(\sqrt{(\text{horizontal})^2+${n(A.wd)}^2}\), or read them with the ruler.`, 'Pole distances on top, the zero distance and the plant gain on the bottom.'],
-      working: (p, A) => r`\[K_c=\frac{${n(A.m0)}\times${n(A.ma)}\times${n(A.mp)}}{${p.Kg}\times${n(A.mz)}}=${n(A.Kc)}\]`,
+      working: (p, A) => W({
+        given: r`\(${s1Tex(A)}\), \(K_g=${p.Kg}\); poles \(0,\ -${p.a},\ -${n(A.pp)}\); zero \(-${n(A.z)}\)`,
+        need: r`\(K_c\) from the magnitude condition`,
+        formulas: [r`\(K_c=\dfrac{|s_1|\,|s_1+a|\,|s_1+p|}{K_g\,|s_1+z|}\)`, r`\(|s_1+c|=\sqrt{(c-\sigma)^2+\omega_d^2}\)`],
+        work: [
+          r`\(|s_1|=${distTex(A.sig, A.wd, A.m0)}\)`,
+          r`\(|s_1+${p.a}|=${distTex(p.a - A.sig, A.wd, A.ma)}\)`,
+          r`\(|s_1+${n(A.pp)}|=${distTex(A.pp - A.sig, A.wd, A.mp)}\)`,
+          r`\(|s_1+${n(A.z)}|=${distTex(A.z - A.sig, A.wd, A.mz)}\)`,
+          r`\(K_c=\dfrac{${n(A.m0)}\times${n(A.ma)}\times${n(A.mp)}}{${p.Kg}\times${n(A.mz)}}\)`,
+          r`\(\phantom{K_c}=\dfrac{${n(A.m0 * A.ma * A.mp)}}{${n(p.Kg * A.mz)}}=${n(A.Kc)}\)`,
+        ],
+        therefore: r`\(K_c=${n(A.Kc)}\) puts the closed-loop poles at \(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\).`,
+      }),
       draws: 'The loop is closed with your compensator: the poles land on the target.', pulse: ['sp', 'step'],
     },
     {
@@ -201,8 +294,18 @@ export default {
       formula: { name: 'Sum of the closed-loop poles', tex: r`\begin{gathered}\sum\text{closed-loop poles}=\sum[[\text{open-loop poles}]]\\\text{when }n-m\ge[[2]]\end{gathered}`, wrong: [r`\text{zeros}`, '1', '0'] },
       fields: [F('third', 'third pole at s =', (p, A) => A.third, { tol: { abs: 0.1 } })],
       hints: [(p, A) => r`Open-loop poles: \(0,\ -${p.a},\ -${n(A.pp)}\). Three poles, one zero: \(n-m=2\), so the rule applies.`],
-      working: (p, A) => r`\[0-${p.a}-${n(A.pp)}=2(${n(A.s1re)})+s_3\ \Rightarrow\ s_3=${n(A.third)}\]
-        It sits close to the zero at \(-${n(A.z)}\), which largely cancels its effect, but not fully: expect a little more overshoot than a pure \(\zeta=${p.zeta}\) pair.`,
+      working: (p, A) => W({
+        given: r`open-loop poles \(0,\ -${p.a},\ -${n(A.pp)}\); zero \(-${n(A.z)}\); closed-loop pair \(${n(A.s1re)}\pm j${n(A.s1im)}\)`,
+        need: r`the third closed-loop pole \(s_3\)`,
+        formulas: r`\(\sum\text{closed-loop poles}=\sum\text{open-loop poles}\) when \(n-m\ge2\)`,
+        work: [
+          r`\(n-m=3-1=2\), so the rule applies`,
+          r`\(0+(-${p.a})+(-${n(A.pp)})=2(${n(A.s1re)})+s_3\)`,
+          r`\(${n(-p.a - A.pp)}=${n(2 * A.s1re)}+s_3\)`,
+          r`\(s_3=${n(-p.a - A.pp)}+${n(2 * A.sig)}=${n(A.third)}\)`,
+        ],
+        therefore: r`The third closed-loop pole is at \(s=${n(A.third)}\), near the zero at \(-${n(A.z)}\), which largely (not fully) cancels it: expect a little more overshoot than a pure \(\zeta=${p.zeta}\) pair.`,
+      }),
       draws: 'The third pole is labelled.', pulse: ['sp'],
     },
     {
@@ -211,8 +314,17 @@ export default {
       formula: { name: 'Kv with a lead compensator', tex: r`K_v=\lim_{s\to0}[[s]]\,G_c(s)\,G(s)=\dfrac{K_c\,[[z]]\,K_g}{[[p]]\,a}`, wrong: ['s^2', '1', r`\omega_n`] },
       fields: [F('KvOld', r`old \(K_v\)`, (p, A) => A.KvOld, { unit: 's⁻¹' }), F('KvNew', r`new \(K_v\)`, (p, A) => A.KvNew, { unit: 's⁻¹', tol: { rel: 0.03 }, graph: GRAPH.gain })],
       hints: [p => r`Old: \(\lim s\cdot\dfrac{${p.Kg}}{s(s+${p.a})}\).`, r`New: put \(s=0\) in \(G_c\) as well: it contributes \(K_c\,z/p\).`],
-      working: (p, A) => r`\[K_v^{old}=\frac{${p.Kg}}{${p.a}}=${n(A.KvOld)},\qquad K_v^{new}=\frac{${n(A.Kc)}\cdot${n(A.z)}\cdot${p.Kg}}{${n(A.pp)}\cdot${p.a}}=${n(A.KvNew)}\ \text{s}^{-1}\]
-        Faster poles <i>and</i> a smaller ramp error than before.`,
+      working: (p, A) => W({
+        given: r`\(K_g=${p.Kg}\), \(a=${p.a}\), \(K_c=${n(A.Kc)}\), \(z=${n(A.z)}\), \(p=${n(A.pp)}\)`,
+        need: r`\(K_v\) of the plant alone and with the compensator`,
+        formulas: [r`\(K_v=\lim_{s\to0}s\,G_c(s)\,G(s)\)`, r`old: \(\dfrac{K_g}{a}\); new: \(\dfrac{K_c\,z\,K_g}{p\,a}\)`],
+        work: [
+          r`\(K_v^{old}=\dfrac{${p.Kg}}{${p.a}}=${n(A.KvOld)}\)`,
+          r`\(K_v^{new}=\dfrac{${n(A.Kc)}\times${n(A.z)}\times${p.Kg}}{${n(A.pp)}\times${p.a}}\)`,
+          r`\(\phantom{K_v^{new}}=\dfrac{${n(A.Kc * A.z * p.Kg)}}{${n(A.pp * p.a)}}=${n(A.KvNew)}\)`,
+        ],
+        therefore: r`\(K_v\) goes from ${n(A.KvOld)} to ${n(A.KvNew)} s\(^{-1}\): faster poles <i>and</i> a smaller ramp error.`,
+      }),
     },
     {
       id: 'sketch', title: 'Sketch the compensated root locus',
@@ -227,8 +339,27 @@ export default {
         (p, A) => r`The third branch runs along the real axis from the lead pole \(-${n(A.pp)}\) to the lead zero \(-${n(A.z)}\).`,
         'In Learn mode the hover readout shows ∠G and K under the cursor while you sketch.',
       ],
-      working: (p, A) => r`Breakaway between \(0\) and \(-${p.a}\), the pair rises through \(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\) (at \(K_c=${n(A.Kc)}\)) toward the vertical asymptotes at \(\sigma_a=${n((-p.a - A.pp + A.z) / 2)}\);
-        the third branch runs from \(-${n(A.pp)}\) to \(-${n(A.z)}\) and holds the third pole \(${n(A.third)}\).`,
+      working: (p, A) => {
+        const sa = (-p.a - A.pp + A.z) / 2;
+        const x = [0, -p.a, -A.pp, -A.z].sort((u, w) => w - u), seg = (u, w) => r`\(${n(u)}\) to \(${n(w)}\)`;
+        return W({
+          given: r`poles \(0,\ -${p.a},\ -${n(A.pp)}\); zero \(-${n(A.z)}\); \(${s1Tex(A)}\), \(K_c=${n(A.Kc)}\)`,
+          need: r`the compensated root locus as \(K_c\) varies`,
+          formulas: [
+            r`\(\sigma_a=\dfrac{\sum\text{poles}-\sum\text{zeros}}{n-m}\)`,
+            r`\(\theta_k=\dfrac{(2k+1)180^\circ}{n-m}\)`,
+            r`real axis: on the locus where the count to the right is odd`,
+          ],
+          work: [
+            r`\(n-m=3-1=2\): \(\theta=\dfrac{180^\circ}{2}=\pm90^\circ\)`,
+            r`\(\sigma_a=\dfrac{0-${p.a}-${n(A.pp)}+${n(A.z)}}{2}=${n(sa)}\)`,
+            r`real axis: ${seg(x[0], x[1])} and ${seg(x[2], x[3])}`,
+            r`at \(s_1\): \(\theta_z-\theta_p-\theta_0-\theta_a\)`,
+            r`\(=${n(A.thz)}^\circ-${n(A.thp)}^\circ-${n(A.ang0)}^\circ-${n(A.anga)}^\circ=-180^\circ\)`,
+          ],
+          therefore: r`The locus runs on the real axis from ${seg(x[0], x[1])} and from ${seg(x[2], x[3])}, and its complex pair passes through \(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\) (at \(K_c=${n(A.Kc)}\)) toward the vertical asymptotes at \(\sigma_a=${n(sa)}\).`,
+        });
+      },
       draws: 'The compensated locus is laid over your sketch: it passes through s₁.', pulse: ['sp'],
     },
   ],

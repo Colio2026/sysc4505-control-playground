@@ -2,10 +2,15 @@
 import {
   F, Grid, Pt, Dir, Segs, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, pderiv, polyval, roots, sim, memo, deg, rad, polyTex,
   centroid, asymptoteAngles, breakPoints, angleFrom, departureAngle, locusBranches,
-  frame, line, text, note, mark, arrow, css, timePlot, drawBranches,
+  frame, line, text, note, mark, arrow, css, timePlot, drawBranches, W,
 } from '../../../playground/kit.js';
 
 const r = String.raw;
+// Angle of the vector (x, y), y > 0, as a worked line (quadrant handled).
+const angTex = (x, y, a) => (Math.abs(x) < 1e-9 ? r`\((0,\ ${n(y)})\) points straight up: \(${n(a)}^\circ\)`
+  : x > 0 ? r`\(\tan^{-1}\dfrac{${n(y)}}{${n(x)}}=${n(a)}^\circ\)`
+    : r`\(180^\circ-\tan^{-1}\dfrac{${n(y)}}{${n(-x)}}=${n(a)}^\circ\)`);
+const cTex = q => (Math.abs(q[1]) < 1e-9 ? n(q[0]) : `${n(q[0])}${q[1] < 0 ? '-' : '+'}j${n(Math.abs(q[1]))}`);
 const quad = p => [1, 2 * p.m, p.m * p.m + p.k * p.k];
 const den = p => pmul(pmul([1, 0], [1, p.a]), quad(p));
 const polesOf = p => [C(0), C(-p.a), C(-p.m, p.k), C(-p.m, -p.k)];
@@ -74,7 +79,18 @@ export default {
         F('nm', r`\(n-m\)`, () => 4, { tol: { abs: 0.01, rel: 0 } }),
       ],
       hints: [r`Quadratic formula: \(s=\dfrac{-b\pm\sqrt{b^2-4c}}{2}\).`, 'Four poles, no zeros.'],
-      working: p => r`Poles: \(s=0,\ -${p.a},\ -${p.m}\pm j${p.k}\). \(n=4,\ m=0\), so four branches and four asymptotes.`,
+      working: p => W({
+        given: r`\(G(s)=${Gtex(p)}\), numerator 1 (no zeros)`,
+        need: r`the open-loop poles and \(n-m\)`,
+        formulas: r`\(s^2+bs+c=0\Rightarrow s=\dfrac{-b\pm\sqrt{b^2-4c}}{2}\)`,
+        work: [
+          r`\(s=0\) and \(s+${p.a}=0\Rightarrow s=-${p.a}\)`,
+          r`\(s=\dfrac{-${2 * p.m}\pm\sqrt{${2 * p.m}^2-4(${p.m * p.m + p.k * p.k})}}{2}\)`,
+          r`\(\phantom{s}=\dfrac{-${2 * p.m}\pm\sqrt{${-4 * p.k * p.k}}}{2}=\dfrac{-${2 * p.m}\pm j${2 * p.k}}{2}=-${p.m}\pm j${p.k}\)`,
+          r`\(n=4,\ m=0\Rightarrow n-m=4-0=4\)`,
+        ],
+        therefore: r`The poles are \(s=0,\ -${p.a},\ -${p.m}\pm j${p.k}\); \(n-m=4\), so four branches all run off along four asymptotes.`,
+      }),
       draws: 'The four open-loop poles are on the s-plane.',
     },
     {
@@ -85,7 +101,17 @@ export default {
       fields: [Segs('seg', 'Toggle the stretches', 'sp', p => [-p.a, 0], () => [false, true, false])],
       mistakes: [{ when: v => v.seg[0] && !v.seg[1], say: 'Left of both real poles there are two poles to the right: an even count. That stretch is not on the locus.' }],
       hints: ['Stand on the real axis and count real poles to your right. The complex pair does not count.', 'Between the two real poles there is exactly one to the right.'],
-      working: p => r`Between \(s=-${p.a}\) and \(s=0\) there is one real pole to the right (odd): on the locus. Left of \(-${p.a}\) there are two (even): not on the locus. Right of 0 there are none.`,
+      working: p => W({
+        given: r`real poles at \(0\) and \(-${p.a}\); the pair \(-${p.m}\pm j${p.k}\) is off the axis; no zeros`,
+        need: 'the stretches of the real axis that are on the locus',
+        formulas: 'on the locus where the count of real poles and zeros to the right is odd',
+        work: [
+          r`right of \(0\): 0 to the right (even): off`,
+          r`\(-${p.a}\lt s\lt0\): 1 to the right (the pole at 0, odd): on`,
+          r`left of \(-${p.a}\): 2 to the right (even): off`,
+        ],
+        therefore: r`Only the stretch from \(s=-${p.a}\) to \(s=0\) is on the locus.`,
+      }),
       draws: 'The real-axis segment is drawn.',
     },
     {
@@ -98,7 +124,16 @@ export default {
         { when: (v, p) => Math.abs(v.sigma - (-p.a - 2 * p.m) / 3) < 1e-3, say: r`Divide by \(n-m=4\). The pole at the origin still counts as a pole.` },
       ],
       hints: ['Add the real parts of all four poles. Imaginary parts cancel in pairs.', p => r`\(\sigma_a=\dfrac{0-${p.a}-${p.m}-${p.m}}{4}\)`],
-      working: (p, A) => r`\[\sigma_a=\frac{0+(-${p.a})+(-${p.m})+(-${p.m})-0}{4-0}=${n(A.sigma)}\]`,
+      working: (p, A) => W({
+        given: r`poles \(0,\ -${p.a},\ -${p.m}\pm j${p.k}\); no zeros; \(n-m=4\)`,
+        need: r`the centroid \(\sigma_a\)`,
+        formulas: r`\(\sigma_a=\dfrac{\sum\text{poles}-\sum\text{zeros}}{n-m}\) (real parts; the \(\pm j\) parts cancel)`,
+        work: [
+          r`\(\sum\text{poles}=0+(-${p.a})+(-${p.m})+(-${p.m})=${-p.a - 2 * p.m}\)`,
+          r`\(\sigma_a=\dfrac{${-p.a - 2 * p.m}-0}{4-0}=${n(A.sigma)}\)`,
+        ],
+        therefore: r`The asymptotes meet the real axis at \(\sigma_a=${n(A.sigma)}\).`,
+      }),
       draws: 'The centroid is marked.',
     },
     {
@@ -108,7 +143,18 @@ export default {
       fields: [F('ang1', 'smaller', () => 45, { unit: '°', tol: { abs: 0.5 } }), F('ang2', 'larger', () => 135, { unit: '°', tol: { abs: 0.5 } })],
       unordered: [['ang1', 'ang2']],
       hints: [r`\(k=0\): \(180^\circ/4\). \(k=1\): \(3\cdot180^\circ/4\).`],
-      working: r`\[\theta=\frac{180^\circ}{4},\ \frac{540^\circ}{4},\ \frac{900^\circ}{4},\ \frac{1260^\circ}{4}=45^\circ,\ 135^\circ,\ 225^\circ(=-135^\circ),\ 315^\circ(=-45^\circ)\]`,
+      working: () => W({
+        given: r`\(n-m=4\)`,
+        need: 'the asymptote angles (the two positive ones)',
+        formulas: r`\(\theta_k=\dfrac{(2k+1)\,180^\circ}{n-m},\ k=0,1,2,3\)`,
+        work: [
+          r`\(k=0:\ \dfrac{1\cdot180^\circ}{4}=45^\circ\)`,
+          r`\(k=1:\ \dfrac{3\cdot180^\circ}{4}=135^\circ\)`,
+          r`\(k=2:\ \dfrac{5\cdot180^\circ}{4}=225^\circ=-135^\circ\)`,
+          r`\(k=3:\ \dfrac{7\cdot180^\circ}{4}=315^\circ=-45^\circ\)`,
+        ],
+        therefore: r`The asymptotes leave the centroid at \(\pm45^\circ\) and \(\pm135^\circ\); the positive ones are \(45^\circ\) and \(135^\circ\).`,
+      }),
       draws: 'The four asymptotes are drawn from the centroid.',
     },
     {
@@ -121,7 +167,21 @@ export default {
         Grid(r`\(D'(s)\)`, 4, [F('e3', '', (p, A) => A.dD[0]), F('e2', '', (p, A) => A.dD[1]), F('e1', '', (p, A) => A.dD[2]), F('e0', '', (p, A) => A.dD[3])], { heads: ['s³', 's²', 's¹', 's⁰'], short: "D'" }),
       ],
       hints: [p => r`First \(s(s+${p.a})=s^2+${p.a}s\), then multiply by the quadratic.`, 'Differentiate term by term: the power comes down and drops by one.'],
-      working: (p, A) => r`\[D(s)=${polyTex(A.D)}\]\[\frac{dK}{ds}=-D'(s)=-(${polyTex(A.dD)})=0\]`,
+      working: (p, A) => W({
+        given: r`\(N(s)=1\), \(D(s)=s(s+${p.a})(s^2+${2 * p.m}s+${p.m * p.m + p.k * p.k})\)`,
+        need: r`\(D(s)\) expanded and \(D'(s)\)`,
+        formulas: [r`\(K=-\dfrac{D(s)}{N(s)}=-D(s)\), \(\ \dfrac{dK}{ds}=-D'(s)=0\)`, r`\(\dfrac{d}{ds}s^k=ks^{k-1}\)`],
+        work: [
+          r`\(s(s+${p.a})=s^2+${p.a}s\)`,
+          r`\(s^3:\ ${2 * p.m}+${p.a}=${A.D[1]}\)`,
+          r`\(s^2:\ ${p.m * p.m + p.k * p.k}+${p.a}\cdot${2 * p.m}=${A.D[2]}\)`,
+          r`\(s^1:\ ${p.a}\cdot${p.m * p.m + p.k * p.k}=${A.D[3]}\)`,
+          r`\(D(s)=${polyTex(A.D)}\)`,
+          r`\(D'(s)=4s^3+3(${A.D[1]})s^2+2(${A.D[2]})s+${A.D[3]}\)`,
+          r`\(\phantom{D'(s)}=${polyTex(A.dD)}\)`,
+        ],
+        therefore: r`\(D(s)=${polyTex(A.D)}\) and \(\dfrac{dK}{ds}=0\) becomes \(${polyTex(A.dD)}=0\).`,
+      }),
     },
     {
       id: 'break', title: '(b) Breakaway point and its K',
@@ -142,8 +202,22 @@ export default {
         p => r`Graphical: drag the ruler from each pole to a trial point on the segment and multiply the four lengths. Try \(s=-${n(p.a / 4)}\), \(-${n(p.a / 2)}\), \(-${n(3 * p.a / 4)}\): the biggest product is near the breakaway.`,
         (p, A) => r`Algebraic: \(D'\) changes sign across the root. \(D'(-${n(p.a / 2)})=${n(polyval(A.dD, -p.a / 2), 3)}\) and \(D'(0)=${n(A.dD[3])}\). Halve the interval until it settles.`,
       ],
-      working: (p, A) => r`\(D'(s)=0\) has one real root on the segment: \(s_b=${n(A.sb)}\). Graphically, \(K=|s|\,|s+${p.a}|\,|s-s_1|^2\) peaks there.
-        \[K=-D(${n(A.sb)})=${n(A.Kb)}\] For \(K<${n(A.Kb)}\) those two poles are real; above it they are a complex pair.`,
+      working: (p, A) => {
+        const d0 = -A.sb, da = A.sb + p.a, dc2 = (A.sb + p.m) ** 2 + p.k * p.k;
+        return W({
+          given: r`\(D'(s)=${polyTex(A.dD)}\); locus segment \(-${p.a}\lt s\lt0\); poles \(0,\ -${p.a},\ s_1,\bar s_1=-${p.m}\pm j${p.k}\)`,
+          need: r`the breakaway point \(s_b\) and \(K\) there`,
+          formulas: [r`\(\dfrac{dK}{ds}=0\Rightarrow D'(s)=0\), keep the root on the locus`, r`magnitude condition: \(K=\dfrac{\prod|s-p_i|}{\prod|s-z_j|}\)`],
+          work: [
+            r`roots of \(D'(s)=0\): \(${roots(A.dD).map(cTex).join(',\\ ')}\)`,
+            r`only \(s_b=${n(A.sb)}\) lies in \((-${p.a},\ 0)\)`,
+            r`\(|s_b-0|=${n(d0)}\), \(\ |s_b+${p.a}|=${n(A.sb)}+${p.a}=${n(da)}\)`,
+            r`\(|s_b-s_1|^2=(${n(A.sb)}+${p.m})^2+${p.k}^2=${n(dc2)}\)`,
+            r`\(K=${n(d0)}\times${n(da)}\times${n(dc2)}=${n(A.Kb)}\)`,
+          ],
+          therefore: r`The branches break away at \(s_b=${n(A.sb)}\) with \(K=${n(A.Kb)}\): below that \(K\) the two poles are real, above it a complex pair.`,
+        });
+      },
       draws: 'The breakaway point is marked with its K.',
     },
     {
@@ -157,8 +231,17 @@ export default {
         F('angc', 'from the conjugate pole', () => 90, { unit: '°', tol: { abs: 0.6 }, graph: GRAPH.angle, mod: 360 }),
       ],
       hints: ['Angles are measured counter-clockwise from the +real direction. Watch the quadrant: a vector pointing up and left is between 90° and 180°.', 'The conjugate pole is straight below, so its vector points straight up.'],
-      working: (p, A) => r`From \(0\): the vector is \((-${p.m},\ ${p.k})\), angle \(${n(A.ang0)}^\circ\).
-        From \(-${p.a}\): \((${n(p.a - p.m)},\ ${p.k})\), angle \(${n(A.anga)}^\circ\). From the conjugate: straight up, \(90^\circ\).`,
+      working: (p, A) => W({
+        given: r`\(s_1=-${p.m}+j${p.k}\); other poles \(0,\ -${p.a},\ -${p.m}-j${p.k}\)`,
+        need: r`the angle of the vector from each other pole to \(s_1\)`,
+        formulas: r`\(\angle(s_1-p)=\tan^{-1}\dfrac{\operatorname{Im}(s_1-p)}{\operatorname{Re}(s_1-p)}\) (mind the quadrant)`,
+        work: [
+          r`from \(0\): \(s_1-0=(-${p.m},\ ${p.k})\)`, angTex(-p.m, p.k, A.ang0),
+          r`from \(-${p.a}\): \(s_1+${p.a}=(${n(p.a - p.m)},\ ${p.k})\)`, angTex(p.a - p.m, p.k, A.anga),
+          r`from \(\bar s_1\): \(s_1-\bar s_1=(0,\ ${2 * p.k})\)`, angTex(0, 2 * p.k, A.angc),
+        ],
+        therefore: r`The angles are \(${n(A.ang0)}^\circ\) (from 0), \(${n(A.anga)}^\circ\) (from \(-${p.a}\)) and \(90^\circ\) (from the conjugate pole).`,
+      }),
       draws: 'The three vectors and their angles are drawn.',
     },
     {
@@ -169,7 +252,20 @@ export default {
       fields: [Dir('dep', 'Departure arrow', 'sp', p => [-p.m, p.k], (p, A) => A.dep, { tol: { abs: 3 } })],
       mistakes: [{ when: (v, p, A) => Math.abs(((v.dep + A.dep) % 360 + 540) % 360 - 180) < 4 && Math.abs(A.dep) > 5, say: 'That is the mirror image: the lower pole leaves that way. The upper pole leaves at the opposite sign.' }],
       hints: [(p, A) => r`\(\theta_d=180^\circ-(${n(A.ang0)}^\circ+${n(A.anga)}^\circ+90^\circ)\)`],
-      working: (p, A) => r`\[\theta_d=180^\circ-${n(A.ang0)}^\circ-${n(A.anga)}^\circ-90^\circ=${n(A.dep)}^\circ\] The lower pole leaves at \(${n(-A.dep)}^\circ\) by symmetry.`,
+      working: (p, A) => {
+        const raw = 180 - A.ang0 - A.anga - 90;
+        return W({
+          given: r`angles to \(s_1=-${p.m}+j${p.k}\): \(${n(A.ang0)}^\circ\), \(${n(A.anga)}^\circ\), \(90^\circ\); no zeros`,
+          need: r`the departure angle \(\theta_d\) from \(s_1\)`,
+          formulas: r`\(\theta_d=180^\circ-\sum\angle(\text{poles})+\sum\angle(\text{zeros})\)`,
+          work: [
+            r`\(\theta_d=180^\circ-${n(A.ang0)}^\circ-${n(A.anga)}^\circ-90^\circ+0\)`,
+            Math.abs(raw - A.dep) > 0.01 ? r`\(\phantom{\theta_d}=${n(raw)}^\circ\equiv${n(A.dep)}^\circ\)` : r`\(\phantom{\theta_d}=${n(A.dep)}^\circ\)`,
+            r`construct: an arrow at \(s_1\) at \(${n(A.dep)}^\circ\) from the \(+\)real direction`,
+          ],
+          therefore: r`The locus leaves the upper complex pole at \(\theta_d=${n(A.dep)}^\circ\) (the lower pole at \(${n(-A.dep)}^\circ\), by symmetry).`,
+        });
+      },
       draws: 'Departure arrows are drawn on both complex poles.',
     },
     {
@@ -184,8 +280,19 @@ export default {
         (p, A) => r`Rows: \(s^4:\ 1,\ ${A.D[2]},\ K\) and \(s^3:\ ${A.D[1]},\ ${A.D[3]}\). Then \(b_1=\dfrac{${A.D[1]}\cdot${A.D[2]}-1\cdot${A.D[3]}}{${A.D[1]}}\).`,
         (p, A) => r`\(s^1\) entry: \(\dfrac{b_1\cdot${A.D[3]}-${A.D[1]}K}{b_1}=0\).`,
       ],
-      working: (p, A) => r`\[\begin{array}{c|ccc}s^4&1&${A.D[2]}&K\\ s^3&${A.D[1]}&${A.D[3]}&\\ s^2&${n(A.b1)}&K&\\ s^1&\dfrac{${n(A.b1)}\cdot${A.D[3]}-${A.D[1]}K}{${n(A.b1)}}&&\\ s^0&K&&\end{array}\]
-        \[K=\frac{${n(A.b1)}\cdot${A.D[3]}}{${A.D[1]}}=${n(A.Kc)},\qquad ${n(A.b1)}s^2+${n(A.Kc)}=0\Rightarrow\omega=${n(A.wc)}\ \text{rad/s}\]`,
+      working: (p, A) => W({
+        given: r`\(${polyTex(A.D)}+K=0\)`,
+        need: r`\(b_1\), the \(K\) at the \(j\omega\) crossing, and \(\omega\)`,
+        formulas: [r`Routh: \(b_1=\dfrac{a_1a_2-a_0a_3}{a_1}\)`, r`crossing: \(s^1\) row \(=0\), then \(b_1s^2+K=0\)`],
+        work: [
+          r`\(s^4:\ 1,\ ${A.D[2]},\ K\); \(\ s^3:\ ${A.D[1]},\ ${A.D[3]}\)`,
+          r`\(b_1=\dfrac{${A.D[1]}\cdot${A.D[2]}-1\cdot${A.D[3]}}{${A.D[1]}}=${n(A.b1)}\)`,
+          r`\(s^1:\ \dfrac{${n(A.b1)}\cdot${A.D[3]}-${A.D[1]}K}{${n(A.b1)}}=0\)`,
+          r`\(K=\dfrac{${n(A.b1)}\cdot${A.D[3]}}{${A.D[1]}}=${n(A.Kc)}\)`,
+          r`\(${n(A.b1)}s^2+${n(A.Kc)}=0\Rightarrow\omega=\sqrt{\dfrac{${n(A.Kc)}}{${n(A.b1)}}}=${n(A.wc)}\)`,
+        ],
+        therefore: r`\(b_1=${n(A.b1)}\); the locus crosses the \(j\omega\) axis at \(\pm j${n(A.wc)}\) rad/s when \(K=${n(A.Kc)}\).`,
+      }),
       draws: 'The jω crossing is marked.',
     },
     {
@@ -200,8 +307,19 @@ export default {
         'From the breakaway the pair curves up and down, crossing the jω axis at ±jω from Routh, then follows the ±45° asymptotes. The complex poles leave at the departure angle and bend onto the ±135° asymptotes.',
         'In Learn mode the hover readout now shows ∠G under the cursor: it says "on the locus" when you are on it.',
       ],
-      working: (p, A) => r`The two real-axis branches meet at \(s=${n(A.sb)}\) (\(K=${n(A.Kb)}\)), split, cross the \(j\omega\) axis at \(\pm j${n(A.wc)}\) (\(K=${n(A.Kc)}\)) and approach the \(\pm45^\circ\) asymptotes from \(\sigma_a=${n(A.sigma)}\).
-        The complex poles leave at \(\pm${n(Math.abs(A.dep))}^\circ\) and bend onto the \(\pm135^\circ\) asymptotes.`,
+      working: (p, A) => W({
+        given: r`poles \(0,\ -${p.a},\ -${p.m}\pm j${p.k}\); the facts found above`,
+        need: 'the whole locus, both halves',
+        formulas: r`each branch starts at a pole (\(K=0\)) and ends at a zero or along an asymptote (\(K\to\infty\)); the locus is symmetric about the real axis`,
+        work: [
+          r`real axis: from \(0\) and from \(-${p.a}\) toward each other`,
+          r`break away at \(s_b=${n(A.sb)}\) (\(K=${n(A.Kb)}\)), one up, one down`,
+          r`from \(-${p.m}\pm j${p.k}\): leave at \(\pm${n(Math.abs(A.dep))}^\circ\)`,
+          r`asymptotes from \(\sigma_a=${n(A.sigma)}\) at \(\pm45^\circ\) and \(\pm135^\circ\)`,
+          r`one pair crosses the \(j\omega\) axis at \(\pm j${n(A.wc)}\) (\(K=${n(A.Kc)}\)) onto \(\pm45^\circ\); the other pair bends onto \(\pm135^\circ\)`,
+        ],
+        therefore: r`Four branches, symmetric about the real axis: they break away at \(${n(A.sb)}\), leave the complex poles at \(\pm${n(Math.abs(A.dep))}^\circ\), cross the \(j\omega\) axis at \(\pm j${n(A.wc)}\) (\(K=${n(A.Kc)}\)), and end along the four asymptotes.`,
+      }),
       draws: 'The true locus is laid over your sketch.',
     },
   ],

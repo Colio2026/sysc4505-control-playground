@@ -1,6 +1,6 @@
 // ELEC 4503 practice 4.1: radiation efficiency of a short dipole when its length changes.
-import { F, n, nt, pick, frame, line, text, css } from '../../../playground/kit.js';
-import { FEFF, FRHERTZ } from '../radiation.js';
+import { F, W, n, nt, pick, frame, line, text, css } from '../../../playground/kit.js';
+import { FEFF, FRRAD, Q } from '../radiation.js';
 
 const r = String.raw;
 
@@ -26,7 +26,8 @@ export default {
   solve,
 
   problem: p => r`<p>A short (Hertzian) dipole has a radiation efficiency of ${nt(100 * p.e0, 3)} %. Its length is ${kTex(p.k)}, with the same wire and the same uniform current distribution.
-    What is the new radiation efficiency?</p>`,
+    What is the new radiation efficiency? (The far field of a Hertzian dipole of length \(dl\) carrying \(I_0\) is
+    \(\mathbf{E}_s=j\eta\beta I_0\,dl\,\dfrac{\sin\theta}{4\pi r}e^{-j\beta r}\,\hat{\mathbf{a}}_\theta\).)</p>`,
 
   intro: r`The power fed to an antenna either leaves as radiation (\(R_{\text{rad}}\)) or heats the conductor (\(R_{\text{ohm}}\)). For a short dipole
     \(R_{\text{rad}}\) grows as the length squared while the wire's loss resistance grows only in proportion to the length. That is why
@@ -41,33 +42,68 @@ export default {
     {
       id: 'scale', title: 'How the resistances scale',
       do: r`If the length is multiplied by \(k\), by what power of \(k\) is \(R_{\text{rad}}\) multiplied? And \(R_{\text{ohm}}\) (uniform current, same wire)?`,
-      formula: FRHERTZ(),
+      formula: [{ sheet: 'rad.pave', near: ['rad.h', 'rad.u', 'tl.power'] }, { sheet: 'rad.prad', near: ['rad.u', 'c.domega', 'rad.dmax'] },
+        { sheet: 'rad.rrad', near: ['rad.eff', 'tl.power', 'rad.dmax'] }],
       derivation: r`\(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\) and \(P_{\text{rad}}\propto(\beta I_0\,dl)^2\), so \(R_{\text{rad}}=80\pi^2(dl/\lambda)^2\). The ohmic resistance of a wire is \(R_s\,dl/(2\pi a)\): linear in length.`,
       fields: [F('pr', r`\(R_{\text{rad}}\propto k^{?}\)`, () => 2), F('po', r`\(R_{\text{ohm}}\propto k^{?}\)`, () => 1)],
-      hints: [r`Radiated field \(\propto dl\), power \(\propto\) field squared. Wire resistance \(\propto\) length.`],
-      working: () => r`\[R_{\text{rad}}\propto(dl)^2,\qquad R_{\text{ohm}}\propto dl\]`,
+      hints: [r`Follow \(dl\) through the sheet: \(|E_s|\) into \(\mathcal{P}_{\text{ave}}\), that into \(P_{\text{rad}}\), that into \(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\). Wire resistance \(\propto\) length.`],
+      working: p => W({
+        given: r`same wire, uniform current; length multiplied by \(k=${p.k}\); \(|E_s|=\dfrac{\eta\beta I_0\,dl\sin\theta}{4\pi r}\)`,
+        need: r`the power of \(k\) for \(R_{\text{rad}}\) and for \(R_{\text{ohm}}\)`,
+        formulas: [Q.pave, Q.prad, Q.rrad],
+        work: [r`\(|E_s|\propto I_0\,dl\) (\(\eta\), \(\beta\) and the \(\theta\), \(r\) shape do not change)`,
+          r`\(\mathcal{P}_{\text{ave}}=\dfrac{|E_s|^2}{2\eta}\propto I_0^2(dl)^2\)`,
+          r`\(P_{\text{rad}}=\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}\mathcal{P}_{\text{ave}}\,r^2\sin\theta\,d\theta\,d\phi\propto I_0^2(dl)^2\)`,
+          r`(the integral over the same sphere and the same pattern is a fixed number)`,
+          r`\(R_{\text{rad}}=\dfrac{2P_{\text{rad}}}{I_0^2}\propto\dfrac{I_0^2(dl)^2}{I_0^2}=(dl)^2\)`,
+          r`length \(dl\to k\,dl\): \((k\,dl)^2=k^2(dl)^2\), so \(R_{\text{rad}}\times k^2\)`,
+          r`same wire: the same resistance per metre, so \(R_{\text{ohm}}\propto dl\)`,
+          r`length \(dl\to k\,dl\): \(R_{\text{ohm}}\times k\)`],
+        therefore: r`\(R_{\text{rad}}\propto k^2\) (power 2) and \(R_{\text{ohm}}\propto k\) (power 1).`,
+      }),
       draws: 'The power split is drawn.', pulse: ['split'],
     },
     {
       id: 'ratio', title: 'The loss before',
       do: p => r`From \(e=${p.e0}\), find \(R_{\text{ohm}}/R_{\text{rad}}\).`,
-      formula: FEFF(),
+      formula: [FEFF(), FRRAD()],
       fields: [F('ratio', r`\(R_{\text{ohm}}/R_{\text{rad}}\)`, (p, A) => A.ratio)],
       mistakes: [{ when: (v, p) => Math.abs(v.ratio - p.e0 / (1 - p.e0)) < 0.01, say: r`Upside down: \(R_{\text{ohm}}/R_{\text{rad}}=(1-e)/e\).` }],
-      hints: [p => r`\(e=\dfrac{1}{1+R_{\text{ohm}}/R_{\text{rad}}}\), so \(R_{\text{ohm}}/R_{\text{rad}}=1/e-1=1/${p.e0}-1\).`],
-      working: (p, A) => r`\[\frac{R_{\text{ohm}}}{R_{\text{rad}}}=\frac{1-e}{e}=\frac{1-${p.e0}}{${p.e0}}=${n(A.ratio)}\]`,
+      hints: [r`In \(\eta_r=P_{\text{rad}}/P_{\text{in}}\), the input power is what is radiated plus what heats the wire; write each as \(\tfrac12I_0^2R\) and solve for \(R_{\text{ohm}}/R_{\text{rad}}\).`],
+      working: (p, A) => W({
+        given: r`efficiency \(e=\eta_r=${p.e0}\)`,
+        need: r`\(R_{\text{ohm}}/R_{\text{rad}}\)`,
+        formulas: [Q.eff, Q.rrad],
+        work: [r`the input power is radiated or heats the wire: \(P_{\text{in}}=P_{\text{rad}}+P_{\text{ohm}}\)`,
+          r`\(P_{\text{rad}}=\tfrac12I_0^2R_{\text{rad}}\), and the same current in the loss resistance: \(P_{\text{ohm}}=\tfrac12I_0^2R_{\text{ohm}}\)`,
+          r`\(e=\dfrac{\tfrac12I_0^2R_{\text{rad}}}{\tfrac12I_0^2R_{\text{rad}}+\tfrac12I_0^2R_{\text{ohm}}}=\dfrac{R_{\text{rad}}}{R_{\text{rad}}+R_{\text{ohm}}}\)`,
+          r`divide top and bottom by \(R_{\text{rad}}\): \(e=\dfrac{1}{1+R_{\text{ohm}}/R_{\text{rad}}}\)`,
+          r`so \(1+\dfrac{R_{\text{ohm}}}{R_{\text{rad}}}=\dfrac1e\), \(\ \dfrac{R_{\text{ohm}}}{R_{\text{rad}}}=\dfrac1e-1=\dfrac{1-e}{e}\)`,
+          r`\(\dfrac{R_{\text{ohm}}}{R_{\text{rad}}}=\dfrac{1-${p.e0}}{${p.e0}}=${n(A.ratio)}\)`],
+        therefore: r`\(R_{\text{ohm}}=${n(A.ratio)}\,R_{\text{rad}}\).`,
+      }),
     },
     {
       id: 'e1', title: 'New efficiency',
       do: r`Find the new efficiency (as a fraction).`,
-      formula: FEFF(),
+      formula: [FEFF(), FRRAD()],
       fields: [F('e1', r`\(e_{\text{new}}\)`, (p, A) => A.e1)],
       mistakes: [
         { when: (v, p, A) => Math.abs(v.e1 - A.e1pct) < 0.2, say: 'As a fraction, not a percentage (0.333, not 33.3).' },
         { when: (v, p) => Math.abs(v.e1 - Math.min(1, p.e0 * p.k)) < 0.005, say: r`The efficiency does not scale with length: put the new resistances (\(k^2R_{\text{rad}}\) and \(kR_{\text{ohm}}\)) into \(e=R_{\text{rad}}/(R_{\text{rad}}+R_{\text{ohm}})\).` },
       ],
-      hints: [(p, A) => r`Take \(R_{\text{rad}}=1\) before: \(R_{\text{ohm}}=${n(A.ratio)}\). After: \(R_{\text{rad}}=${nt(A.rr, 3)}\), \(R_{\text{ohm}}=${n(A.ratio * A.ro)}\).`],
-      working: (p, A) => r`\[e_{\text{new}}=\frac{${nt(A.rr, 3)}}{${nt(A.rr, 3)}+${n(A.ratio * A.ro)}}=${n(A.e1)}\]`,
+      hints: [r`Take \(R_{\text{rad}}=1\) before, so \(R_{\text{ohm}}\) is your ratio. Scale each by its power of \(k\), then use \(\eta_r=P_{\text{rad}}/P_{\text{in}}\) again.`],
+      working: (p, A) => W({
+        given: r`\(R_{\text{ohm}}/R_{\text{rad}}=${n(A.ratio)}\) before; length \(\times${p.k}\): \(R_{\text{rad}}\times k^2\), \(R_{\text{ohm}}\times k\)`,
+        need: r`the new efficiency`,
+        formulas: [Q.eff, Q.rrad],
+        work: [r`as in the step before: \(e=\dfrac{\tfrac12I_0^2R_{\text{rad}}}{\tfrac12I_0^2(R_{\text{rad}}+R_{\text{ohm}})}=\dfrac{R_{\text{rad}}}{R_{\text{rad}}+R_{\text{ohm}}}\)`,
+          r`only the ratio matters: take \(R_{\text{rad}}=1\) before, so \(R_{\text{ohm}}=${n(A.ratio)}\)`,
+          r`after: \(R_{\text{rad}}=(${p.k})^2(1)=${n(A.rr)}\)`,
+          r`after: \(R_{\text{ohm}}=${p.k}(${n(A.ratio)})=${n(A.ratio * A.ro)}\)`,
+          r`\(e_{\text{new}}=\dfrac{${n(A.rr)}}{${n(A.rr)}+${n(A.ratio * A.ro)}}=\dfrac{${n(A.rr)}}{${n(A.rr + A.ratio * A.ro)}}=${n(A.e1)}\)`],
+        therefore: r`the new efficiency is \(${n(A.e1)}\) (\(${n(A.e1pct, 3)}\,\%\)).`,
+      }),
       draws: 'The new split is drawn.', pulse: ['split'],
     },
   ],

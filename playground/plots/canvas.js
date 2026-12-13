@@ -209,7 +209,13 @@ export function polarFrame(cv, o = {}) {
     const lab = d <= 180 ? d : 360 - d;
     ctx.fillText(`${lab}°`, X(1.1 * sx), Y(1.1 * cy) + 4);
   }
-  ctx.fillStyle = css('--axis'); ctx.textAlign = 'left';
+  // The radial scale: rings at 0.5 and 1 of the maximum, labelled just below the right-hand horizontal spoke.
+  ctx.font = '10px "JetBrains Mono", Consolas, monospace';
+  for (const r of [0.5, 1]) ctx.fillText(String(r), X(r) - 9, Y(0) + 12);
+  ctx.textAlign = 'left';
+  (o.rLabel || ['radius =', 'value ÷ max']).forEach((s, i) => ctx.fillText(s, X(-1.17), Y(1.17) + 10 + 12 * i));
+  ctx.font = '11px "JetBrains Mono", Consolas, monospace';
+  ctx.fillStyle = css('--axis');
   ctx.fillText(o.axisLabel || 'z', X(0) + 5, Y(1.16) + 4);
   ctx.restore();
   f.polar = true;
@@ -228,6 +234,8 @@ export function polarCurve(f, r, col, wd = 2.2, dash = []) {
 }
 
 // ---------------- Smith chart (ELEC 4503) ----------------
+const SMITH_R = [0.2, 0.4, 0.6, 0.8, 1, 1.5, 2, 3, 5];
+const SMITH_X = [0.2, 0.4, 0.6, 0.8, 1, 1.5, 2, 3, 5];
 // The Gamma-plane with the constant-r circles and constant-x arcs. Points are plotted in Gamma coordinates.
 export function smithFrame(cv, o = {}) {
   const f = frame(cv, [-1.12, 1.12], [-1.12, 1.12], { equal: true, bare: true, maxH: o.maxH || 420 });
@@ -236,16 +244,17 @@ export function smithFrame(cv, o = {}) {
   const circle = (cx, cy, rad, col, w = 1) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(X(cx), Y(cy), rad * R, 0, 7); ctx.stroke(); };
   // Clip to the unit circle for the grid.
   ctx.beginPath(); ctx.arc(X(0), Y(0), R, 0, 7); ctx.clip();
-  for (const r of [0.2, 0.5, 1, 2, 5]) circle(r / (1 + r), 0, 1 / (1 + r), r === 1 ? css('--line') : css('--grid'), r === 1 ? 1.4 : 1);
-  for (const x of [0.2, 0.5, 1, 2, 5]) for (const sg of [1, -1]) circle(1, sg / x, 1 / x, x === 1 ? css('--line') : css('--grid'), x === 1 ? 1.4 : 1);
+  // A paper-like grid: every value the practice problems need is printed (0.4 was missing before).
+  for (const r of SMITH_R) circle(r / (1 + r), 0, 1 / (1 + r), r === 1 ? css('--line') : css('--grid'), r === 1 ? 1.4 : 1);
+  for (const x of SMITH_X) for (const sg of [1, -1]) circle(1, sg / x, 1 / x, x === 1 ? css('--line') : css('--grid'), x === 1 ? 1.4 : 1);
   ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(X(-1), Y(0)); ctx.lineTo(X(1), Y(0)); ctx.stroke();
   ctx.restore();
   circle(0, 0, 1, css('--axis'), 1.6);
   ctx.save();
-  ctx.fillStyle = css('--muted'); ctx.font = '10px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'center';
-  for (const r of [0, 0.2, 0.5, 1, 2, 5]) ctx.fillText(String(r), X((r - 1) / (r + 1)) + (r === 0 ? 8 : 0), Y(0) - 4);
-  for (const x of [0.2, 0.5, 1, 2, 5]) for (const sg of [1, -1]) {
+  ctx.fillStyle = css('--muted'); ctx.font = '9px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'center';
+  for (const r of [0, ...SMITH_R]) ctx.fillText(String(r), X((r - 1) / (r + 1)) + (r === 0 ? 7 : 0), Y(0) - 3);
+  for (const x of SMITH_X) for (const sg of [1, -1]) {
     const g = [(x * x - 1) / (x * x + 1), (sg * 2 * x) / (x * x + 1)];   // where the x arc meets the rim
     ctx.fillText(`${sg > 0 ? '+' : '−'}j${x}`, X(1.07 * g[0]), Y(1.07 * g[1]) + 4);
   }

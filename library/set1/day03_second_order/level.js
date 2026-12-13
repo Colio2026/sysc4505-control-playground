@@ -1,6 +1,6 @@
 // Day 3: second-order response and sinusoidal steady state. Unity feedback around K / (s (s+a)).
 import {
-  F, Grid, Pt, n, nt, dg, pick, sim, secondOrder, evalTf, cabs, carg, deg, range,
+  F, Grid, Pt, W, n, nt, dg, pick, sim, secondOrder, evalTf, cabs, carg, deg, range,
   frame, text, note, mark, band, zetaRay, wnCircle, css, timePlot, line,
 } from '../../../playground/kit.js';
 
@@ -58,7 +58,16 @@ export default {
       formula: { name: 'Unity feedback', tex: r`T(s)=\dfrac{G}{1+G}=\dfrac{N(s)}{[[D(s)+N(s)]]}`, wrong: ['D(s)-N(s)', 'D(s)', '1+N(s)'] },
       fields: [Grid('denominator', 3, [{ given: '1' }, F('t1', '', (p, A) => A.den[1]), F('t0', '', (p, A) => A.den[2])], { heads: ['s²', 's¹', 's⁰'], short: 'den' })],
       hints: [p => r`\(D+N=s(s+${n(p.a)})+${p.K}\)`],
-      working: p => r`\[T(s)=\frac{${p.K}}{s^2+${n(p.a)}s+${p.K}}\]`,
+      working: p => W({
+        given: r`\(G=\dfrac{${p.K}}{s(s+${n(p.a)})}\): \(N=${p.K}\), \(D=s^2+${n(p.a)}s\); unity feedback`,
+        need: r`the denominator of \(T(s)\)`,
+        formulas: r`\(T=\dfrac{G}{1+G}=\dfrac{N}{D+N}\)`,
+        work: [
+          r`\(D+N=s(s+${n(p.a)})+${p.K}\)`,
+          r`\(=s^2+${n(p.a)}s+${p.K}\)`,
+        ],
+        therefore: r`\(T(s)=\dfrac{${p.K}}{s^2+${n(p.a)}s+${p.K}}\): denominator coefficients 1, ${n(p.a)}, ${p.K}.`,
+      }),
       draws: 'The step response is drawn. Now explain its shape.', pulse: ['step'],
     },
     {
@@ -71,7 +80,16 @@ export default {
         { when: (v, p, A) => Math.abs(v.zeta - 2 * A.zeta) < 1e-3, say: r`The \(s\) coefficient is \(2\zeta\omega_n\): do not forget the 2.` },
       ],
       hints: [p => r`\(\omega_n^2=${p.K}\) and \(2\zeta\omega_n=${n(p.a)}\).`],
-      working: (p, A) => r`\[\omega_n=\sqrt{${p.K}}=${n(A.wn)}\ \text{rad/s},\qquad\zeta=\frac{${n(p.a)}}{2\cdot${n(A.wn)}}=${n(A.zeta)}\]`,
+      working: (p, A) => W({
+        given: r`\(T(s)=\dfrac{${p.K}}{s^2+${n(p.a)}s+${p.K}}\)`,
+        need: r`\(\omega_n\) and \(\zeta\)`,
+        formulas: r`match \(s^2+2\zeta\omega_ns+\omega_n^2\): \(\omega_n^2=\) constant, \(2\zeta\omega_n=\) \(s\) coefficient`,
+        work: [
+          r`\(\omega_n^2=${p.K}\ \Rightarrow\ \omega_n=\sqrt{${p.K}}=${n(A.wn)}\) rad/s`,
+          r`\(2\zeta\omega_n=${n(p.a)}\ \Rightarrow\ \zeta=\dfrac{${n(p.a)}}{2\cdot${n(A.wn)}}=\dfrac{${n(p.a)}}{${n(2 * A.wn)}}=${n(A.zeta)}\)`,
+        ],
+        therefore: r`\(\omega_n=${n(A.wn)}\) rad/s and \(\zeta=${n(A.zeta)}\).`,
+      }),
       draws: 'The ζ line and the ωn circle are on the s-plane. The poles sit where they cross.', pulse: ['sp'],
     },
     {
@@ -81,7 +99,21 @@ export default {
       derivation: r`The imaginary part \(\omega_d=\omega_n\sqrt{1-\zeta^2}\) is the damped natural frequency: the frequency you actually see in the ringing. The real part \(-\zeta\omega_n\) is the decay rate of the envelope. On the \(s\)-plane the pole is at distance \(\omega_n\) from the origin, at an angle with \(\cos\theta=\zeta\) from the negative real axis.`,
       fields: [Pt('pole', 'Upper pole', 'sp', (p, A) => [A.re, A.im], { tol: (p, A) => ({ r: Math.max(0.08, 0.04 * A.wn) }) })],
       hints: [(p, A) => r`Real part \(-${n(A.zeta)}\cdot${n(A.wn)}\). Imaginary part \(${n(A.wn)}\sqrt{1-${n(A.zeta)}^2}\).`],
-      working: (p, A) => r`\[s=-${n(-A.re)}\pm j${n(A.im)}\]`,
+      working: (p, A) => {
+        const sq = Math.sqrt(1 - A.zeta ** 2);
+        return W({
+          given: r`\(\zeta=${n(A.zeta)}\), \(\omega_n=${n(A.wn)}\) rad/s`,
+          need: r`the upper closed-loop pole`,
+          formulas: [r`\(s=-\zeta\omega_n\pm j\,\omega_n\sqrt{1-\zeta^2}\)`, r`on the plot: radius \(\omega_n\), angle \(\cos^{-1}\zeta\) from the negative real axis`],
+          work: [
+            r`\(\theta=\cos^{-1}(${n(A.zeta)})=${n(A.theta)}^\circ\), radius \(${n(A.wn)}\)`,
+            r`real part: \(-${n(A.zeta)}\cdot${n(A.wn)}=${n(A.re)}\)`,
+            r`\(\sqrt{1-${n(A.zeta)}^2}=${n(sq)}\)`,
+            r`\(\omega_d=${n(A.wn)}\cdot${n(sq)}=${n(A.im)}\)`,
+          ],
+          therefore: r`The poles are \(s=${n(A.re)}\pm j${n(A.im)}\); the upper one is at \((${n(A.re)},\ ${n(A.im)})\).`,
+        });
+      },
       draws: 'The poles are marked.', pulse: ['sp'],
     },
     {
@@ -90,7 +122,20 @@ export default {
       formula: { name: 'Percent overshoot', tex: r`M_p=100\,e^{-[[\zeta\pi]]/\sqrt{[[1-\zeta^2]]}}\ \%`, wrong: [r`\omega_n\pi`, r`1+\zeta^2`, r`2\zeta`] },
       fields: [F('Mp', r`\(M_p\)`, (p, A) => A.Mp, { unit: '%', tol: { abs: 0.15 } })],
       hints: [(p, A) => r`Exponent: \(-\dfrac{${n(A.zeta)}\pi}{\sqrt{1-${n(A.zeta)}^2}}=${n(-A.zeta * Math.PI / Math.sqrt(1 - A.zeta ** 2))}\).`],
-      working: (p, A) => r`\[M_p=100\,e^{${n(-A.zeta * Math.PI / Math.sqrt(1 - A.zeta ** 2))}}=${n(A.Mp, 3)}\ \%\]`,
+      working: (p, A) => {
+        const sq = Math.sqrt(1 - A.zeta ** 2), ex = -A.zeta * Math.PI / sq;
+        return W({
+          given: r`\(\zeta=${n(A.zeta)}\)`,
+          need: r`the percent overshoot \(M_p\)`,
+          formulas: r`\(M_p=100\,e^{-\zeta\pi/\sqrt{1-\zeta^2}}\ \%\)`,
+          work: [
+            r`\(\sqrt{1-${n(A.zeta)}^2}=${n(sq)}\)`,
+            r`exponent: \(-\dfrac{${n(A.zeta)}\pi}{${n(sq)}}=${n(ex)}\)`,
+            r`\(M_p=100\,e^{${n(ex)}}=${n(A.Mp, 3)}\ \%\)`,
+          ],
+          therefore: r`The step response overshoots by \(M_p=${n(A.Mp, 3)}\%\).`,
+        });
+      },
       draws: 'The peak level is marked on the step response.', pulse: ['step'],
     },
     {
@@ -100,7 +145,13 @@ export default {
       fields: [F('tp', r`\(t_p\)`, (p, A) => A.tp, { unit: 's' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.tp - Math.PI / A.wn) < 0.004 && Math.abs(A.wn - A.im) > 0.05, say: r`Use the damped frequency \(\omega_d\), the imaginary part of the pole, not \(\omega_n\).` }],
       hints: [(p, A) => r`\(t_p=\pi/${n(A.im)}\)`],
-      working: (p, A) => r`\[t_p=\frac{\pi}{${n(A.im)}}=${n(A.tp, 3)}\ \text{s}\]`,
+      working: (p, A) => W({
+        given: r`\(\omega_d=${n(A.im)}\) rad/s (imaginary part of the pole)`,
+        need: r`the peak time \(t_p\)`,
+        formulas: r`\(t_p=\dfrac{\pi}{\omega_d}\)`,
+        work: r`\(t_p=\dfrac{\pi}{${n(A.im)}}=${n(A.tp, 3)}\) s`,
+        therefore: r`The first peak comes at \(t_p=${n(A.tp, 3)}\) s.`,
+      }),
       draws: 'The peak time is marked.', pulse: ['step'],
     },
     {
@@ -111,7 +162,16 @@ export default {
       fields: [F('ts', r`\(t_s\)`, (p, A) => A.ts, { unit: 's' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.ts - A.ts5) < 0.01 * A.ts5, say: r`That is the 5% rule, \(3/(\zeta\omega_n)\). This question asks for 2%: use 4.` }],
       hints: [(p, A) => r`\(\zeta\omega_n=${n(-A.re)}\), the size of the real part of the pole.`],
-      working: (p, A) => r`\[t_s=\frac{4}{${n(-A.re)}}=${n(A.ts, 3)}\ \text{s}\]`,
+      working: (p, A) => W({
+        given: r`\(\zeta=${n(A.zeta)}\), \(\omega_n=${n(A.wn)}\) rad/s`,
+        need: r`the 2% settling time \(t_s\)`,
+        formulas: r`\(t_s(2\%)=\dfrac{4}{\zeta\omega_n}\)`,
+        work: [
+          r`\(\zeta\omega_n=${n(A.zeta)}\cdot${n(A.wn)}=${n(-A.re)}\)`,
+          r`\(t_s=\dfrac{4}{${n(-A.re)}}=${n(A.ts, 3)}\) s`,
+        ],
+        therefore: r`The response stays within 2% after \(t_s=${n(A.ts, 3)}\) s.`,
+      }),
       draws: 'The ±2% band and the settling time are drawn.', pulse: ['step'],
     },
     {
@@ -121,7 +181,19 @@ export default {
       derivation: r`It comes from partial fractions of \(\dfrac{\omega_n^2}{s(s^2+2\zeta\omega_ns+\omega_n^2)}\) (Day 2, with a complex pair). Prof. Schwartz writes the same thing as \(1+2|B|e^{-\zeta\omega_nt}\cos(\omega_dt+\angle B)\) with the residue \(B\) found graphically. Check: at \(t=0\), \(\sin\theta=\sqrt{1-\zeta^2}\), so \(c(0)=1-1=0\).`,
       fields: [F('amp', r`\(\dfrac{1}{\sqrt{1-\zeta^2}}\)`, (p, A) => A.amp), F('theta', r`\(\theta\)`, (p, A) => A.theta, { unit: '°', tol: { abs: 0.5 } })],
       hints: [(p, A) => r`\(\sqrt{1-${n(A.zeta)}^2}=${n(Math.sqrt(1 - A.zeta ** 2))}\)`, (p, A) => r`\(\theta=\cos^{-1}(${n(A.zeta)})\), the same angle as the pole on the \(s\)-plane.`],
-      working: (p, A) => r`\[c(t)=1-${n(A.amp)}\,e^{-${n(-A.re)}t}\sin(${n(A.im)}t+${n(A.theta)}^\circ)\]`,
+      working: (p, A) => {
+        const sq = Math.sqrt(1 - A.zeta ** 2);
+        return W({
+          given: r`\(\zeta=${n(A.zeta)}\), \(\zeta\omega_n=${n(-A.re)}\), \(\omega_d=${n(A.im)}\) rad/s`,
+          need: r`the amplitude \(\dfrac{1}{\sqrt{1-\zeta^2}}\) and the phase \(\theta\) in degrees`,
+          formulas: [r`\(c(t)=1-\dfrac{1}{\sqrt{1-\zeta^2}}e^{-\zeta\omega_nt}\sin(\omega_dt+\theta)\)`, r`\(\theta=\cos^{-1}\zeta\)`],
+          work: [
+            r`\(\dfrac{1}{\sqrt{1-${n(A.zeta)}^2}}=\dfrac{1}{${n(sq)}}=${n(A.amp)}\)`,
+            r`\(\theta=\cos^{-1}(${n(A.zeta)})=${n(A.theta)}^\circ\)`,
+          ],
+          therefore: r`Amplitude ${n(A.amp)} and \(\theta=${n(A.theta)}^\circ\): \(c(t)=1-${n(A.amp)}\,e^{-${n(-A.re)}t}\sin(${n(A.im)}t+${n(A.theta)}^\circ)\).`,
+        });
+      },
       draws: 'The decay envelope is drawn around the response.', pulse: ['step'],
     },
     {
@@ -132,7 +204,23 @@ export default {
       fields: [F('outAmp', 'output amplitude', (p, A) => A.outAmp), F('outPh', 'phase', (p, A) => A.outPh, { unit: '°', tol: { abs: 0.6 }, mod: 360 })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.outAmp - A.mag) < 0.015 * A.mag && p.Ain !== 1, say: (v, p) => r`That is \(|T(j\omega)|\). Multiply by the input amplitude ${p.Ain}.` }],
       hints: [p => r`\(T(j${p.w})=\dfrac{${p.K}}{(${p.K}-${p.w}^2)+j\,${n(p.a)}\cdot${p.w}}\)`, 'Magnitude: top over the length of the bottom. Angle: minus the angle of the bottom.'],
-      working: (p, A) => r`\[T(j${p.w})=\frac{${p.K}}{${n(p.K - p.w * p.w)}+j${n(p.a * p.w)}}=${n(A.mag)}\angle${n(A.outPh)}^\circ\quad\Rightarrow\quad c_{ss}(t)=${n(A.outAmp)}\sin(${p.w}t${A.outPh < 0 ? '' : '+'}${n(A.outPh)}^\circ)\]`,
+      working: (p, A) => {
+        const re = p.K - p.w * p.w, im = p.a * p.w, len = Math.hypot(re, im), ang = Math.atan2(im, re) * 180 / Math.PI;
+        return W({
+          given: r`\(T(s)=\dfrac{${p.K}}{s^2+${n(p.a)}s+${p.K}}\), \(r(t)=${p.Ain}\sin(${p.w}t)\)`,
+          need: r`amplitude and phase of the steady-state \(c(t)\)`,
+          formulas: r`\(c_{ss}=A\,|T(j\omega)|\sin(\omega t+\angle T(j\omega))\)`,
+          work: [
+            r`\(T(j${p.w})=\dfrac{${p.K}}{(${p.K}-${p.w}^2)+j\,${n(p.a)}\cdot${p.w}}\)`,
+            r`\(=\dfrac{${p.K}}{${n(re)}+j${n(im)}}\)`,
+            r`\(|\text{bottom}|=\sqrt{(${n(re)})^2+${n(im)}^2}=${n(len)}\)`,
+            r`\(|T|=\dfrac{${p.K}}{${n(len)}}=${n(A.mag)}\)`,
+            r`\(\angle T=0^\circ-${n(ang)}^\circ=${n(A.outPh)}^\circ\)`,
+            r`amplitude: \(${p.Ain}\cdot${n(A.mag)}=${n(A.outAmp)}\)`,
+          ],
+          therefore: r`\(c_{ss}(t)=${n(A.outAmp)}\sin(${p.w}t${A.outPh < 0 ? '' : '+'}${n(A.outPh)}^\circ)\): amplitude ${n(A.outAmp)}, phase \(${n(A.outPh)}^\circ\).`,
+        });
+      },
       draws: 'The steady-state output is drawn over the input.', pulse: ['sin'],
     },
   ],

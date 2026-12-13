@@ -1,19 +1,63 @@
-// Shared by the ELEC 4503 radiation levels (chapter 4): the formulas that are NOT on the midterm sheet, and two plots.
+// Shared by the ELEC 4503 radiation levels (chapter 4): their sheet lines, the sheet quotes and integrals their
+// workings repeat, and two plots. Every formula a chapter-4 step uses is a line of the final's sheet (owner, 2026-12-12).
 // Each formula is a function so every step gets its own object (the library annotates formula objects in place).
 import { frame, line, text, note, css, nt } from '../../playground/kit.js';
 
 const r = String.raw;
 
-export const FU = () => ({ name: 'Radiation intensity from the far field', tex: r`U(\theta,\phi)=\frac{r^2|E|^2}{2[[\eta]]}`, wrong: [r`\mu_0`, r`\varepsilon_0`, '377^2'] });
-export const FPAVE = () => ({ name: 'Power density and intensity', tex: r`\mathcal{P}_{\text{ave}}=\frac{|E|^2}{2\eta},\qquad U=[[r^2]]\,\mathcal{P}_{\text{ave}}`, wrong: ['r', r`4\pi r^2`, r`1/r^2`] });
-export const FPRAD = () => ({ name: 'Radiated power', tex: r`P_{\text{rad}}=\int_0^{2\pi}\!\!\int_0^{\pi}U\,[[\sin\theta]]\,d\theta\,d\phi`, wrong: [r`\cos\theta`, r`\sin^2\theta`, 'r^2'] });
-export const FUAVE = () => ({ name: 'Average intensity', tex: r`U_{\text{ave}}=\frac{P_{\text{rad}}}{[[4\pi]]}`, wrong: [r`2\pi`, r`\pi`, r`4\pi r^2`] });
-export const FD = () => ({ name: 'Directivity', tex: r`D=\frac{4\pi\,[[U_{\max}]]}{P_{\text{rad}}}=\frac{U_{\max}}{U_{\text{ave}}}`, wrong: [r`U_{\text{ave}}`, r`P_{\text{rad}}`, r`U_{\min}`] });
-export const FDTH = () => ({ name: 'Directive gain', tex: r`D(\theta,\phi)=\frac{4\pi\,[[U(\theta,\phi)]]}{P_{\text{rad}}}`, wrong: [r`U_{\max}`, r`P_{\text{rad}}`, r`\mathcal{P}_{\text{ave}}`] });
-export const FRRAD = () => ({ name: 'Radiation resistance', tex: r`R_{\text{rad}}=\frac{2\,[[P_{\text{rad}}]]}{|I_0|^2}`, wrong: [r`U_{\max}`, r`P_{\text{in}}`, r`D`] });
-export const FEFF = () => ({ name: 'Radiation efficiency', tex: r`e_{cd}=\frac{R_{\text{rad}}}{R_{\text{rad}}+[[R_{\text{ohm}}]]}`, wrong: [r`R_{\text{in}}`, 'Z_0', r`X_{\text{in}}`] });
-export const FRHERTZ = () => ({ name: 'Hertzian dipole: radiation resistance', tex: r`R_{\text{rad}}=80\pi^2\left(\frac{dl}{\lambda}\right)^{[[2]]}`, wrong: ['1', '3', '1/2'] });
-export const FH = () => ({ name: 'Far-field H from E', tex: r`\mathbf{H}=\frac{\hat{\mathbf{a}}_r\times\mathbf{E}}{[[\eta]]},\qquad E_\theta\ \to\ H_\phi=\frac{E_\theta}{\eta}`, wrong: [r`\mu_0`, 'r', r`\eta^2`] });
+export const FU = () => ({ sheet: 'rad.u', near: ['rad.pave', 'rad.dmax', 'rad.prad'] });
+export const FPAVE = () => ({ sheet: 'rad.pave', near: ['rad.h', 'rad.u', 'tl.power'] });
+export const FPRAD = () => ({ sheet: 'rad.prad', near: ['rad.u', 'rad.rrad', 'c.domega'] });
+export const FD = () => ({ sheet: 'rad.dmax', near: ['rad.u', 'rad.eff', 'rad.prad'] });
+export const FUMAX = () => ({ sheet: 'rad.dmax', near: ['rad.eff', 'rad.prad', 'rad.rrad'] });
+export const FDTH = () => ({ sheet: 'rad.u', near: ['rad.dmax', 'rad.eff', 'rad.pave'] });
+export const FRRAD = () => ({ sheet: 'rad.rrad', near: ['rad.prad', 'tl.power', 'rad.dmax'] });
+export const FEFF = () => ({ sheet: 'rad.eff', near: ['rad.dmax', 'rad.far', 'tl.loss'] });
+export const FH = () => ({ sheet: 'rad.h', near: ['rad.pave', 'rad.u', 'c.eta'] });
+export const FTRIG = () => ({ sheet: 'c.trig', near: ['c.domega', 'int.sin2cos', 'int.onecos'] });
+export const FBETA = () => ({ sheet: 'c.lambda', near: ['c.consts', 'c.eta', 'wg.vel'] });
+export const FDB = () => ({ sheet: 'c.db', near: ['c.dbm', 'c.s11', 'friis.lfs'] });
+
+// The sheet lines as the workings quote them ("Formulas used").
+export const Q = {
+  pave: r`\(\mathcal{P}_{\text{ave}}=\dfrac{|E_s|^2}{2\eta}\) (sheet §4)`,
+  u: r`\(U=r^2\mathcal{P}_{\text{ave}}\) (sheet §4)`,
+  d: r`\(D(\theta,\phi)=\dfrac{4\pi U}{P_{\text{rad}}}\) (sheet §4)`,
+  prad: r`\(P_{\text{rad}}=\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}\mathcal{P}_{\text{ave}}\,r^2\sin\theta\,d\theta\,d\phi\) (sheet §4)`,
+  rrad: r`\(P_{\text{rad}}=\tfrac12I_0^2R_{\text{rad}}\) so \(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\) (sheet §4)`,
+  dmax: r`\(D_{\max}=\dfrac{4\pi U_{\max}}{P_{\text{rad}}}\) (sheet §4)`,
+  eff: r`efficiency \(\eta_r=P_{\text{rad}}/P_{\text{in}}\) (sheet §4)`,
+  h: r`\(\mathbf{H}_s=\hat{\mathbf{a}}_r\times\mathbf{E}_s/\eta\) (so \(E_\theta=\eta H_\phi\)) (sheet §4)`,
+  trig: r`\(\cos A\cos B=\tfrac12[\cos(A-B)+\cos(A+B)]\) (sheet §1)`,
+  beta: r`\(\beta=2\pi/\lambda\) (sheet §1)`,
+  db: r`\(G_{\text{dB}}=10\log_{10}G\) (sheet §1)`,
+};
+
+// Work lines for the theta integral of sin^3 (u = cos theta), from the integrand to 4/3.
+// Each identity, substitution and antiderivative is named on its own line before the line that uses it (owner, 2026-12-12).
+export const PYTH = r`identity \(\sin^2\theta+\cos^2\theta=1\ \Rightarrow\ \sin^2\theta=1-\cos^2\theta\)`;
+export const USUB = r`substitute \(u=\cos\theta\): \(du=-\sin\theta\,d\theta\); \(\theta=0\to u=1\), \(\theta=\pi\to u=-1\)`;
+export const POWER = r`antiderivative (power rule): \(\displaystyle\int u^k\,du=\dfrac{u^{k+1}}{k+1}\)`;
+export const sin3Work = () => [
+  PYTH,
+  r`\(\sin^3\theta=\sin^2\theta\,\sin\theta=(1-\cos^2\theta)\sin\theta\)`,
+  USUB,
+  r`\(\displaystyle\int_0^{\pi}\sin^3\theta\,d\theta=\int_{1}^{-1}(1-u^2)(-du)=\int_{-1}^{1}(1-u^2)\,du\)`,
+  POWER,
+  r`\(\displaystyle\int_{-1}^{1}(1-u^2)\,du=\left[u-\dfrac{u^3}{3}\right]_{-1}^{1}\)`,
+  r`\(=\left(1-\dfrac13\right)-\left(-1+\dfrac13\right)=\dfrac23+\dfrac23=\dfrac43\)`,
+];
+
+// Work lines for the integral of sin^2 x over [0, pi], with sin^2 from the sheet's identity; x is TeX (\theta or \phi).
+export const sin2Work = x => [
+  r`sheet identity with \(A=B=${x}\): \(\cos^2${x}=\tfrac12[\cos0+\cos2${x}]=\tfrac12(1+\cos2${x})\)`,
+  r`identity \(\sin^2${x}+\cos^2${x}=1\ \Rightarrow\ \sin^2${x}=1-\cos^2${x}\)`,
+  r`\(\sin^2${x}=1-\tfrac12(1+\cos2${x})=\tfrac12(1-\cos2${x})\)`,
+  r`\(\displaystyle\int_0^{\pi}\sin^2${x}\,d${x}=\int_0^{\pi}\dfrac{1-\cos2${x}}{2}\,d${x}\)`,
+  r`antiderivative: \(\displaystyle\int\cos2${x}\,d${x}=\dfrac{\sin2${x}}{2}\)`,
+  r`\(\displaystyle\int_0^{\pi}\dfrac{1-\cos2${x}}{2}\,d${x}=\left[\dfrac{${x}}{2}-\dfrac{\sin2${x}}{4}\right]_0^{\pi}\)`,
+  r`\(=\left(\dfrac{\pi}{2}-\dfrac{\sin2\pi}{4}\right)-(0-0)=\dfrac{\pi}{2}\)`,
+];
 
 // Integrals that come up again and again (the player may type the fraction).
 export const SIN_POW = { 1: 2, 2: Math.PI / 2, 3: 4 / 3, 4: (3 * Math.PI) / 8, 5: 16 / 15 };     // integral of sin^n over [0, pi]

@@ -1,7 +1,7 @@
 // ELEC 4503 practice 4.3: radiated power and radiation resistance of a Hertzian dipole, as multiples of beta^2 (dl = 1).
-import { F, n, nt, pick, rf, css } from '../../../playground/kit.js';
+import { F, W, n, nt, pick, rf, css } from '../../../playground/kit.js';
 import { patternPlot } from '../common.js';
-import { FU, FPRAD, FRRAD, FRHERTZ, areaPlot } from '../radiation.js';
+import { FPRAD, FRRAD, FBETA, Q, sin3Work, areaPlot } from '../radiation.js';
 
 const r = String.raw;
 
@@ -14,7 +14,7 @@ export default {
   id: 'p4_3',
   title: 'Radiation resistance',
   source: 'Practice §4 Prob 3',
-  tagline: 'From the Hertzian dipole\'s field on your sheet to the resistance the transmitter sees: integrate once, and remember it forever.',
+  tagline: 'From the Hertzian dipole\'s far field to the resistance the transmitter sees: integrate once, and remember it forever.',
   params: {
     pdfLabel: 'Practice numbers',
     pdf: { N: 50 },
@@ -23,12 +23,14 @@ export default {
   key: { pk: 10, rk: 20 },
   solve,
 
-  problem: p => r`<p>A Hertzian dipole of length \(dl\) carries a uniform current \(I_0\) in free space (\(\eta=120\pi\)). Starting from its far field,
+  problem: p => r`<p>A Hertzian dipole of length \(dl\) carries a uniform current \(I_0\) in free space (\(\eta=120\pi\)). Its far field is
+    \(\mathbf{E}_s=j\eta\beta I_0\,dl\,\dfrac{\sin\theta}{4\pi r}e^{-j\beta r}\,\hat{\mathbf{a}}_\theta\). Starting from it,
     show that \(P_{\text{rad}}=K\beta^2I_0^2(dl)^2\) and \(R_{\text{rad}}=K'\beta^2(dl)^2\), and find \(K\) and \(K'\). Then evaluate \(R_{\text{rad}}\) for \(dl=\lambda/${p.N}\).</p>`,
 
   intro: r`The Hertzian dipole is the building block of antenna theory: every wire antenna is a sum of them, and every small antenna behaves like one.
     Its radiation resistance, \(80\pi^2(dl/\lambda)^2\), is tiny for short antennas, which is the root of the efficiency problem (Prob. 4.1) and of the
-    matching problem: a few tenths of an ohm against a 50 Ω line. The field is on your formula sheet; the power and resistance are not.`,
+    matching problem: a few tenths of an ohm against a 50 Ω line. Your sheet gives only the field's shape (\(|E_\theta|\propto\sin\theta\)), so the problem gives the field;
+    the power and the resistance then follow from the sheet's \(\mathcal{P}_{\text{ave}}\), \(U\), \(P_{\text{rad}}\) and \(R_{\text{rad}}\) lines.`,
   insights: {
     u: (p, A) => r`\(U=${n(A.uk)}\,\beta^2I_0^2(dl)^2\sin^2\theta\): the doughnut pattern, scaled by \((\beta\,dl)^2\), the length in radians.`,
     prad: (p, A) => r`\(P_{\text{rad}}=${n(A.pk)}\,\beta^2I_0^2(dl)^2\) exactly: \(2\pi\cdot\frac{120\pi}{32\pi^2}\cdot\frac43=10\).`,
@@ -39,13 +41,23 @@ export default {
   steps: [
     {
       id: 'u', title: 'Radiation intensity',
-      do: r`Take \(|E_\theta|\) from the sheet's Hertzian dipole line and write \(U=K_U\,\beta^2I_0^2(dl)^2\sin^2\theta\). Find \(K_U\) (with \(\eta=120\pi\)).`,
-      formula: [{ sheet: 'ant.hertz', near: ['ant.mono', 'arr.mult', 'rad.far'] }, FU()],
-      derivation: r`\(r^2|E_\theta|^2=\left(\frac{\eta\beta I_0dl}{4\pi}\right)^2\sin^2\theta\), and \(U=r^2|E|^2/(2\eta)\).`,
+      do: r`From the given far field, write \(U=K_U\,\beta^2I_0^2(dl)^2\sin^2\theta\). Find \(K_U\) (with \(\eta=120\pi\)).`,
+      formula: [{ sheet: 'rad.pave', near: ['rad.h', 'rad.prad', 'tl.power'] }, { sheet: 'rad.u', near: ['rad.dmax', 'rad.prad', 'rad.eff'] }],
+      derivation: r`\(\mathcal{P}_{\text{ave}}=|E_s|^2/(2\eta)\) is the power per m²; times \(r^2\) it is the power per steradian, \(U\), and the \(1/r^2\) of the field cancels.`,
       fields: [F('uk', r`\(K_U\)`, (p, A) => A.uk)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.uk - 2 * A.uk) < 0.02 * A.uk, say: r`Time average: divide by \(2\eta\).` }, { when: (v, p, A) => Math.abs(v.uk - A.uk * 4 * Math.PI) < 0.05, say: r`\((4\pi)^2=16\pi^2\) in the denominator, then the \(2\eta\): \(\eta/(32\pi^2)\).` }],
-      hints: [r`\(\dfrac{1}{2\eta}\left(\dfrac{\eta}{4\pi}\right)^2=\dfrac{\eta}{32\pi^2}\).`],
-      working: (p, A) => r`\[U=\frac{\eta\beta^2I_0^2(dl)^2}{32\pi^2}\sin^2\theta,\qquad K_U=\frac{120\pi}{32\pi^2}=${n(A.uk)}\]`,
+      hints: [r`Take \(|E_s|\) (\(|j|=|e^{-j\beta r}|=1\)), put it into \(\mathcal{P}_{\text{ave}}=|E_s|^2/(2\eta)\), then multiply by \(r^2\) for \(U\).`],
+      working: (p, A) => W({
+        given: r`\(\mathbf{E}_s=j\eta\beta I_0\,dl\,\dfrac{\sin\theta}{4\pi r}e^{-j\beta r}\,\hat{\mathbf{a}}_\theta\); \(\eta=120\pi\ \Omega\)`,
+        need: r`\(K_U\) in \(U=K_U\beta^2I_0^2(dl)^2\sin^2\theta\)`,
+        formulas: [Q.pave, Q.u],
+        work: [r`\(|j|=1\) and \(|e^{-j\beta r}|=1\), so \(|E_s|=\dfrac{\eta\beta I_0\,dl\sin\theta}{4\pi r}\)`,
+          r`\(|E_s|^2=\dfrac{\eta^2\beta^2I_0^2(dl)^2\sin^2\theta}{16\pi^2r^2}\)`,
+          r`\(\mathcal{P}_{\text{ave}}=\dfrac{|E_s|^2}{2\eta}=\dfrac{\eta\beta^2I_0^2(dl)^2\sin^2\theta}{32\pi^2r^2}\)`,
+          r`\(U=r^2\mathcal{P}_{\text{ave}}=\dfrac{\eta}{32\pi^2}\beta^2I_0^2(dl)^2\sin^2\theta\)`,
+          r`\(K_U=\dfrac{\eta}{32\pi^2}=\dfrac{120\pi}{32\pi^2}=\dfrac{15}{4\pi}=${n(A.uk)}\)`],
+        therefore: r`\(K_U=${n(A.uk)}\).`,
+      }),
       draws: 'The pattern is drawn.', pulse: ['cut'],
     },
     {
@@ -54,26 +66,54 @@ export default {
       formula: FPRAD(),
       fields: [F('pk', r`\(K\)`, (p, A) => A.pk)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.pk - A.pk * (3 / 4) * (Math.PI / 2)) < 0.1, say: r`Use \(\int_0^\pi\sin^3\theta\,d\theta=4/3\) (the \(d\Omega\) brings a \(\sin\theta\)).` }],
-      hints: [(p, A) => r`\(K=2\pi\cdot K_U\cdot\frac43=2\pi(${n(A.uk)})(4/3)\).`],
-      working: (p, A) => r`\[P_{\text{rad}}=2\pi\cdot\frac{120\pi}{32\pi^2}\cdot\frac43\,\beta^2I_0^2(dl)^2=${n(A.pk)}\,\beta^2I_0^2(dl)^2\]`,
+      hints: [r`In \(P_{\text{rad}}\), \(\mathcal{P}_{\text{ave}}r^2\) is \(U\). Do the \(\phi\) integral, then the \(\theta\) integral of \(\sin^2\theta\) times the \(\sin\theta\) already there: write \(\sin^3\theta=(1-\cos^2\theta)\sin\theta\) and put \(u=\cos\theta\).`],
+      working: (p, A) => W({
+        given: r`\(U=K_U\,\beta^2I_0^2(dl)^2\sin^2\theta\), \(K_U=${n(A.uk)}\) (no \(\phi\))`,
+        need: r`\(K\) in \(P_{\text{rad}}=K\beta^2I_0^2(dl)^2\)`,
+        formulas: [Q.prad, Q.u],
+        work: [r`\(\mathcal{P}_{\text{ave}}r^2=U=K_U\beta^2I_0^2(dl)^2\sin^2\theta\), so`,
+          r`\(P_{\text{rad}}=K_U\beta^2I_0^2(dl)^2\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}\sin^2\theta\,\sin\theta\,d\theta\,d\phi\)`,
+          r`\(=K_U\beta^2I_0^2(dl)^2\displaystyle\int_0^{2\pi}d\phi\int_0^{\pi}\sin^3\theta\,d\theta\)`,
+          r`\(\displaystyle\int_0^{2\pi}d\phi=2\pi\)`,
+          ...sin3Work(),
+          r`\(K=2\pi\,K_U\cdot\dfrac43=2\pi\cdot\dfrac{15}{4\pi}\cdot\dfrac43=10\)`,
+          r`(in numbers: \((${n(2 * Math.PI)})(${n(A.uk)})(${n(4 / 3)})=${n(A.pk)}\))`],
+        therefore: r`\(K=${n(A.pk)}\).`,
+      }),
       draws: 'The integrand is drawn.', pulse: ['area'],
     },
     {
       id: 'rrad', title: 'Radiation resistance',
-      do: r`\(P_{\text{rad}}=\tfrac12I_0^2R_{\text{rad}}\). Find \(K'\) in \(R_{\text{rad}}=K'\beta^2(dl)^2\).`,
+      do: r`Find \(K'\) in \(R_{\text{rad}}=K'\beta^2(dl)^2\).`,
       formula: FRRAD(),
       fields: [F('rk', r`\(K'\)`, (p, A) => A.rk)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.rk - A.pk) < 0.1, say: r`The \(\tfrac12\): \(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\).` }],
-      hints: [(p, A) => r`\(R_{\text{rad}}=2(${n(A.pk)})\beta^2(dl)^2\).`],
-      working: (p, A) => r`\[R_{\text{rad}}=\frac{2P_{\text{rad}}}{I_0^2}=${n(A.rk)}\,\beta^2(dl)^2=80\pi^2\left(\frac{dl}{\lambda}\right)^2\]`,
+      hints: [r`Put your \(P_{\text{rad}}\) into the sheet's \(R_{\text{rad}}\) line: the \(I_0^2\) cancels.`],
+      working: (p, A) => W({
+        given: r`\(P_{\text{rad}}=${n(A.pk)}\,\beta^2I_0^2(dl)^2\)`,
+        need: r`\(K'\) in \(R_{\text{rad}}=K'\beta^2(dl)^2\)`,
+        formulas: Q.rrad,
+        work: [r`\(R_{\text{rad}}=\dfrac{2P_{\text{rad}}}{I_0^2}=\dfrac{2(${n(A.pk)})\beta^2I_0^2(dl)^2}{I_0^2}\)`,
+          r`the \(I_0^2\) cancels: \(R_{\text{rad}}=${n(A.rk)}\,\beta^2(dl)^2\)`],
+        therefore: r`\(K'=${n(A.rk)}\).`,
+      }),
     },
     {
       id: 'num', title: 'A number',
       do: p => r`Evaluate \(R_{\text{rad}}\) for \(dl=\lambda/${p.N}\).`,
-      formula: FRHERTZ(),
+      formula: [{ sheet: 'rad.rrad', near: ['rad.prad', 'tl.power', 'rad.eff'] }, FBETA()],
       fields: [F('R', r`\(R_{\text{rad}}\)`, (p, A) => A.R, { unit: 'Ω' })],
-      hints: [p => r`\(\beta\,dl=2\pi/${p.N}\); \(R=20(2\pi/${p.N})^2\).`],
-      working: (p, A) => r`\[R_{\text{rad}}=20\left(\frac{2\pi}{${p.N}}\right)^2=${n(A.R)}\ \Omega\]`,
+      hints: [r`Write \(\beta\) with the sheet's \(\beta=2\pi/\lambda\), so \(\beta\,dl\) is a pure number; put it into your \(R_{\text{rad}}=K'\beta^2(dl)^2\).`],
+      working: (p, A) => W({
+        given: r`\(dl=\lambda/${p.N}\); \(R_{\text{rad}}=${n(A.rk)}\,\beta^2(dl)^2\) (step before)`,
+        need: r`\(R_{\text{rad}}\) in ohms`,
+        formulas: [Q.rrad, Q.beta],
+        work: [r`from \(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\) (step before): \(R_{\text{rad}}=${n(A.rk)}\,\beta^2(dl)^2=${n(A.rk)}(\beta\,dl)^2\)`,
+          r`\(\beta\,dl=\dfrac{2\pi}{\lambda}\cdot\dfrac{\lambda}{${p.N}}=\dfrac{2\pi}{${p.N}}=${n((2 * Math.PI) / p.N)}\) (the \(\lambda\) cancels)`,
+          r`\((\beta\,dl)^2=(${n((2 * Math.PI) / p.N)})^2=${n(((2 * Math.PI) / p.N) ** 2)}\)`,
+          r`\(R_{\text{rad}}=${n(A.rk)}(${n(((2 * Math.PI) / p.N) ** 2)})=${n(A.R)}\ \Omega\)`],
+        therefore: r`\(R_{\text{rad}}=${n(A.R)}\ \Omega\).`,
+      }),
     },
   ],
 

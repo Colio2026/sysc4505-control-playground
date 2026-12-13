@@ -1,0 +1,7 @@
+{
+  "_comment": "Assignment 3, Q3 to Q6 (Ogata B-5-20, B-5-22, B-6-3, B-6-6), with the assignment's own numbers. The professor's solutions are not available: every key was worked by hand (Routh array, root-locus rules, angle and magnitude conditions) and recomputed by brute force in tests/reference_asg_routh.py (closed-loop roots swept over K, K = -D(s) maximised on a grid, tiny-gain perturbation for departure, K walked until zeta = 0.5). Q6 check: K = 1 makes the characteristic equation (s+1)(s^2+3s+9), so the zeta = 0.5 poles are exactly -1.5 +- j2.598 and the third pole is -1.",
+  "asg/a3q3": {"Kmax": 6, "w": 1.414, "third": -3},
+  "asg/a3q4": {"c2": 7, "c1": 31, "c0": 25, "rc": 192, "rk": 9, "KmaxB": 12.5},
+  "asg/a3q5": {"sigma": -0.275, "ang1": 45, "ang2": 135, "sb": -0.2497, "Kb": 0.6195, "dep": -91.81, "b1": 5.755, "Kc": 26.16, "wc": 2.132},
+  "asg/a3q6": {"sigma": 2.5, "dep": -16.38, "Kc": 8.8, "wc": 4.45, "s1re": -1.5, "s1im": 2.598, "K": 1, "third": -1}
+}

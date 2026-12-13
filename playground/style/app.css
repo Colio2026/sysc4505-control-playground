@@ -197,3 +197,9 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .smithkey{font-size:13px;line-height:1.5;margin-top:8px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--a) 7%,var(--bg))}
 .smithkey ul{margin:4px 0 0;padding-left:18px}
 .smithkey li{margin:2px 0}
+.wk{display:grid;gap:6px;margin-top:4px}
+.wk-row{display:block}
+.wk-lbl{display:block;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:1px}
+.wk-body{min-width:0;overflow-x:auto;padding-left:10px}
+.wk-row:last-child .wk-body{font-weight:600}
+.wk-ln{margin:6px 0}

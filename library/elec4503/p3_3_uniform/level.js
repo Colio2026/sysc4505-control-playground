@@ -1,8 +1,16 @@
 // ELEC 4503 practice 3.3: uniform broadside arrays of Hertzian dipoles at a quarter-wave spacing, N = 2 and N = 4.
-import { F, Choice, n, nt, pick, rf, css } from '../../../playground/kit.js';
+import { F, W, Choice, n, nt, pick, rf, css } from '../../../playground/kit.js';
 import { patternPlot, psiPlot } from '../common.js';
 
 const r = String.raw;
+const rad = d => (d * Math.PI) / 180;
+const givenKd = (p, A) => r`\(d=${n(p.d)}\lambda\), in phase (\(\alpha=0\)), so \(\beta d=${n(A.kd)}\) rad and \(\psi=${n(A.kd)}\cos\theta\) (step 1)`;
+
+// Sheet lines (factories: the library writes each line's TeX into the object).
+const UNI = () => ({ sheet: 'arr.uniform', near: ['arr.af', 'arr.max', 'arr.binom'] });
+const Q_UNI = r`uniform (\(a_n=1\)): \(\ |\text{AF}|=\left|\dfrac{\sin(N\psi/2)}{\sin(\psi/2)}\right|\) (peak value \(N\) at \(\psi=0\)) (sheet §5)`;
+// The visible range of psi (alpha = 0).
+const windowLine = A => r`\(\theta\) from \(0^\circ\) to \(180^\circ\): \(\psi=\beta d\cos\theta\) from \(${n(A.kd)}\) to \(-${n(A.kd)}\)`;
 
 // Normalized |AF| of an N-element uniform array at phase psi (the limit N at psi = 0, divided by N).
 const uni = N => psi => (Math.abs(Math.sin(psi / 2)) < 1e-9 ? 1 : Math.abs(Math.sin((N * psi) / 2) / (N * Math.sin(psi / 2))));
@@ -53,39 +61,103 @@ export default {
     {
       id: 'psi', title: 'The phase difference ψ',
       do: r`In phase means \(\alpha=0\). Find \(kd\) in radians.`,
-      formula: { sheet: 'arr.af', near: ['arr.max', 'arr.uniform', 'c.eta'] },
+      formula: [{ sheet: 'c.lambda', near: ['wg.vel', 'wg.beta', 'c.consts'] }, { sheet: 'arr.af', near: ['arr.uniform', 'arr.max', 'arr.mult'] }],
       fields: [F('kd', r`\(kd\)`, (p, A) => A.kd, { unit: 'rad' })],
       mistakes: [{ when: (v, p) => Math.abs(v.kd - p.d) < 0.01, say: r`\(kd=2\pi d/\lambda\).` }],
-      hints: [p => r`\(kd=2\pi(${n(p.d)})\).`],
-      working: (p, A) => r`\[kd=2\pi(${n(p.d)})=${n(A.kd)}\ \text{rad},\qquad \psi=${n(A.kd)}\cos\theta\]`,
+      hints: [p => r`The sheet's \(\beta=2\pi/\lambda\) is \(k\): multiply it by \(d=${n(p.d)}\lambda\) (the \(\lambda\) cancels). You can type 2*pi.`],
+      working: (p, A) => W({
+        given: r`\(d=${n(p.d)}\lambda\), fed in phase (\(\alpha=0\))`,
+        need: r`\(kd\) in radians`,
+        formulas: [r`\(\beta=\omega/v=2\pi/\lambda\) (sheet §1)`, r`\(\psi=\beta d\cos\theta+\alpha\) (sheet §5)`],
+        work: [r`the sheet's \(\beta\) is the wavenumber \(k\), so \(\beta d\) is \(kd\)`,
+          r`\(\beta d=\dfrac{2\pi}{\lambda}\cdot${n(p.d)}\lambda=2\pi(${n(p.d)})\)`,
+          r`\(\beta d=${n(A.kd)}\) rad`,
+          r`\(\psi=\beta d\cos\theta+0=${n(A.kd)}\cos\theta\)`],
+        therefore: r`\(kd=\beta d=${n(A.kd)}\) rad.`,
+      }),
       draws: 'The window is shaded.', pulse: ['psi'],
     },
     {
       id: 'n2', title: '(a) N = 2',
       do: r`For \(N=2\): how many nulls does the array factor have, and what is the endfire level \(|\text{AF}(0^\circ)|/|\text{AF}(90^\circ)|\)?`,
-      formula: { sheet: 'arr.uniform', near: ['arr.af', 'arr.mult', 'arr.max'] },
+      formula: UNI(),
       fields: [Choice('nn2', 'nulls', ['none', 'one', 'two'], (p, A) => Math.min(2, A.nulls2)), F('end2', 'endfire level', (p, A) => A.end2)],
-      hints: [(p, A) => r`\(N=2\): \(|\text{AF}|/2=|\cos(\psi/2)|\). It is zero only at \(\psi=\pm\pi\): is that in the window? At \(\theta=0\), \(\psi=${n(A.kd)}\).`],
-      working: (p, A) => r`\[\frac{|\text{AF}(0^\circ)|}{|\text{AF}(90^\circ)|}=\left|\cos\frac{${n(A.kd)}}{2}\right|=${n(A.end2)}\]`,
+      hints: [r`Put \(N=2\) into the sheet's uniform-array line and simplify it with \(\sin2x=2\sin x\cos x\). Where is it zero, and is that \(\psi\) between \(-\beta d\) and \(\beta d\)? Then compare \(\theta=0^\circ\) with \(\theta=90^\circ\).`],
+      working: (p, A) => W({
+        given: r`\(N=2\); ${givenKd(p, A)}`,
+        need: r`how many nulls, and \(|\text{AF}(0^\circ)|/|\text{AF}(90^\circ)|\)`,
+        formulas: Q_UNI,
+        work: [r`\(N=2:\ \ |\text{AF}|=\left|\dfrac{\sin\psi}{\sin(\psi/2)}\right|\)`,
+          r`identity \(\sin2x=2\sin x\cos x\)`,
+          r`with \(x=\psi/2\): \(\ |\text{AF}|=\left|\dfrac{2\sin(\psi/2)\cos(\psi/2)}{\sin(\psi/2)}\right|=2|\cos(\psi/2)|\)`,
+          r`rule: \(\cos u=0\) at \(u=\pm\dfrac{\pi}{2},\pm\dfrac{3\pi}{2},\dots\)`,
+          r`so \(|\text{AF}|=0\) only at \(\psi=\pm\pi,\pm3\pi,\dots\)`,
+          windowLine(A),
+          r`\(\pi=3.142\) is ${A.kd >= Math.PI ? 'inside' : 'outside'} that range, so ${A.nulls2 ? `${A.nulls2} null${A.nulls2 > 1 ? 's' : ''}` : 'no nulls'}`,
+          r`\(\theta=0^\circ\): \(\cos0^\circ=1\), \(\psi=${n(A.kd)}\), \(\ |\text{AF}|=2|\cos(${n(A.kd)}/2)|=${n(2 * A.end2)}\)`,
+          r`\(\theta=90^\circ\): \(\cos90^\circ=0\), \(\psi=0\): the sheet's peak, \(|\text{AF}|=N=2\)`,
+          r`ratio: \(\dfrac{${n(2 * A.end2)}}{2}=${n(A.end2)}\)`],
+        therefore: r`${A.nulls2 ? `${A.nulls2} null${A.nulls2 > 1 ? 's' : ''}` : 'no nulls'}; the endfire level is \(${n(A.end2)}\) of broadside.`,
+      }),
       draws: 'The two-element pattern is drawn.', pulse: ['pat'],
     },
     {
       id: 'n4n', title: '(b) N = 4: nulls',
       do: r`For \(N=4\), find the nulls between 0° and 180°.`,
-      formula: { sheet: 'arr.uniform', near: ['arr.af', 'arr.max', 'rad.metrics'] },
+      formula: UNI(),
       fields: [angle('q1', 'null 1', (p, A) => A.nulls4[0]), angle('q2', 'null 2', (p, A) => A.nulls4[1])], unordered: [['q1', 'q2']],
-      hints: [(p, A) => r`\(\sin(2\psi)=0\) with \(\psi\ne0\): \(\psi=\pm\pi/2\), so \(\cos\theta=\pm\dfrac{\pi/2}{${n(A.kd)}}\).`],
-      working: (p, A) => r`\[\cos\theta=\pm\frac{\pi/2}{${n(A.kd)}}=\pm${n(Math.PI / 2 / A.kd)}\ \Rightarrow\ \theta=${A.nulls4.map(x => `${n(x)}^\circ`).join(',\\ ')}\]`,
+      hints: [r`Put \(N=4\) into the sheet's uniform-array line: a null is where the numerator is zero and the denominator is not. Keep the \(\psi\) with \(|\psi|\le\beta d\), then solve \(\psi=\beta d\cos\theta\) for \(\theta\).`],
+      working: (p, A) => W({
+        given: r`\(N=4\); ${givenKd(p, A)}`,
+        need: r`the nulls, \(0^\circ\le\theta\le180^\circ\)`,
+        formulas: Q_UNI,
+        work: [r`\(N=4:\ \ |\text{AF}|=\left|\dfrac{\sin(4\psi/2)}{\sin(\psi/2)}\right|=\left|\dfrac{\sin2\psi}{\sin(\psi/2)}\right|\)`,
+          r`a null needs \(\sin2\psi=0\) with \(\sin(\psi/2)\ne0\) (at \(\psi=0\) both vanish: that is the peak \(N\))`,
+          r`rule: \(\sin u=0\) at \(u=0,\pm\pi,\pm2\pi,\dots\)`,
+          r`\(2\psi=\pm\pi,\pm2\pi,\dots\ \Rightarrow\ \psi=\pm\dfrac{\pi}{2},\pm\pi,\dots\)`,
+          windowLine(A),
+          r`solve the sheet's \(\psi\) with \(\alpha=0\): \(\ \cos\theta=\dfrac{\psi}{\beta d}\), then \(\theta=\cos^{-1}(\cos\theta)\)`,
+          r`\(\psi=+\dfrac{\pi}{2}:\ \cos\theta=\dfrac{1.571}{${n(A.kd)}}=${n(Math.PI / 2 / A.kd, 3)}\Rightarrow\theta=${n(A.nulls4[0])}^\circ\)`, r`\(\psi=-\dfrac{\pi}{2}:\ \cos\theta=-${n(Math.PI / 2 / A.kd, 3)}\Rightarrow\theta=${n(A.nulls4[1])}^\circ\)`,
+          r`\(\psi=\pm\pi\) would need \(|\cos\theta|=\dfrac{3.142}{${n(A.kd)}}=${n(Math.PI / A.kd, 3)}>1\): not visible`],
+        therefore: r`nulls at \(\theta=${A.nulls4.map(x => r`${n(x)}^\circ`).join(r`,\ `)}\).`,
+      }),
       draws: 'The four-element pattern and its nulls are drawn.', pulse: ['pat'],
     },
     {
       id: 'n4m', title: '(b) N = 4: the beam',
       do: r`Give the broadside value \(|\text{AF}(90^\circ)|\) and the half-power beamwidth (where the pattern falls to \(1/\sqrt2\) of its maximum). Read it off the pattern or solve on the calculator.`,
-      formula: { sheet: 'rad.metrics', near: ['arr.uniform', 'arr.max', 'rad.planes'] },
+      formula: UNI(),
       fields: [F('max4', r`\(|\text{AF}(90^\circ)|\)`, () => 4), angle('hpbw4', 'HPBW', (p, A) => A.hpbw4, { tol: { abs: 0.6 }, graph: { abs: 3 } })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.hpbw4 - (90 - A.hpbw4 / 2)) < 1, say: 'That is the half-power angle itself. The beamwidth is the full width: 2 × (90° − that angle).' }],
-      hints: [r`Find \(\theta\) where \(\left|\dfrac{\sin(2\psi)}{4\sin(\psi/2)}\right|=0.7071\); the beamwidth is \(2(90^\circ-\theta)\).`],
-      working: (p, A) => r`\[|\text{AF}(90^\circ)|=N=4,\qquad \text{HPBW}=${n(A.hpbw4)}^\circ\ \ (N=2:\ ${n(A.hpbw2)}^\circ)\]`,
+      hints: [r`Broadside is \(\psi=0\): the sheet's uniform-array line gives the peak there. For half power, simplify \(|\text{AF}|/4\) with \(\sin2x=2\sin x\cos x\) (twice) to \(\cos\frac{\psi}{2}\cos\psi\), find the \(\psi\) where it is 0.707 (try values), then \(\cos\theta_h=\psi/\beta d\).`],
+      working: (p, A) => {
+        const th = 90 - A.hpbw4 / 2, psi = A.kd * Math.cos(rad(th));
+        const g = x => Math.cos(x / 2) * Math.cos(x), lo = Math.floor(psi * 10) / 10, hi = lo + 0.1;
+        const tryLine = x => r`\(\psi=${n(x)}:\ \cos(${n(x / 2)})\cos(${n(x)})=${n(g(x), 3)}\)`;
+        return W({
+          given: r`\(N=4\); ${givenKd(p, A)}`,
+          need: r`\(|\text{AF}(90^\circ)|\) and the half-power beamwidth`,
+          formulas: Q_UNI,
+          work: [r`\(\theta=90^\circ\): \(\cos90^\circ=0\), so \(\psi=${n(A.kd)}(0)=0\)`,
+            r`at \(\psi=0\) the sheet gives the peak: \(|\text{AF}(90^\circ)|=N=4\)`,
+            r`half power: power \(\propto|\text{AF}|^2\), so \(\dfrac{|\text{AF}|^2}{4^2}=\dfrac12\)`,
+            r`\(\Rightarrow\ \dfrac{|\text{AF}|}{4}=\dfrac{1}{\sqrt2}=0.707\)`,
+            r`\(N=4:\ \ \dfrac{|\text{AF}|}{4}=\left|\dfrac{\sin2\psi}{4\sin(\psi/2)}\right|\)`,
+            r`identity \(\sin2x=2\sin x\cos x\)`,
+            r`with \(x=\psi\): \(\ \sin2\psi=2\sin\psi\cos\psi\)`,
+            r`with \(x=\psi/2\): \(\ \sin\psi=2\sin\dfrac{\psi}{2}\cos\dfrac{\psi}{2}\)`,
+            r`so \(\sin2\psi=4\sin\dfrac{\psi}{2}\cos\dfrac{\psi}{2}\cos\psi\)`,
+            r`\(\dfrac{|\text{AF}|}{4}=\left|\cos\dfrac{\psi}{2}\cos\psi\right|\); set it to 0.707 and try values:`,
+            tryLine(lo), tryLine(hi),
+            r`0.707 is between those two, so \(\psi_h=${n(psi, 3)}\) (check: \(${n(g(psi), 3)}\))`,
+            r`solve the sheet's \(\psi\) with \(\alpha=0\): \(\ \cos\theta_h=\dfrac{\psi_h}{\beta d}\), then \(\theta_h=\cos^{-1}(\cos\theta_h)\)`,
+            r`\(\cos\theta_h=\dfrac{${n(psi, 3)}}{${n(A.kd)}}=${n(psi / A.kd, 3)}\ \Rightarrow\ \theta_h=${n(th)}^\circ\)`,
+            r`identity \(\cos(180^\circ-\theta)=-\cos\theta\), and \(|\text{AF}|\) is even in \(\psi\)`,
+            r`so the beam is symmetric about \(90^\circ\): half power also at \(180^\circ-\theta_h\)`,
+            r`\(\text{HPBW}=(180^\circ-\theta_h)-\theta_h=2(90^\circ-${n(th)}^\circ)=${n(A.hpbw4)}^\circ\)`],
+          therefore: r`\(|\text{AF}(90^\circ)|=4\) and HPBW \(=${n(A.hpbw4)}^\circ\) (two elements: \(${n(A.hpbw2)}^\circ\)).`,
+        });
+      },
       draws: 'The half-power directions are marked.', pulse: ['pat'],
     },
   ],

@@ -1,6 +1,6 @@
 // Day 4: DC motor with a gear train. The model is symbolic, so the answers are built from tiles; numbers come last.
 import {
-  F, n, nt, dg, pick, roots, sim, range,
+  F, W, n, nt, dg, pick, roots, sim, range,
   frame, text, note, mark, css, timePlot, line,
 } from '../../../playground/kit.js';
 
@@ -77,7 +77,18 @@ export default {
         <p class="lbl">same contact force \(F\)</p>\[T_m=Fr_1,\quad T_{load}=Fr_2\ \Rightarrow\ T_{load}=\frac{r_2}{r_1}T_m=\frac{T_m}{N}\]
         <p>Power is conserved: \(T_{load}\,\omega_{out}=T_m\omega_m\). A small \(N\) (small gear driving a big one) trades speed for torque.</p>`,
       hints: ['Equal surface speed: r₁ωₘ = r₂ω_out.', 'Whatever the speed is multiplied by, the torque is divided by, so that power stays the same.'],
-      working: r`\[\omega_{out}=N\,\omega_m,\qquad T_{load}=\frac{T_m}{N}\]`,
+      working: () => W({
+        given: r`gear \(r_1\) on the motor shaft, \(r_2\) on the load shaft, \(N=r_1/r_2\)`,
+        need: r`\(\omega_{out}\) in terms of \(\omega_m\), and \(T_{load}\) in terms of \(T_m\)`,
+        formulas: [r`same surface speed: \(r_1\omega_m=r_2\omega_{out}\)`, r`same contact force \(F\): \(T=F\,r\)`],
+        work: [
+          r`\(\omega_{out}=\dfrac{r_1}{r_2}\,\omega_m=N\,\omega_m\)`,
+          r`\(T_m=F\,r_1\), \(T_{load}=F\,r_2\)`,
+          r`\(T_{load}=\dfrac{r_2}{r_1}\,T_m=\dfrac{T_m}{N}\)`,
+          r`check: \(T_{load}\,\omega_{out}=\dfrac{T_m}{N}\cdot N\omega_m=T_m\,\omega_m\)`,
+        ],
+        therefore: r`\(\omega_{out}=N\,\omega_m\) and \(T_{load}=T_m/N\): speed times \(N\), torque divided by \(N\).`,
+      }),
       draws: 'Your model starts to fill in beside the plot.', pulse: ['model'],
     },
     {
@@ -86,7 +97,17 @@ export default {
       build: { tex: r`L_a\dfrac{di_a}{dt}=v_{in}-R\,[[i_a]]-[[\dfrac{K_b}{N}]]\,\omega_{out}`, wrong: ['K_b', 'K_bN', r`\dfrac{K_t}{N}`, r`\omega_m`] },
       derivation: r`\[v_{in}=Ri_a+L_a\frac{di_a}{dt}+K_b\omega_m,\qquad\omega_m=\frac{\omega_{out}}{N}\] The motor shaft turns \(1/N\) times as fast as the load, so the back-emf seen from the load side is \(\dfrac{K_b}{N}\omega_{out}\).`,
       hints: [r`The back-emf opposes the source and is proportional to the <i>motor</i> speed \(\omega_m\).`, r`\(\omega_m=\omega_{out}/N\).`],
-      working: `\\[${EQ.kvl}\\]`,
+      working: () => W({
+        given: r`armature \(R\), \(L_a\), back-emf \(K_b\,\omega_m\), gears \(\omega_{out}=N\,\omega_m\)`,
+        need: r`the armature (KVL) equation in terms of \(\omega_{out}\)`,
+        formulas: [r`KVL: \(v_{in}=R\,i_a+L_a\dfrac{di_a}{dt}+K_b\,\omega_m\)`, r`\(\omega_m=\dfrac{\omega_{out}}{N}\)`],
+        work: [
+          r`back-emf: \(K_b\,\omega_m=K_b\,\dfrac{\omega_{out}}{N}=\dfrac{K_b}{N}\,\omega_{out}\)`,
+          r`\(v_{in}=R\,i_a+L_a\dfrac{di_a}{dt}+\dfrac{K_b}{N}\,\omega_{out}\)`,
+          r`solve for the inductor term: \(${EQ.kvl}\)`,
+        ],
+        therefore: r`\(${EQ.kvl}\).`,
+      }),
       draws: 'The armature equation is added to your model.', pulse: ['model'],
     },
     {
@@ -95,7 +116,16 @@ export default {
       build: { tex: r`J\,\dot\omega_{out}+[[b]]\,\omega_{out}=[[\dfrac{K_t}{N}]]\,i_a`, wrong: ['K_tN', 'K_t', r`\dfrac{K_b}{N}`, 'J'] },
       derivation: r`\[J\dot\omega_{out}+b\,\omega_{out}=T_{load}=\frac{T_m}{N}=\frac{K_t}{N}i_a\] The rotor inertia is negligible, so all of the motor torque goes through the gears.`,
       hints: ['Viscous friction is b times the speed.', r`\(T_{load}=T_m/N\) and \(T_m=K_ti_a\).`],
-      working: `\\[${EQ.torque}\\]`,
+      working: () => W({
+        given: r`\(T_m=K_t\,i_a\), \(T_{load}=T_m/N\), load inertia \(J\), friction \(b\), rotor inertia negligible`,
+        need: r`the load torque equation`,
+        formulas: r`Newton on the load shaft: \(J\,\dot\omega_{out}+b\,\omega_{out}=T_{load}\)`,
+        work: [
+          r`\(T_{load}=\dfrac{T_m}{N}=\dfrac{K_t\,i_a}{N}\)`,
+          r`\(J\,\dot\omega_{out}+b\,\omega_{out}=\dfrac{K_t}{N}\,i_a\)`,
+        ],
+        therefore: r`\(${EQ.torque}\).`,
+      }),
       draws: 'The torque equation is added.', pulse: ['model'],
     },
     {
@@ -103,7 +133,16 @@ export default {
       do: r`With \(x_1=i_a\) and \(x_2=\omega_{out}\), divide the armature equation by \(L_a\).`,
       build: { tex: r`\dot x_1=-[[\dfrac{R}{L_a}]]\,x_1-[[\dfrac{K_b}{NL_a}]]\,x_2+[[\dfrac{1}{L_a}]]\,v_{in}`, wrong: [r`\dfrac{K_t}{NJ}`, r`\dfrac{b}{J}`, r`\dfrac{K_b}{L_a}`, 'R'] },
       hints: [r`Every term of the armature equation gets divided by \(L_a\).`],
-      working: `\\[${EQ.x1}\\]`,
+      working: () => W({
+        given: r`\(${EQ.kvl}\), \(x_1=i_a\), \(x_2=\omega_{out}\)`,
+        need: r`\(\dot x_1\) in terms of \(x_1\), \(x_2\), \(v_{in}\)`,
+        formulas: r`\(\dot x_1=\dfrac{di_a}{dt}\): divide the KVL equation by \(L_a\)`,
+        work: [
+          r`\(\dot x_1=\dfrac{1}{L_a}\Big(v_{in}-R\,x_1-\dfrac{K_b}{N}\,x_2\Big)\)`,
+          r`\(\dot x_1=-\dfrac{R}{L_a}x_1-\dfrac{K_b}{NL_a}x_2+\dfrac{1}{L_a}v_{in}\)`,
+        ],
+        therefore: r`\(${EQ.x1}\).`,
+      }),
       draws: 'First state equation added.', pulse: ['model'],
     },
     {
@@ -113,7 +152,16 @@ export default {
       derivation: r`\[A=\begin{bmatrix}-\frac{R}{L_a}&-\frac{K_b}{NL_a}\\[4pt]\frac{K_t}{NJ}&-\frac{b}{J}\end{bmatrix},\quad B=\begin{bmatrix}\frac{1}{L_a}\\0\end{bmatrix},\quad C=\begin{bmatrix}0&1\end{bmatrix}\]
         The off-diagonal terms are the coupling: current makes torque (bottom left), speed makes back-emf (top right, with a minus: it is the motor's own built-in negative feedback).`,
       hints: [r`Move \(b\,\omega_{out}\) to the right-hand side, then divide by \(J\).`],
-      working: `\\[${EQ.x2}\\]`,
+      working: () => W({
+        given: r`\(${EQ.torque}\), \(x_1=i_a\), \(x_2=\omega_{out}\)`,
+        need: r`\(\dot x_2\) in terms of \(x_1\), \(x_2\)`,
+        formulas: r`\(\dot x_2=\dot\omega_{out}\): move \(b\,\omega_{out}\) right, divide by \(J\)`,
+        work: [
+          r`\(J\,\dot x_2=\dfrac{K_t}{N}\,x_1-b\,x_2\)`,
+          r`\(\dot x_2=\dfrac{K_t}{NJ}\,x_1-\dfrac{b}{J}\,x_2\)`,
+        ],
+        therefore: r`\(${EQ.x2}\).`,
+      }),
       draws: 'Second state equation added.', pulse: ['model'],
     },
     {
@@ -125,7 +173,19 @@ export default {
         <p class="lbl">multiply through by \(K_tN\)</p>\[\big[N^2(Js+b)(L_as+R)+K_tK_b\big]\Omega_{out}=K_tN\,V_{in}\]
         <p>As a block diagram: electrical block \(\dfrac{1}{L_as+R}\), gain \(\dfrac{K_t}{N}\), mechanical block \(\dfrac{1}{Js+b}\), with \(\dfrac{K_b}{N}\) fed back. That is \(\dfrac{G}{1+GH}\) from Day 1.</p>`,
       hints: [r`Forward path \(G=\dfrac{1}{L_as+R}\cdot\dfrac{K_t}{N}\cdot\dfrac{1}{Js+b}\), feedback \(H=\dfrac{K_b}{N}\). Then \(\dfrac{G}{1+GH}\).`, r`Multiply top and bottom by \(N^2(Js+b)(L_as+R)\).`],
-      working: `\\[${EQ.tf}\\]`,
+      working: () => W({
+        given: r`\(${EQ.kvl}\), \(${EQ.torque}\)`,
+        need: r`\(\Omega_{out}(s)/V_{in}(s)\)`,
+        formulas: r`Laplace with zero initial conditions: \(\dfrac{d}{dt}\to s\)`,
+        work: [
+          r`torque: \((Js+b)\,\Omega_{out}=\dfrac{K_t}{N}\,I_a\)`,
+          r`\(I_a=\dfrac{N(Js+b)}{K_t}\,\Omega_{out}\)`,
+          r`KVL: \((L_as+R)\,I_a+\dfrac{K_b}{N}\,\Omega_{out}=V_{in}\)`,
+          r`substitute: \((L_as+R)\dfrac{N(Js+b)}{K_t}\Omega_{out}+\dfrac{K_b}{N}\Omega_{out}=V_{in}\)`,
+          r`\(\times K_tN\): \(\big[N^2(Js+b)(L_as+R)+K_tK_b\big]\Omega_{out}\) \(=K_tN\,V_{in}\)`,
+        ],
+        therefore: r`\(${EQ.tf}\).`,
+      }),
       draws: 'The transfer function is added.', pulse: ['model'],
     },
     {
@@ -133,7 +193,17 @@ export default {
       do: r`Cross-multiply the transfer function, expand \((Js+b)(L_as+R)\), and read each \(s\) as \(d/dt\).`,
       build: { tex: r`\begin{gathered}N^2JL_a\,\ddot\omega_{out}+N^2\big([[JR+bL_a]]\big)\,\dot\omega_{out}\\+\big([[N^2bR]]+K_tK_b\big)\,\omega_{out}=[[K_tN]]\,v_{in}\end{gathered}`, wrong: ['JR', 'bL_a', 'bR', 'JL_a'] },
       hints: [r`\((Js+b)(L_as+R)=JL_as^2+(JR+bL_a)s+bR\).`, r`\(s^2\Omega\to\ddot\omega\), \(s\Omega\to\dot\omega\).`],
-      working: `\\[${EQ.ode}\\]`,
+      working: () => W({
+        given: r`\(${EQ.tf}\)`,
+        need: r`the input/output differential equation`,
+        formulas: [r`\((Js+b)(L_as+R)=JL_as^2+(JR+bL_a)s+bR\)`, r`\(s^2\Omega\to\ddot\omega\), \(s\,\Omega\to\dot\omega\)`],
+        work: [
+          r`cross-multiply: \(\big[N^2(Js+b)(L_as+R)+K_tK_b\big]\Omega_{out}\) \(=K_tN\,V_{in}\)`,
+          r`expand: \(N^2JL_as^2\,\Omega_{out}+N^2(JR+bL_a)s\,\Omega_{out}\) \(+(N^2bR+K_tK_b)\,\Omega_{out}=K_tN\,V_{in}\)`,
+          r`read \(s\) as \(d/dt\) term by term`,
+        ],
+        therefore: r`\(N^2JL_a\,\ddot\omega_{out}+N^2(JR+bL_a)\,\dot\omega_{out}\) \(+(N^2bR+K_tK_b)\,\omega_{out}=K_tN\,v_{in}\).`,
+      }),
       draws: 'The differential equation completes the symbolic model.', pulse: ['model'],
     },
     {
@@ -143,8 +213,26 @@ export default {
       formula: { name: 'Final value of the motor speed', tex: r`\omega_{ss}=\lim_{s\to0}[[s]]\cdot\dfrac{V}{s}\cdot\dfrac{K_tN}{[[N^2bR+K_tK_b]]}`, wrong: ['s^2', 'N^2JL_a', 'K_tK_b'] },
       fields: [F('a1', r`\(a_1\)`, (p, A) => A.a1), F('a0', r`\(a_0\)`, (p, A) => A.a0), F('wss', r`\(\omega_{ss}\)`, (p, A) => A.wss, { unit: 'rad/s' })],
       hints: [(p, A) => r`Coefficients: \(N^2JL_a=${n(A.d[0])}\), \(N^2(JR+bL_a)=${n(A.d[1])}\), \(N^2bR+K_tK_b=${n(A.d[2])}\).`, (p, A) => r`\(\omega_{ss}=\dfrac{K_tNV}{N^2bR+K_tK_b}=\dfrac{${n(p.Kt * p.N * p.V)}}{${n(A.d[2])}}\)`],
-      working: (p, A) => r`\[${n(A.d[0])}\,\ddot\omega+${n(A.d[1])}\,\dot\omega+${n(A.d[2])}\,\omega=${n(p.Kt * p.N)}\,v_{in}\ \Rightarrow\ a_1=${n(A.a1)},\ a_0=${n(A.a0)}\]
-        \[\omega_{ss}=\frac{${n(p.Kt * p.N)}\cdot${p.V}}{${n(A.d[2])}}=${n(A.wss)}\ \text{rad/s}\]`,
+      working: (p, A) => {
+        const N2 = n(p.N * p.N);
+        return W({
+          given: [r`\(R=${p.R}\ \Omega\), \(L_a=${p.La}\) H, \(K_t=K_b=${p.Kt}\)`, r`\(J=${p.J}\), \(b=${p.b}\), \(N=${p.N}\), \(V=${p.V}\) V`],
+          need: r`\(a_1\), \(a_0\), and \(\omega_{ss}\) for a ${p.V} V step`,
+          formulas: [
+            r`\(a_1=\dfrac{N^2(JR+bL_a)}{N^2JL_a}\), \(\ a_0=\dfrac{N^2bR+K_tK_b}{N^2JL_a}\)`,
+            r`\(\omega_{ss}=\dfrac{K_tNV}{N^2bR+K_tK_b}\) (final value theorem)`,
+          ],
+          work: [
+            r`\(N^2JL_a=${N2}\cdot${p.J}\cdot${p.La}=${n(A.d[0])}\)`,
+            r`\(N^2(JR+bL_a)=${N2}(${p.J}\cdot${p.R}+${p.b}\cdot${p.La})=${n(A.d[1])}\)`,
+            r`\(N^2bR+K_tK_b=${N2}\cdot${p.b}\cdot${p.R}+${p.Kt}\cdot${p.Kb}=${n(A.d[2])}\)`,
+            r`\(a_1=\dfrac{${n(A.d[1])}}{${n(A.d[0])}}=${n(A.a1)}\)`,
+            r`\(a_0=\dfrac{${n(A.d[2])}}{${n(A.d[0])}}=${n(A.a0)}\)`,
+            r`\(\omega_{ss}=\dfrac{${p.Kt}\cdot${p.N}\cdot${p.V}}{${n(A.d[2])}}=\dfrac{${n(p.Kt * p.N * p.V)}}{${n(A.d[2])}}=${n(A.wss)}\) rad/s`,
+          ],
+          therefore: r`\(a_1=${n(A.a1)}\), \(a_0=${n(A.a0)}\), and the load settles at \(\omega_{ss}=${n(A.wss)}\) rad/s.`,
+        });
+      },
       draws: 'The motor you modelled spins up.', pulse: ['speed', 'sp'],
     },
   ],

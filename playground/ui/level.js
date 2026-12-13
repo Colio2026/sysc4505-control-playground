@@ -34,6 +34,13 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     switch (f.type) {
       case 'choice': return esc(H(f.options)[val]);
       case 'point': {
+        // On a Smith chart a point is reported as z = r + jx, the numbers printed on the chart (not as Gamma's x/y).
+        if (level.plots.find(q => q.id === f.plot)?.hover === 'gamma') {
+          const [x, y] = val, den = (1 - x) ** 2 + y * y;
+          if (den < 1e-9) return 'z = ∞';
+          const zr = (1 - x * x - y * y) / den, zi = (2 * y) / den;
+          return `z = ${zr.toFixed(2)} ${zi < 0 ? '−' : '+'} j${Math.abs(zi).toFixed(2)}`;
+        }
         if (f.compare === 'x') return nt(val[0]) + unit;
         if (f.compare === 'y') return nt(val[1]) + unit;
         return Math.abs(val[1]) < 1e-9 ? nt(val[0]) : `${nt(val[0])} ${val[1] < 0 ? '−' : '+'} j${nt(Math.abs(val[1]))}`;
@@ -105,7 +112,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
         <div class="hoverout"></div><div class="measureout"></div>`}
         ${pl.legend ? `<div class="legend">${pl.legend.map(([c, t]) => `<span><i style="background:var(${c})"></i>${t}</span>`).join('')}</div>` : ''}
         ${pl.note ? `<div class="note">${pl.note}</div>` : ''}
-        ${pl.hover === 'gamma' ? SMITH_KEY : ''}
+        ${pl.hover === 'gamma' && run.mode !== 'exam' ? SMITH_KEY : ''}
       </div>`).join('') + '<div class="card" id="controls" hidden></div>';
     for (const k of Object.keys(inputs)) delete inputs[k];
     level.plots.filter(pl => !pl.svg).forEach(pl => {
@@ -232,7 +239,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     const title = H(step.title), num = run.steps.slice(0, k + 1).filter(s => !s.skipped).length;
     const deriv = step.derivation ? `<details class="deriv"><summary>Where this comes from</summary>${H(step.derivation)}</details>` : '';
     if (st.done) {
-      return `<details class="card step done" data-step="${k}"${k === lastShown ? ' open' : ''}>
+      return `<details class="card step done" data-step="${k}"${k === lastShown || query.open === 'all' ? ' open' : ''}>
         <summary><div class="head"><span class="num">✓</span><h3>${title}</h3><button class="redo" data-act="redo" data-k="${k}" title="Clear this step and answer it again (does not change your stars)">↺ Redo this step</button></div>
         <div class="do done-q">${H(step.do)}</div>
         <div class="ans">${answerSummary(step, st)}${st.revealed ? ' <span class="warn">(shown)</span>' : ''}</div>
@@ -242,14 +249,11 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
         <div class="working"><div class="lbl">Working</div>${H(step.working)}</div></details>`;
     }
     if (k !== run.i) {
-      return `<div class="card step locked"><div class="head"><span class="num">${num}</span><h3>${run.mode === 'exam' ? 'What comes next? Hidden in Exam mode' : title}</h3></div></div>`;
+      return `<div class="card step locked"><div class="head"><span class="num">${num}</span><h3>${title}</h3></div></div>`;
     }
     const pend = pendingFormula(run);
-    let fhtml = '';
-    fs.forEach((f, j) => {
-      if (run.mode === 'exam' && !st.fdone[j]) { if (j === pend) fhtml += `<div class="buildhost" data-fj="${j}"></div>`; return; }
-      fhtml += formulaHtml(f);
-    });
+    // Exam mode: the question and the answer boxes only. Formulas show in Learn mode (and on finished steps).
+    const fhtml = run.mode === 'exam' ? '' : fs.map(formulaHtml).join('');
     const body = step.build ? '<div class="buildhost" data-answer></div>'
       : `<div class="fields">${(step.fields || []).map(f => (f.group ? groupHtml(f) : fieldHtml(f))).join('')}</div>`;
     const nh = (step.hints || []).length, shown = (step.hints || []).slice(0, st.hints);
@@ -258,8 +262,8 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
       <div class="do">${H(step.do)}</div>${fhtml}${run.mode === 'learn' ? deriv : ''}
       ${pend >= 0 ? `<p class="lockmsg">${fs[pend].sheet ? 'Exam mode: pick the line from your formula sheet to unlock the answer boxes.' : 'Exam mode: rebuild the formula from memory to unlock the answer boxes.'}</p>` : body}
       <div class="btns">${pend >= 0 || step.build ? '' : '<button class="go" data-act="check">Check</button>'}
-        <button data-act="hint"${st.hints >= nh ? ' disabled' : ''}>Hint (${nh - st.hints} left)</button>
-        <button data-act="show">${armShow ? (run.mode === 'exam' ? 'Sure? Caps the level at 1 star' : 'Sure? Click again') : 'Show me'}</button></div>
+        ${run.mode === 'exam' ? '' /* Exam mode: the same level with no help at all */ : `<button data-act="hint"${st.hints >= nh ? ' disabled' : ''}>Hint (${nh - st.hints} left)</button>
+        <button data-act="show">${armShow ? 'Sure? Click again' : 'Show me'}</button>`}</div>
       <div class="feedback"></div>
       <div class="hints">${shown.map(hh => `<div>${typeof hh === 'function' ? hh(run.p, run.A) : hh}</div>`).join('')}</div></div>`;
   }
@@ -270,7 +274,7 @@ export function showLevel(root, { setId, set, entry, level, next, config, query 
     const uniq = [...new Map(all.map(f => [formulaKey(f), f])).values()];
     return `<div class="card finish">
       <h3>Level cleared${run.variant ? ` (${esc(level.params.variants[run.variant].label.toLowerCase())})` : run.seed === null ? '' : ' (new numbers)'}</h3>
-      ${run.mode === 'exam' ? `<div>${starsHtml(run.stars)}</div>` : `<p class="note" style="margin-top:0">Learn mode clears the level. Stars are earned in Exam mode, where ${level.sheet ? 'you pick each formula from your sheet yourself' : 'the formulas are hidden'}.</p>`}
+      ${run.mode === 'exam' ? `<div>${starsHtml(run.stars)}</div>` : `<p class="note" style="margin-top:0">Learn mode clears the level. Stars are earned in Exam mode: the same questions, with no formulas shown.</p>`}
       <p class="mono">wrong tries ${t.wrong} · hints ${t.hints} · shown ${t.reveals} · best ${'★'.repeat(rec.stars) || 'no stars yet'}</p>
       <div class="btns">
         ${run.mode === 'learn' ? '<button class="go" data-act="exam">Now in Exam mode</button>' : '<button data-act="again">Exam again</button>'}

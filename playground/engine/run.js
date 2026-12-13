@@ -76,10 +76,10 @@ export function gaugesOpen(run, plot) {
 }
 
 // Index of the first formula the current step still needs built (Exam mode only), or -1.
+// Exam mode asks the questions only: no formula has to be picked or rebuilt before the answer boxes open
+// (owner, 2026-12-03). Kept as a function so the screen and the tests have one place to ask.
 export function pendingFormula(run) {
-  if (run.finished || run.mode !== 'exam') return -1;
-  const fs = formulasOf(run.level.steps[run.i]), st = run.steps[run.i];
-  return fs.findIndex((_, k) => !st.fdone[k]);
+  return -1;
 }
 
 function advance(run) {

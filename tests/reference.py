@@ -261,3 +261,10 @@ def bisector_example():
 from reference_elec import REFERENCE as _ELEC  # noqa: E402
 
 REFERENCE.update(_ELEC)
+
+# The assignments set (library/asg) is split over tests/reference_asg_*.py, one module per group of levels.
+import importlib  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+for _mod in sorted(_Path(__file__).parent.glob("reference_asg_*.py")):
+    REFERENCE.update(importlib.import_module(_mod.stem).REFERENCE)

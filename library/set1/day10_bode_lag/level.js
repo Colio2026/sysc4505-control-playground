@@ -1,6 +1,6 @@
 // Day 10: Bode margins and a lag compensator for K / (s (s+p1) (s+p2)).
 import {
-  F, Pt, GRAPH, n, nt, dg, pick, pmul, padd, sim, memo, logRange, freqModel, bodeAt, margins, asympMag,
+  F, Pt, GRAPH, W as Wk, n, nt, dg, pick, pmul, padd, sim, memo, logRange, freqModel, bodeAt, margins, asympMag,
   frame, line, text, note, mark, css, timePlot,
 } from '../../../playground/kit.js';
 
@@ -12,6 +12,13 @@ const lagNum = (K, z) => [K / z, K];
 const lagDen = (p, pl) => pmul(den(p), [1 / pl, 1]);
 const W = logRange(1e-3, 100, 500);
 const xt = [0.001, 0.01, 0.1, 1, 10, 100];
+// Workings (the helper W is imported as Wk: W here is the frequency grid). |G(jw)| in Bode form, substituted, in two lines; one pole's phase lag.
+const fac = (w, c) => Math.sqrt(1 + (w / c) * (w / c));
+const magLines = (p, w) => [
+  r`\(|G(j${n(w)})|=\dfrac{${p.Kv}}{${n(w)}\sqrt{1+(${n(w)}/${p.p1})^2}\sqrt{1+(${n(w)}/${p.p2})^2}}\)`,
+  r`\(\phantom{|G|}=\dfrac{${p.Kv}}{${n(w)}\times${n(fac(w, p.p1))}\times${n(fac(w, p.p2))}}=${n(p.Kv / (w * fac(w, p.p1) * fac(w, p.p2)))}\)`,
+];
+const lagDeg = (w, c) => Math.atan(w / c) * 180 / Math.PI;
 const bisect = (f, lo, hi) => { for (let i = 0; i < 80; i++) { const m = Math.sqrt(lo * hi); if (f(m) > 0) lo = m; else hi = m; } return Math.sqrt(lo * hi); };
 
 function solve(p) {
@@ -79,7 +86,16 @@ export default {
       formula: { name: 'Kv sets the gain', tex: r`K_v=\lim_{s\to0}[[s]]\,G(s)=\dfrac{K}{[[p_1p_2]]}`, wrong: ['p_1+p_2', 's^2', '1'] },
       fields: [F('K', r`\(K\)`, (p, A) => A.K)],
       hints: [p => r`\(K_v=\dfrac{K}{${p.p1}\cdot${p.p2}}=${p.Kv}\)`],
-      working: (p, A) => r`\[K_v=\lim_{s\to0}\frac{sK}{s(s+${p.p1})(s+${p.p2})}=\frac{K}{${p.p1 * p.p2}}=${p.Kv}\ \Rightarrow\ K=${A.K}\]`,
+      working: (p, A) => Wk({
+        given: r`\(G(s)=\dfrac{K}{s(s+${p.p1})(s+${p.p2})}\), \(K_v=${p.Kv}\ \text{s}^{-1}\)`,
+        need: r`the gain \(K\)`,
+        formulas: r`\(K_v=\lim_{s\to0}s\,G(s)=\dfrac{K}{p_1p_2}\)`,
+        work: [
+          r`\(K_v=\lim_{s\to0}\dfrac{sK}{s(s+${p.p1})(s+${p.p2})}=\dfrac{K}{${p.p1}\times${p.p2}}\)`,
+          r`\(K=${p.Kv}\times${p.p1}\times${p.p2}=${A.K}\)`,
+        ],
+        therefore: r`\(K=${A.K}\) gives \(K_v=${p.Kv}\ \text{s}^{-1}\).`,
+      }),
     },
     {
       id: 'corners', title: '(b) Asymptotic Bode plot',
@@ -95,7 +111,19 @@ export default {
         F('lowDb', r`first asymptote at \(\omega=1\)`, (p, A) => A.lowDb, { unit: 'dB', tol: { abs: 0.15 } }),
       ],
       hints: ['The corners are the pole magnitudes.', 'Slopes: −20 from the integrator, then −20 more at each corner.', p => r`\(20\log_{10}${p.Kv}\)`],
-      working: (p, A) => r`Corners at \(\omega=${A.c1}\) and \(\omega=${A.c2}\). Slopes \(-20,\ -40,\ -60\) dB/dec. First asymptote passes through \(20\log_{10}${p.Kv}=${n(A.lowDb)}\) dB at \(\omega=1\).`,
+      working: (p, A) => Wk({
+        given: r`\(G=\dfrac{${p.Kv}}{s\,(s/${p.p1}+1)(s/${p.p2}+1)}\)`,
+        need: r`the corner frequencies, the slopes, and the first asymptote at \(\omega=1\)`,
+        formulas: [r`corner of \((s/c+1)\) at \(\omega=c\)`, r`integrator \(-20\) dB/dec; each pole \(-20\) more after its corner`, r`first asymptote at \(\omega=1\): \(20\log_{10}K_v\)`],
+        work: [
+          r`corners: \(\omega=${A.c1}\) and \(\omega=${A.c2}\) rad/s`,
+          r`before \(${A.c1}\): \(-20\) dB/dec`,
+          r`\(${A.c1}\) to \(${A.c2}\): \(-20-20=-40\) dB/dec`,
+          r`after \(${A.c2}\): \(-40-20=-60\) dB/dec`,
+          r`\(20\log_{10}${p.Kv}=20\times${n(Math.log10(p.Kv))}=${n(A.lowDb)}\) dB`,
+        ],
+        therefore: r`Corners at ${A.c1} and ${A.c2} rad/s, slopes \(-20,\ -40,\ -60\) dB/dec, and the first asymptote is at ${n(A.lowDb)} dB at \(\omega=1\).`,
+      }),
       draws: 'Your straight-line magnitude plot is drawn.', pulse: ['mag'],
     },
     {
@@ -112,7 +140,17 @@ export default {
         (p, A) => r`The straight lines cross 0 dB at \(\omega\approx${n(A.wgcAsym, 3)}\); the true curve crosses a little to the left of that.`,
         p => r`To check by calculator: \(|G(j\omega)|=\dfrac{${p.Kv}}{\omega\sqrt{1+(\omega/${p.p1})^2}\sqrt{1+(\omega/${p.p2})^2}}=1\).`,
       ],
-      working: (p, A) => r`Straight-line estimate: \(\omega\approx${n(A.wgcAsym, 3)}\). The true curve crosses at \(\omega_{gc}=${n(A.wgc)}\) rad/s, where \(|G|=1\).`,
+      working: (p, A) => Wk({
+        given: r`\(|G(j\omega)|=\dfrac{${p.Kv}}{\omega\sqrt{1+(\omega/${p.p1})^2}\sqrt{1+(\omega/${p.p2})^2}}\)`,
+        need: r`the gain crossover \(\omega_{gc}\)`,
+        formulas: r`\(|G(j\omega_{gc})|=1\ (0\text{ dB})\)`,
+        work: [
+          r`straight lines cross 0 dB at \(\omega\approx${n(A.wgcAsym, 3)}\); the true curve is lower near the corners`,
+          r`read off the true curve: \(\omega_{gc}\approx${n(A.wgc)}\); check:`,
+          ...magLines(p, A.wgc),
+        ],
+        therefore: r`The gain crossover is \(\omega_{gc}=${n(A.wgc)}\) rad/s.`,
+      }),
       draws: 'The gain crossover is marked.', pulse: ['mag'],
     },
     {
@@ -127,7 +165,18 @@ export default {
         F('pm', 'PM', (p, A) => A.pm, { unit: '°', tol: { abs: 0.8 }, graph: { abs: 2.5 } }),
       ],
       hints: [(p, A) => r`\(-90^\circ-\tan^{-1}(${n(A.wgc)}/${p.p1})-\tan^{-1}(${n(A.wgc)}/${p.p2})\)`],
-      working: (p, A) => r`\[\angle G=-90^\circ-${n(Math.atan(A.wgc / p.p1) * 180 / Math.PI)}^\circ-${n(Math.atan(A.wgc / p.p2) * 180 / Math.PI)}^\circ=${n(A.phGc)}^\circ,\qquad PM=180^\circ${n(A.phGc)}^\circ=${n(A.pm)}^\circ\]`,
+      working: (p, A) => Wk({
+        given: r`\(\omega_{gc}=${n(A.wgc)}\) rad/s, poles at \(0,\ -${p.p1},\ -${p.p2}\)`,
+        need: r`\(\angle G(j\omega_{gc})\) and the phase margin`,
+        formulas: [r`\(\angle G(j\omega)=-90^\circ-\tan^{-1}\dfrac{\omega}{${p.p1}}-\tan^{-1}\dfrac{\omega}{${p.p2}}\)`, r`\(PM=180^\circ+\angle G(j\omega_{gc})\)`],
+        work: [
+          r`\(\tan^{-1}\dfrac{${n(A.wgc)}}{${p.p1}}=${n(lagDeg(A.wgc, p.p1))}^\circ\)`,
+          r`\(\tan^{-1}\dfrac{${n(A.wgc)}}{${p.p2}}=${n(lagDeg(A.wgc, p.p2))}^\circ\)`,
+          r`\(\angle G=-90^\circ-${n(lagDeg(A.wgc, p.p1))}^\circ-${n(lagDeg(A.wgc, p.p2))}^\circ=${n(A.phGc)}^\circ\)`,
+          r`\(PM=180^\circ+(${n(A.phGc)}^\circ)=${n(A.pm)}^\circ\)`,
+        ],
+        therefore: r`The phase at \(\omega_{gc}\) is \(${n(A.phGc)}^\circ\), so the phase margin is \(${n(A.pm)}^\circ\).`,
+      }),
       draws: 'The phase curve and the phase margin are drawn. The closed-loop step shows how lightly damped it is.', pulse: ['ph', 'step'],
     },
     {
@@ -137,7 +186,17 @@ export default {
       derivation: r`\(-90^\circ-\tan^{-1}\dfrac{\omega}{p_1}-\tan^{-1}\dfrac{\omega}{p_2}=-180^\circ\) means the two arctangents add to \(90^\circ\). Two angles add to \(90^\circ\) when their tangents multiply to 1: \(\dfrac{\omega}{p_1}\cdot\dfrac{\omega}{p_2}=1\), so \(\omega_{pc}=\sqrt{p_1p_2}\). This is the same \(\omega\) the Routh auxiliary equation gives (Day 6).`,
       fields: [Pt('wpc', 'Phase crossover', 'ph', (p, A) => [A.wpc, -180], { tol: { xrel: 0.1 }, compare: 'x', constrain: () => ({ y: -180 }) })],
       hints: [r`The two arctangents must add to \(90^\circ\).`, p => r`\(\omega_{pc}=\sqrt{${p.p1}\cdot${p.p2}}\)`],
-      working: (p, A) => r`\[\tan^{-1}\frac{\omega}{${p.p1}}+\tan^{-1}\frac{\omega}{${p.p2}}=90^\circ\ \Rightarrow\ \omega_{pc}=\sqrt{${p.p1 * p.p2}}=${n(A.wpc)}\ \text{rad/s}\]`,
+      working: (p, A) => Wk({
+        given: r`\(\angle G(j\omega)=-90^\circ-\tan^{-1}\dfrac{\omega}{${p.p1}}-\tan^{-1}\dfrac{\omega}{${p.p2}}\)`,
+        need: r`the phase crossover \(\omega_{pc}\)`,
+        formulas: [r`\(\angle G(j\omega_{pc})=-180^\circ\)`, r`the arctangents add to \(90^\circ\) \(\Rightarrow\) \(\omega_{pc}=\sqrt{p_1p_2}\)`],
+        work: [
+          r`\(\omega_{pc}=\sqrt{${p.p1}\times${p.p2}}=\sqrt{${p.p1 * p.p2}}=${n(A.wpc)}\)`,
+          r`check: \(\tan^{-1}\dfrac{${n(A.wpc)}}{${p.p1}}+\tan^{-1}\dfrac{${n(A.wpc)}}{${p.p2}}\)`,
+          r`\(=${n(lagDeg(A.wpc, p.p1))}^\circ+${n(lagDeg(A.wpc, p.p2))}^\circ=${n(lagDeg(A.wpc, p.p1) + lagDeg(A.wpc, p.p2))}^\circ\)`,
+        ],
+        therefore: r`The phase crosses \(-180^\circ\) at \(\omega_{pc}=${n(A.wpc)}\) rad/s.`,
+      }),
       draws: 'The −180° crossing is marked.', pulse: ['ph'],
     },
     {
@@ -150,8 +209,22 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.gm + A.gm) < 1.5, say: 'The gain margin is how far the curve is <i>below</i> 0 dB: a positive number for a stable loop.' }],
       hints: [(p, A) => r`\(|G|=\dfrac{${p.Kv}}{${n(A.wpc)}\sqrt{1+(${n(A.wpc)}/${p.p1})^2}\sqrt{1+(${n(A.wpc)}/${p.p2})^2}}\)`, (p, A) => r`Check with Routh: the loop goes unstable at \(K=(p_1+p_2)p_1p_2=${(p.p1 + p.p2) * p.p1 * p.p2}\), and you are at \(K=${A.K}\).`],
-      working: (p, A) => r`\[|G(j${n(A.wpc)})|=${n(A.magPc)}\ \Rightarrow\ GM=-20\log_{10}${n(A.magPc)}=${n(A.gm)}\ \text{dB}\]
-        Routh check: \(K_{crit}=${(p.p1 + p.p2) * p.p1 * p.p2}\), and \(20\log_{10}(${(p.p1 + p.p2) * p.p1 * p.p2}/${A.K})=${n(A.gm)}\) dB. Same number.`,
+      working: (p, A) => {
+        const Kc = (p.p1 + p.p2) * p.p1 * p.p2;
+        return Wk({
+          given: r`\(\omega_{pc}=${n(A.wpc)}\) rad/s, \(K=${A.K}\)`,
+          need: r`\(|G(j\omega_{pc})|\) and the gain margin`,
+          formulas: [r`\(GM=-20\log_{10}|G(j\omega_{pc})|\)`, r`Routh check: \(K_{crit}=(p_1+p_2)p_1p_2\)`],
+          work: [
+            ...magLines(p, A.wpc),
+            r`\(20\log_{10}${n(A.magPc)}=${n(-A.gm)}\) dB`,
+            r`\(GM=-20\log_{10}${n(A.magPc)}=${n(A.gm)}\) dB`,
+            r`Routh: \(K_{crit}=(${p.p1}+${p.p2})\times${p.p1}\times${p.p2}=${Kc}\)`,
+            r`\(20\log_{10}\dfrac{${Kc}}{${A.K}}=${n(20 * Math.log10(Kc / A.K))}\) dB, the same`,
+          ],
+          therefore: r`\(|G(j\omega_{pc})|=${n(A.magPc)}\) (\(${n(-A.gm)}\) dB), so the gain margin is ${n(A.gm)} dB.`,
+        });
+      },
       draws: 'The gain margin is drawn at ωpc.', pulse: ['mag'],
     },
     {
@@ -162,7 +235,13 @@ export default {
       derivation: r`The lag's zero and pole sit a decade or more below the new crossover, but they still leave a few degrees of phase lag there. The \(5^\circ\) allowance pays for that in advance.`,
       fields: [F('target', 'plant phase needed', (p, A) => A.target, { unit: '°', tol: { abs: 0.5 }, mod: 360 })],
       hints: [p => r`\(-180^\circ+${p.PM}^\circ+5^\circ\)`],
-      working: (p, A) => r`\[-180^\circ+${p.PM}^\circ+5^\circ=${n(A.target)}^\circ\]`,
+      working: (p, A) => Wk({
+        given: r`\(PM_{spec}=${p.PM}^\circ\), allowance \(5^\circ\)`,
+        need: r`the plant phase needed at the new crossover`,
+        formulas: r`\(\angle G(j\omega'_{gc})=-180^\circ+PM_{spec}+5^\circ\)`,
+        work: r`\(\angle G(j\omega'_{gc})=-180^\circ+${p.PM}^\circ+5^\circ=${n(A.target)}^\circ\)`,
+        therefore: r`The new crossover must be where the plant phase is \(${n(A.target)}^\circ\).`,
+      }),
       draws: 'The target phase line is drawn.', pulse: ['ph'],
     },
     {
@@ -174,7 +253,27 @@ export default {
         (p, A) => r`Graphically: follow the \(${n(A.target)}^\circ\) line until it meets the phase curve. By calculator: \(\tan^{-1}(\omega/${p.p1})+\tan^{-1}(\omega/${p.p2})=${n(-90 - A.target)}^\circ\).`,
         (p, A) => r`Or use \(\tan(A+B)=\dfrac{\tan A+\tan B}{1-\tan A\tan B}\): \(\dfrac{\omega/${p.p1}+\omega/${p.p2}}{1-\omega^2/${p.p1 * p.p2}}=\tan${n(-90 - A.target)}^\circ\), a quadratic in \(\omega\).`,
       ],
-      working: (p, A) => r`\[\tan^{-1}\frac{\omega}{${p.p1}}+\tan^{-1}\frac{\omega}{${p.p2}}=${n(-90 - A.target)}^\circ\ \Rightarrow\ \omega'_{gc}=${n(A.wNew)}\ \text{rad/s}\]`,
+      working: (p, A) => {
+        const ang = -90 - A.target, T = Math.tan(ang * Math.PI / 180), qa = T / (p.p1 * p.p2), qb = 1 / p.p1 + 1 / p.p2;
+        const disc = qb * qb + 4 * qa * T;
+        return Wk({
+          given: r`plant phase needed \(${n(A.target)}^\circ\); \(\angle G=-90^\circ-\tan^{-1}\dfrac{\omega}{${p.p1}}-\tan^{-1}\dfrac{\omega}{${p.p2}}\)`,
+          need: r`the new gain crossover \(\omega'_{gc}\)`,
+          formulas: [
+            r`\(\tan^{-1}\dfrac{\omega}{p_1}+\tan^{-1}\dfrac{\omega}{p_2}=-90^\circ-\angle G\)`,
+            r`\(\tan(A+B)=\dfrac{\tan A+\tan B}{1-\tan A\tan B}\)`,
+          ],
+          work: [
+            r`\(\tan^{-1}\dfrac{\omega}{${p.p1}}+\tan^{-1}\dfrac{\omega}{${p.p2}}\)`,
+            r`\(=-90^\circ-(${n(A.target)}^\circ)=${n(ang)}^\circ\)`,
+            r`\(\dfrac{\omega/${p.p1}+\omega/${p.p2}}{1-\omega^2/${p.p1 * p.p2}}=\tan ${n(ang)}^\circ=${n(T)}\)`,
+            r`\(${n(qa)}\,\omega^2+${n(qb)}\,\omega-${n(T)}=0\)`,
+            r`\(\omega=\dfrac{-${n(qb)}+\sqrt{${n(qb)}^2+4(${n(qa)})(${n(T)})}}{2(${n(qa)})}\)`,
+            r`\(\phantom{\omega}=\dfrac{-${n(qb)}+${n(Math.sqrt(disc))}}{${n(2 * qa)}}=${n(A.wNew)}\)`,
+          ],
+          therefore: r`The plant phase is \(${n(A.target)}^\circ\) at \(\omega'_{gc}=${n(A.wNew)}\) rad/s: that is the new crossover.`,
+        });
+      },
       draws: 'The new crossover frequency is marked on both plots.', pulse: ['mag', 'ph'],
     },
     {
@@ -190,7 +289,16 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.beta - v.betaDb[1]) < 0.05 * Math.abs(v.betaDb[1]), say: r`\(\beta\) is a ratio, not dB: \(\beta=10^{\text{dB}/20}\).` }],
       hints: [(p, A) => r`\(|G|=\dfrac{${p.Kv}}{${n(A.wNew)}\sqrt{1+(${n(A.wNew)}/${p.p1})^2}\sqrt{1+(${n(A.wNew)}/${p.p2})^2}}\)`],
-      working: (p, A) => r`\[\beta=|G(j${n(A.wNew)})|=${n(A.beta)}\quad(${n(A.betaDb)}\ \text{dB})\]`,
+      working: (p, A) => Wk({
+        given: r`\(\omega'_{gc}=${n(A.wNew)}\) rad/s`,
+        need: r`\(|G(j\omega'_{gc})|\) in dB, and \(\beta\)`,
+        formulas: [r`\(\beta=|G(j\omega'_{gc})|=10^{\text{dB}/20}\)`, r`(the lag cuts high frequencies by \(1/\beta\))`],
+        work: [
+          ...magLines(p, A.wNew),
+          r`in dB: \(20\log_{10}${n(A.beta)}=${n(A.betaDb)}\) dB`,
+        ],
+        therefore: r`\(|G(j\omega'_{gc})|=${n(A.betaDb)}\) dB, so \(\beta=${n(A.beta)}\).`,
+      }),
     },
     {
       id: 'zp', title: '(c) Lag zero and pole',
@@ -199,7 +307,16 @@ export default {
       fields: [F('z', r`\(z\)`, (p, A) => A.z, { unit: 'rad/s', tol: { rel: 0.025 }, graph: { rel: 0.1 } }), F('pl', r`\(p\)`, (p, A) => A.pl, { unit: 'rad/s', tol: { rel: 0.04 }, graph: { rel: 0.2 } })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.pl - v.z * A.beta) < 0.15 * v.z * A.beta, say: r`A lag has its pole <i>below</i> its zero: \(p=z/\beta\), not \(z\beta\).` }],
       hints: [(p, A) => r`\(z=${n(A.wNew)}/10\), then divide by \(\beta=${n(A.beta)}\).`],
-      working: (p, A) => r`\[z=\frac{${n(A.wNew)}}{10}=${n(A.z)},\qquad p=\frac{${n(A.z)}}{${n(A.beta)}}=${n(A.pl)}\qquad\Rightarrow\qquad G_c(s)=\frac{s/${n(A.z)}+1}{s/${n(A.pl)}+1}\]`,
+      working: (p, A) => Wk({
+        given: r`\(\omega'_{gc}=${n(A.wNew)}\) rad/s, \(\beta=${n(A.beta)}\)`,
+        need: r`the lag zero \(z\) and pole \(p\)`,
+        formulas: r`\(z=\dfrac{\omega'_{gc}}{10}\), \(\ p=\dfrac{z}{\beta}\)`,
+        work: [
+          r`\(z=\dfrac{${n(A.wNew)}}{10}=${n(A.z)}\) rad/s`,
+          r`\(p=\dfrac{${n(A.z)}}{${n(A.beta)}}=${n(A.pl)}\) rad/s`,
+        ],
+        therefore: r`\(z=${n(A.z)}\) and \(p=${n(A.pl)}\) rad/s: \(G_c(s)=\dfrac{s/${n(A.z)}+1}{s/${n(A.pl)}+1}\).`,
+      }),
       draws: 'The compensated curves are drawn on both Bode plots, and the new step response beside the old.', pulse: ['mag', 'ph', 'step'],
     },
     {
@@ -212,8 +329,22 @@ export default {
         (p, A) => r`Lag phase at \(\omega'_{gc}\): \(\tan^{-1}(10)-\tan^{-1}(10\beta)=${n(Math.atan(10) * 180 / Math.PI)}^\circ-${n(Math.atan(10 * A.beta) * 180 / Math.PI)}^\circ\). Add it to \(${p.PM + 5}^\circ\).`,
         (p, A) => r`GM \(\approx${n(A.gm)}+${n(A.betaDb)}\) dB, then a little less.`,
       ],
-      working: (p, A) => r`\[PM\approx${p.PM + 5}^\circ+(${n(Math.atan(10) * 180 / Math.PI)}^\circ-${n(Math.atan(10 * A.beta) * 180 / Math.PI)}^\circ)=${n(p.PM + 5 + (Math.atan(10) - Math.atan(10 * A.beta)) * 180 / Math.PI)}^\circ\]
-        Exact (computed at the true crossover \(${n(A.wgcC)}\) rad/s): PM \(=${n(A.pmC)}^\circ\), GM \(=${n(A.gmC)}\) dB. The spec PM \(\ge${p.PM}^\circ\) is met, and \(K_v\) is still ${p.Kv}.`,
+      working: (p, A) => {
+        const lz = Math.atan(10) * 180 / Math.PI, lp = Math.atan(10 * A.beta) * 180 / Math.PI;
+        return Wk({
+          given: r`\(\omega'_{gc}=${n(A.wNew)}\) (plant PM there \(${p.PM + 5}^\circ\)), \(z=${n(A.z)}\), \(p=${n(A.pl)}\), \(\beta=${n(A.beta)}\); uncompensated GM \(${n(A.gm)}\) dB`,
+          need: r`the compensated PM and GM`,
+          formulas: [r`\(\angle G_c(j\omega)=\tan^{-1}\dfrac{\omega}{z}-\tan^{-1}\dfrac{\omega}{p}\)`, r`\(GM\approx GM_{old}+20\log_{10}\beta\), a little less`],
+          work: [
+            r`at \(\omega'_{gc}\): \(\dfrac{\omega}{z}=10\), \(\ \dfrac{\omega}{p}=10\beta=${n(10 * A.beta)}\)`,
+            r`\(\angle G_c=\tan^{-1}10-\tan^{-1}${n(10 * A.beta)}=${n(lz)}^\circ-${n(lp)}^\circ=${n(lz - lp)}^\circ\)`,
+            r`\(PM\approx${p.PM + 5}^\circ+(${n(lz - lp)}^\circ)=${n(p.PM + 5 + lz - lp)}^\circ\)`,
+            r`\(GM\approx${n(A.gm)}+${n(A.betaDb)}=${n(A.gm + A.betaDb)}\) dB, a little less`,
+            r`exact, at the true crossover \(${n(A.wgcC)}\) rad/s: PM \(=${n(A.pmC)}^\circ\), GM \(=${n(A.gmC)}\) dB`,
+          ],
+          therefore: r`PM \(=${n(A.pmC)}^\circ\ge${p.PM}^\circ\) and GM \(=${n(A.gmC)}\) dB, with \(K_v\) still ${p.Kv}: both specs met.`,
+        });
+      },
       draws: 'The compensated margins are marked.', pulse: ['mag', 'ph'],
     },
   ],

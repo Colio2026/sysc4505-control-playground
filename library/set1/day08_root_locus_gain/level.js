@@ -1,11 +1,15 @@
 // Day 8: root locus gain for a given damping ratio. K / (s (s+p1) (s+p2)): zeta line, angle condition, K from distances.
 import {
-  F, Pt, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, roots, sim, memo, deg, rad, cabs, csub, wrap180,
+  F, Pt, Sketch, GRAPH, n, nt, dg, pick, C, pmul, padd, roots, sim, memo, deg, rad, cabs, csub, wrap180, polyTex,
   angleFrom, angleSum, pointOnZetaLine, locusBranches,
-  frame, line, text, note, mark, zetaRay, css, timePlot, drawBranches,
+  frame, line, text, note, mark, zetaRay, css, timePlot, drawBranches, W,
 } from '../../../playground/kit.js';
 
 const r = String.raw;
+// Angle of the vector (x, y), y > 0, as a worked line (quadrant handled).
+const angTex = (x, y, a) => (Math.abs(x) < 1e-9 ? r`\(${n(a)}^\circ\) (straight up)`
+  : x > 0 ? r`\(\tan^{-1}\dfrac{${n(y)}}{${n(x)}}=${n(a)}^\circ\)`
+    : r`\(180^\circ-\tan^{-1}\dfrac{${n(y)}}{${n(-x)}}=${n(a)}^\circ\)`);
 const den = p => pmul(pmul([1, 0], [1, p.p1]), [1, p.p2]);
 const polesOf = p => [C(0), C(-p.p1), C(-p.p2)];
 const Gtex = p => r`\dfrac{K}{s(s+${p.p1})(s+${p.p2})}`;
@@ -71,7 +75,27 @@ export default {
         p => r`The breakaway lies between \(0\) and \(-${p.p1}\), nearer the origin. The pair crosses the \(j\omega\) axis at about \(\pm j${n(Math.sqrt(p.p1 * p.p2), 2)}\) (Routh, last step). Do not forget the branch from \(-${p.p2}\) heading left.`,
         'In Learn mode the hover readout shows ∠G under the cursor: it says "on the locus" when you are on it.',
       ],
-      working: p => r`Branches: \(0\to\) breakaway \(\to\) up along \(+60^\circ\); \(-${p.p1}\to\) breakaway \(\to\) down along \(-60^\circ\); \(-${p.p2}\to-\infty\) along the real axis.`,
+      working: (p, A) => {
+        const S = p.p1 + p.p2, P = p.p1 * p.p2, sb = (-2 * S + Math.sqrt(4 * S * S - 12 * P)) / 6;
+        return W({
+          given: r`\(G=${Gtex(p)}\): poles \(0,\ -${p.p1},\ -${p.p2}\); no zeros; \(n-m=3\)`,
+          need: 'a sketch of every branch',
+          formulas: [
+            'real axis: on the locus where the count of real poles and zeros to the right is odd',
+            r`\(\sigma_a=\dfrac{\sum\text{poles}-\sum\text{zeros}}{n-m}\), \(\ \theta_k=\dfrac{(2k+1)180^\circ}{n-m}\)`,
+            r`breakaway: \(\dfrac{dK}{ds}=0\) with \(K=-D(s)\)`,
+          ],
+          work: [
+            r`real axis: \(-${p.p1}\le s\le0\) (1 pole to the right) and \(s\le-${p.p2}\) (3)`,
+            r`\(\sigma_a=\dfrac{0+(-${p.p1})+(-${p.p2})-0}{3-0}=${n(-S / 3)}\)`,
+            r`\(\theta=\dfrac{180^\circ}{3},\dfrac{540^\circ}{3},\dfrac{900^\circ}{3}=60^\circ,180^\circ,300^\circ(=-60^\circ)\)`,
+            r`\(D=${polyTex(den(p))}\Rightarrow 3s^2+${2 * S}s+${P}=0\)`,
+            r`\(s_b=\dfrac{-${2 * S}+\sqrt{${2 * S}^2-12\cdot${P}}}{6}=${n(sb)}\)`,
+            r`\(j\omega\) crossing (Routh, last step): \(\pm j${n(A.wc)}\)`,
+          ],
+          therefore: r`Branches: \(0\) and \(-${p.p1}\) meet at \(${n(sb)}\), then curve up and down across \(\pm j${n(A.wc)}\) onto the \(\pm60^\circ\) asymptotes; \(-${p.p2}\) runs to \(-\infty\) along the real axis.`,
+        });
+      },
       draws: 'The true locus is laid over your sketch.', pulse: ['sp'],
     },
     {
@@ -83,7 +107,16 @@ export default {
       fields: [F('theta', r`\(\theta\)`, (p, A) => A.theta, { unit: '°', tol: { abs: 0.5 } })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.theta - (90 - A.theta)) < 0.5 && Math.abs(A.theta - 45) > 1, say: r`That is \(\sin^{-1}\zeta\), the angle from the \(j\omega\) axis. This box wants the angle from the negative real axis.` }],
       hints: [p => r`\(\theta=\cos^{-1}(${p.zeta})\)`],
-      working: (p, A) => r`\[\theta=\cos^{-1}(${p.zeta})=${n(A.theta)}^\circ\] On the exam: lay the protractor on the negative real axis and rule a line at ${n(A.theta)}° through the origin.`,
+      working: (p, A) => W({
+        given: r`\(\zeta=${p.zeta}\)`,
+        need: r`the angle \(\theta\) of the \(\zeta\) line from the negative real axis`,
+        formulas: r`\(\zeta=\cos\theta\Rightarrow\theta=\cos^{-1}\zeta\)`,
+        work: [
+          r`\(\theta=\cos^{-1}(${p.zeta})=${n(A.theta)}^\circ\)`,
+          r`construct: protractor on the negative real axis, rule a ray at \(${n(A.theta)}^\circ\) from the origin into the upper half-plane`,
+        ],
+        therefore: r`The \(\zeta=${p.zeta}\) line makes \(\theta=${n(A.theta)}^\circ\) with the negative real axis.`,
+      }),
       draws: 'The ζ line is ruled.', pulse: ['sp'],
     },
     {
@@ -105,7 +138,20 @@ export default {
         'Start where your sketch crosses the ζ line. Measure three angles from the +real direction (the ruler reads them), add, adjust, repeat. Notes p.42 stops at −178°: that is close enough.',
         'Too much angle means the point is too far out (the poles look at it more steeply); too little means it is too close in.',
       ],
-      working: (p, A) => r`At \(s_1=${n(A.s1re)}+j${n(A.s1im)}\): \[${n(A.a0)}^\circ+${n(A.a1)}^\circ+${n(A.a2)}^\circ=${n(A.a0 + A.a1 + A.a2)}^\circ\]`,
+      working: (p, A) => W({
+        given: r`poles \(0,\ -${p.p1},\ -${p.p2}\); no zeros; \(\zeta\) line at \(\theta=${n(A.theta)}^\circ\)`,
+        need: r`the point \(s_1\) on the \(\zeta\) line that is on the locus`,
+        formulas: [r`angle condition: \(\sum\angle(\text{poles})=180^\circ\) (no zeros)`, r`on the line: \(s_1=r(-\cos\theta+j\sin\theta)\)`],
+        work: [
+          r`slide out to \(r=|s_1|=${n(A.r)}\):`,
+          r`\(s_1=${n(A.r)}(-${n(Math.cos(rad(A.theta)))}+j${n(Math.sin(rad(A.theta)))})=${n(A.s1re)}+j${n(A.s1im)}\)`,
+          r`from \(0\): \((${n(A.s1re)},\ ${n(A.s1im)})\), ${angTex(A.s1re, A.s1im, A.a0)}`,
+          r`from \(-${p.p1}\): \((${n(A.s1re + p.p1)},\ ${n(A.s1im)})\), ${angTex(A.s1re + p.p1, A.s1im, A.a1)}`,
+          r`from \(-${p.p2}\): \((${n(A.s1re + p.p2)},\ ${n(A.s1im)})\), ${angTex(A.s1re + p.p2, A.s1im, A.a2)}`,
+          r`sum: \(${n(A.a0)}^\circ+${n(A.a1)}^\circ+${n(A.a2)}^\circ=${n(A.a0 + A.a1 + A.a2)}^\circ\)`,
+        ],
+        therefore: r`The dominant closed-loop poles are \(s_1=${n(A.s1re)}\pm j${n(A.s1im)}\) (\(\omega_n=${n(A.r)}\) rad/s).`,
+      }),
       draws: 'The dominant poles are fixed on the locus.', pulse: ['sp'],
     },
     {
@@ -121,7 +167,18 @@ export default {
       ],
       mistakes: [{ when: (v, p, A) => Math.abs(v.K - v.d0 * v.d1 * v.d2) > 0.08 * v.d0 * v.d1 * v.d2, say: 'K is the product of your three lengths: multiply them.' }],
       hints: ['Ruler from each pole to s₁. Read the length; it snaps at both ends.', (p, A) => r`Check one: \(|s_1+${p.p1}|=\sqrt{(${p.p1}${n(A.s1re)})^2+${n(A.s1im)}^2}\).`],
-      working: (p, A) => r`\[K=${n(A.d0)}\times${n(A.d1)}\times${n(A.d2)}=${n(A.K)}\]`,
+      working: (p, A) => W({
+        given: r`\(s_1=${n(A.s1re)}+j${n(A.s1im)}\); poles \(0,\ -${p.p1},\ -${p.p2}\); no zeros`,
+        need: r`the three distances and \(K\)`,
+        formulas: [r`magnitude condition: \(K=\dfrac{\prod|s_1-p_i|}{\prod|s_1-z_j|}\)`, r`\(|s_1-p|=\sqrt{(\operatorname{Re})^2+(\operatorname{Im})^2}\)`],
+        work: [
+          r`\(|s_1|=\sqrt{(${n(A.s1re)})^2+${n(A.s1im)}^2}=${n(A.d0)}\)`,
+          r`\(|s_1+${p.p1}|=\sqrt{(${n(A.s1re)}+${p.p1})^2+${n(A.s1im)}^2}=${n(A.d1)}\)`,
+          r`\(|s_1+${p.p2}|=\sqrt{(${n(A.s1re)}+${p.p2})^2+${n(A.s1im)}^2}=${n(A.d2)}\)`,
+          r`\(K=\dfrac{${n(A.d0)}\times${n(A.d1)}\times${n(A.d2)}}{1}=${n(A.K)}\)`,
+        ],
+        therefore: r`The distances are \(${n(A.d0)}\), \(${n(A.d1)}\) and \(${n(A.d2)}\), so \(K=${n(A.K)}\) puts the poles at \(\zeta=${p.zeta}\).`,
+      }),
       draws: 'The three distances are drawn, and the loop is closed with your K.', pulse: ['sp', 'step'],
     },
     {
@@ -131,7 +188,17 @@ export default {
       derivation: r`The sum of the roots of \(s^n+a_1s^{n-1}+\dots\) is \(-a_1\). Adding \(K\,N(s)\) to \(D(s)\) cannot change the \(s^{n-1}\) coefficient when \(N\) is at least two degrees lower, so the sum of the poles stays put as \(K\) changes. When two poles move right, the third must move left.`,
       fields: [F('third', 'third pole at s =', (p, A) => A.third, { tol: { abs: 0.08 } })],
       hints: [(p, A) => r`Open-loop poles sum to \(${-(p.p1 + p.p2)}\). The complex pair contributes \(2\times(${n(A.s1re)})\).`],
-      working: (p, A) => r`\[0-${p.p1}-${p.p2}=2(${n(A.s1re)})+s_3\ \Rightarrow\ s_3=${n(A.third)}\] It is ${n(Math.abs(A.third / A.s1re), 2)} times further left than the pair, so the pair dominates.`,
+      working: (p, A) => W({
+        given: r`open-loop poles \(0,\ -${p.p1},\ -${p.p2}\); \(s_1,\bar s_1=${n(A.s1re)}\pm j${n(A.s1im)}\); \(n-m=3\ge2\)`,
+        need: r`the third closed-loop pole \(s_3\)`,
+        formulas: r`\(\sum\text{closed-loop poles}=\sum\text{open-loop poles}\) when \(n-m\ge2\)`,
+        work: [
+          r`\(0+(-${p.p1})+(-${p.p2})=2(${n(A.s1re)})+s_3\)`,
+          r`\(s_3=${-(p.p1 + p.p2)}-2(${n(A.s1re)})=${n(A.third)}\)`,
+          r`\(\dfrac{${n(A.third)}}{${n(A.s1re)}}=${n(Math.abs(A.third / A.s1re), 3)}\) times further left than the pair`,
+        ],
+        therefore: r`The third pole is at \(s_3=${n(A.third)}\), ${n(Math.abs(A.third / A.s1re), 2)}× further left than the dominant pair, so the pair dominates.`,
+      }),
       draws: 'The third pole is marked.', pulse: ['sp'],
     },
     {
@@ -140,8 +207,18 @@ export default {
       formula: { name: 'Cubic on the stability limit', tex: r`\begin{gathered}s^3+a_1s^2+a_2s+K=0\ \text{on the stability limit:}\\K_{crit}=[[a_1a_2]],\qquad\omega=\sqrt{[[a_2]]}\end{gathered}`, wrong: ['a_1', 'a_1/a_2', 'a_1+a_2'] },
       fields: [F('Kc', r`\(K\)`, (p, A) => A.Kc), F('wc', r`\(\omega\)`, (p, A) => A.wc, { unit: 'rad/s' })],
       hints: [(p, A) => r`\(s^1\) row: \(\dfrac{${A.a1c}\cdot${A.a2c}-K}{${A.a1c}}=0\). Then \(${A.a1c}s^2+K=0\).`],
-      working: (p, A) => r`\[K=${A.a1c}\cdot${A.a2c}=${A.Kc},\qquad ${A.a1c}s^2+${A.Kc}=0\ \Rightarrow\ \omega=\sqrt{${A.a2c}}=${n(A.wc)}\ \text{rad/s}\]
-        Gain margin of your design: \(${A.Kc}/${n(A.K)}=${n(A.Kc / A.K, 3)}\).`,
+      working: (p, A) => W({
+        given: r`\(s^3+${A.a1c}s^2+${A.a2c}s+K=0\); design \(K=${n(A.K)}\)`,
+        need: r`the \(K\) and \(\omega\) where the locus crosses the \(j\omega\) axis`,
+        formulas: [r`Routh: \(s^1\) row \(\dfrac{a_1a_2-K}{a_1}=0\Rightarrow K=a_1a_2\)`, r`\(s^2\) row: \(a_1s^2+K=0\Rightarrow\omega=\sqrt{K/a_1}=\sqrt{a_2}\)`],
+        work: [
+          r`\(s^3:\ 1,\ ${A.a2c}\); \(\ s^2:\ ${A.a1c},\ K\)`,
+          r`\(s^1:\ \dfrac{${A.a1c}\cdot${A.a2c}-K}{${A.a1c}}=0\Rightarrow K=${A.a1c}\cdot${A.a2c}=${A.Kc}\)`,
+          r`\(${A.a1c}s^2+${A.Kc}=0\Rightarrow\omega=\sqrt{\dfrac{${A.Kc}}{${A.a1c}}}=\sqrt{${A.a2c}}=${n(A.wc)}\)`,
+          r`gain margin of the design: \(\dfrac{${A.Kc}}{${n(A.K)}}=${n(A.Kc / A.K, 3)}\)`,
+        ],
+        therefore: r`The locus crosses the \(j\omega\) axis at \(\pm j${n(A.wc)}\) rad/s when \(K=${A.Kc}\).`,
+      }),
       draws: 'The crossing is marked.', pulse: ['sp'],
     },
   ],

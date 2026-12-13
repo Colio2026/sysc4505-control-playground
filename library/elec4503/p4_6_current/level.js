@@ -1,7 +1,7 @@
 // ELEC 4503 practice 4.6: the input current that makes an antenna (E = I0 sin(theta) / r) radiate a given power.
-import { F, n, nt, pick, rf, css } from '../../../playground/kit.js';
+import { F, W, n, nt, pick, rf, css } from '../../../playground/kit.js';
 import { patternPlot } from '../common.js';
-import { FU, FPRAD, FRRAD, areaPlot } from '../radiation.js';
+import { FPRAD, FRRAD, Q, sin3Work, areaPlot } from '../radiation.js';
 
 const r = String.raw;
 const ETA = rf.ETA0;
@@ -42,22 +42,41 @@ export default {
     {
       id: 'u', title: 'Radiation intensity per ampere',
       do: r`Write \(U=K_U I_0^2\sin^2\theta\). Find \(K_U\).`,
-      formula: FU(),
+      formula: [{ sheet: 'rad.pave', near: ['rad.h', 'rad.prad', 'tl.power'] }, { sheet: 'rad.u', near: ['rad.dmax', 'rad.prad', 'rad.eff'] }],
       derivation: r`\(|E|^2/(2\eta)\) is the time-average power density; \(r^2\) of it is the intensity.`,
       fields: [F('uk', r`\(K_U\)`, (p, A) => A.uk)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.uk - 2 * A.uk) < 0.02 * A.uk, say: r`Time average: \(|E|^2/(2\eta)\), with the \(\tfrac12\).` }],
-      hints: [p => r`\(K_U=${p.k * p.k}/(2\cdot120\pi)\).`],
-      working: (p, A) => r`\[U=\frac{${p.k * p.k}I_0^2\sin^2\theta}{240\pi}=${n(A.uk)}\,I_0^2\sin^2\theta\]`,
+      hints: [r`Put \(|E_s|\) into \(\mathcal{P}_{\text{ave}}=|E_s|^2/(2\eta)\), then multiply by \(r^2\) for \(U\).`],
+      working: (p, A) => W({
+        given: r`\(\mathbf E=\dfrac{${kTex(p.k)}I_0\sin\theta}{r}\hat{\mathbf a}_\theta\) V/m, \(\eta=120\pi\ \Omega\)`,
+        need: r`\(K_U\) in \(U=K_UI_0^2\sin^2\theta\)`,
+        formulas: [Q.pave, Q.u],
+        work: [r`\(|E_s|^2=\left(\dfrac{${kTex(p.k)}I_0\sin\theta}{r}\right)^2=\dfrac{${kTex(p.k * p.k)}I_0^2\sin^2\theta}{r^2}\)`,
+          r`\(\mathcal{P}_{\text{ave}}=\dfrac{${kTex(p.k * p.k)}I_0^2\sin^2\theta}{2(120\pi)\,r^2}=\dfrac{${n(A.uk)}\,I_0^2\sin^2\theta}{r^2}\) W/m²`,
+          r`\(U=r^2\mathcal{P}_{\text{ave}}=${n(A.uk)}\,I_0^2\sin^2\theta\) W/sr (the \(r^2\) cancels)`,
+          r`\(K_U=\dfrac{${p.k * p.k}}{2(120\pi)}=\dfrac{${p.k * p.k}}{${n(240 * Math.PI)}}=${n(A.uk)}\)`],
+        therefore: r`\(K_U=${n(A.uk)}\).`,
+      }),
       draws: 'The pattern is drawn.', pulse: ['cut'],
     },
     {
       id: 'int', title: 'The θ integral',
-      do: r`Evaluate \(\int_0^\pi\sin^2\theta\,\sin\theta\,d\theta\).`,
+      do: r`Set up \(P_{\text{rad}}\) for this antenna and evaluate its \(\theta\) integral.`,
       formula: FPRAD(),
-      fields: [F('int', r`\(\int_0^\pi\sin^3\theta\,d\theta\)`, (p, A) => A.int)],
+      fields: [F('int', r`\(\theta\) integral`, (p, A) => A.int)],
       mistakes: [{ when: v => Math.abs(v.int - Math.PI / 2) < 0.01, say: r`That is \(\int\sin^2\). Include the \(\sin\theta\) of \(d\Omega\): \(\sin^3\).` }],
-      hints: [r`\(u=\cos\theta\): \(\int_{-1}^{1}(1-u^2)\,du\).`],
-      working: () => r`\[\int_{-1}^{1}(1-u^2)\,du=2-\frac23=\frac43\]`,
+      hints: [r`In \(P_{\text{rad}}\), \(\mathcal{P}_{\text{ave}}r^2\) is \(U\). Multiply \(U\)'s \(\theta\) part by the \(\sin\theta\) already in the integral, then write \(\sin^3\theta=(1-\cos^2\theta)\sin\theta\) and put \(u=\cos\theta\).`],
+      working: (p, A) => W({
+        given: r`\(U=K_UI_0^2\sin^2\theta\) W/sr, \(K_U=${n(A.uk)}\) (step 1), no \(\phi\) in it`,
+        need: r`the \(\theta\) integral in \(P_{\text{rad}}\)`,
+        formulas: [Q.prad, Q.u],
+        work: [r`\(\mathcal{P}_{\text{ave}}r^2=U=K_UI_0^2\sin^2\theta\), so`,
+          r`\(P_{\text{rad}}=\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}K_UI_0^2\sin^2\theta\,\sin\theta\,d\theta\,d\phi\)`,
+          r`\(=K_UI_0^2\displaystyle\int_0^{2\pi}d\phi\int_0^{\pi}\sin^3\theta\,d\theta\)`,
+          r`so the \(\theta\) integral is \(\displaystyle\int_0^{\pi}\sin^3\theta\,d\theta\)`,
+          ...sin3Work()],
+        therefore: r`the \(\theta\) integral is \(4/3=1.333\).`,
+      }),
       draws: 'The integrand and its area are drawn.', pulse: ['area'],
     },
     {
@@ -65,8 +84,21 @@ export default {
       do: r`Write \(P_{\text{rad}}=K I_0^2\): find \(K\) (W/A²).`,
       formula: FPRAD(),
       fields: [F('pk', r`\(K\)`, (p, A) => A.pk, { unit: 'W/A²' })],
-      hints: [(p, A) => r`\(K=2\pi\,K_U\cdot\frac43=2\pi(${n(A.uk)})(4/3)\).`],
-      working: (p, A) => r`\[P_{\text{rad}}=2\pi(${n(A.uk)})\left(\frac43\right)I_0^2=${n(A.pk)}\,I_0^2\ \text{W}${p.k === 1 ? r`=\frac{I_0^2}{90}` : ''}\]`,
+      hints: [r`The \(\phi\) integral has nothing in it but \(d\phi\). Multiply it, \(K_U\) and the \(\theta\) integral.`],
+      working: (p, A) => W({
+        given: [r`\(U=K_UI_0^2\sin^2\theta\) with \(K_U=${n(A.uk)}\) W/(sr·A²) (step 1): the intensity in one direction`, r`\(\theta\) integral \(=4/3\) (step before)`],
+        need: r`\(K\) in \(P_{\text{rad}}=KI_0^2\), in W/A²: the total power over all directions. \(K\) is \(K_U\) integrated over the sphere.`,
+        formulas: [Q.prad, r`\(U=r^2\mathcal{P}_{\text{ave}}\) (sheet §4)`],
+        work: [r`\(\mathcal{P}_{\text{ave}}r^2=U=K_UI_0^2\sin^2\theta\), so`,
+          r`\(P_{\text{rad}}=\displaystyle\int_0^{2\pi}\!\!\int_0^{\pi}K_UI_0^2\sin^2\theta\,\sin\theta\,d\theta\,d\phi\)`,
+          r`\(K_UI_0^2\) is a constant: take it out front`,
+          r`\(P_{\text{rad}}=K_UI_0^2\displaystyle\int_0^{2\pi}d\phi\int_0^{\pi}\sin^3\theta\,d\theta\)`,
+          r`\(\displaystyle\int_0^{2\pi}d\phi=2\pi\), so the integrals give \((2\pi)\left(\dfrac43\right)=${n(8 * Math.PI / 3)}\)`,
+          r`\(P_{\text{rad}}=K_U\,(${n(8 * Math.PI / 3)})\,I_0^2=(${n(A.uk)})(${n(8 * Math.PI / 3)})\,I_0^2\)`,
+          r`\(=${n(A.pk)}\,I_0^2\)${p.k === 1 ? r`\(\ =I_0^2/90\)` : ''}`,
+          r`compare with \(P_{\text{rad}}=KI_0^2\): \(K=K_U(${n(8 * Math.PI / 3)})=${n(A.pk)}\)`],
+        therefore: r`\(K=${n(A.pk)}\) W/A².`,
+      }),
     },
     {
       id: 'io', title: 'The current',
@@ -74,8 +106,16 @@ export default {
       formula: FRRAD(),
       fields: [F('Io', r`\(I_0\)`, (p, A) => A.Io, { unit: 'A' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.Io - A.Io * A.Io) < 0.02 * A.Io * A.Io, say: 'Take the square root: the power goes as I0².' }],
-      hints: [(p, A) => r`\(I_0=\sqrt{${nt(p.P, 3)}/${n(A.pk)}}\).`],
-      working: (p, A) => r`\[I_0=\sqrt{\frac{${nt(p.P, 3)}}{${n(A.pk)}}}=${n(A.Io)}\ \text{A}\qquad(R_{\text{rad}}=${n(A.Rrad)}\ \Omega)\]`,
+      hints: [r`With \(P_{\text{rad}}=KI_0^2\), the sheet's \(R_{\text{rad}}=2P_{\text{rad}}/I_0^2\) is a number. Then solve \(P_{\text{rad}}=\tfrac12I_0^2R_{\text{rad}}\) for \(I_0\).`],
+      working: (p, A) => W({
+        given: r`\(P_{\text{rad}}=${nt(p.P, 3)}\) W wanted; \(P_{\text{rad}}=KI_0^2\), \(K=${n(A.pk)}\) W/A²`,
+        need: r`\(I_0\)`,
+        formulas: Q.rrad,
+        work: [r`\(R_{\text{rad}}=\dfrac{2P_{\text{rad}}}{I_0^2}=\dfrac{2KI_0^2}{I_0^2}=2K=2(${n(A.pk)})=${n(A.Rrad)}\ \Omega\)`,
+          r`\(P_{\text{rad}}=\tfrac12I_0^2R_{\text{rad}}\ \Rightarrow\ I_0^2=\dfrac{2P_{\text{rad}}}{R_{\text{rad}}}=\dfrac{2(${nt(p.P, 3)})}{${n(A.Rrad)}}=${n(A.Io * A.Io)}\) A²`,
+          r`\(I_0=\sqrt{${n(A.Io * A.Io)}}=${n(A.Io)}\) A`],
+        therefore: r`\(I_0=${n(A.Io)}\) A (the antenna looks like \(R_{\text{rad}}=${n(A.Rrad)}\ \Omega\)).`,
+      }),
     },
   ],
 

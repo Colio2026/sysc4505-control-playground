@@ -1,6 +1,6 @@
 // Day 5: steady-state error. System type, Kp/Kv/Ka, e_ss for step/ramp/parabola, then a feedforward gain.
 import {
-  F, Grid, n, nt, fac, dg, pick, pmul, padd, roots, errorConstants, sim, range,
+  F, W, Grid, n, nt, fac, dg, pick, pmul, padd, roots, errorConstants, sim, range,
   frame, line, text, note, css, timePlot,
 } from '../../../playground/kit.js';
 
@@ -73,7 +73,16 @@ export default {
       fields: [F('type', 'type', (p, A) => A.type, { tol: { abs: 0.01, rel: 0 } })],
       mistakes: [{ when: v => v.type === 3, say: 'That is the order (how many poles in total). The type counts only the poles sitting at s = 0.' }],
       hints: [r`Look only at the denominator of \(G(s)\). How many bare factors of \(s\) does it have?`, 'One bare s is one integrator. One integrator is type 1.'],
-      working: p => r`\(G(s)=${Gtex(p)}\) has exactly one factor \(s\) in the denominator: one pole at the origin, so the system is <b>type 1</b>.`,
+      working: (p, A) => W({
+        given: r`\(G(s)=${Gtex(p)}\)`,
+        need: r`the system type`,
+        formulas: r`type = number of open-loop poles at \(s=0\)`,
+        work: [
+          r`denominator \(s(s+${p.p1})(s+${p.p2})\): poles at \(s=0,\ -${p.p1},\ -${p.p2}\)`,
+          r`poles at \(s=0\): one bare factor \(s\), so ${A.type}`,
+        ],
+        therefore: r`The system is <b>type ${A.type}</b> (one integrator in the loop).`,
+      }),
     },
     {
       id: 'Kp', title: 'Position constant Kp',
@@ -84,7 +93,17 @@ export default {
       fields: [F('Kp', r`\(K_p\)`, (p, A) => A.Kp)],
       mistakes: [{ when: (v, p, A) => Math.abs(v.Kp - A.Kv) < 0.02 * A.Kv, say: r`That is \(\lim sG(s)\), which is \(K_v\). \(K_p\) has no extra \(s\) in front.` }],
       hints: [r`Put \(s=0\) straight into \(G(s)\). What does the bare \(s\) in the denominator do?`, r`Dividing by zero: \(K_p=\infty\). That is true for every system of type 1 or higher.`],
-      working: p => r`\[K_p=\lim_{s\to0}${Gtex(p)}=\frac{${p.Kg * p.z}}{0}=\infty\]`,
+      working: (p, A) => W({
+        given: r`\(G(s)=${Gtex(p)}\)`,
+        need: r`\(K_p\)`,
+        formulas: r`\(K_p=\lim_{s\to0}G(s)\)`,
+        work: [
+          r`numerator at \(s=0\): \(${p.Kg}(0+${p.z})=${p.Kg * p.z}\)`,
+          r`denominator at \(s=0\): \(0\cdot(0+${p.p1})(0+${p.p2})=0\)`,
+          r`\(K_p=\dfrac{${p.Kg * p.z}}{0}=${n(A.Kp)}\)`,
+        ],
+        therefore: r`\(K_p=${n(A.Kp)}\).`,
+      }),
     },
     {
       id: 'Kv', title: 'Velocity constant Kv',
@@ -97,7 +116,16 @@ export default {
         { when: (v, p) => Math.abs(v.Kv - p.Kg) < 1e-6, say: r`Put \(s=0\) into every remaining factor, top and bottom.` },
       ],
       hints: [r`The \(s\) you multiply by cancels the bare \(s\) in the denominator. Then put \(s=0\) in what is left.`, p => r`\(K_v=\dfrac{${p.Kg}\cdot${p.z}}{${p.p1}\cdot${p.p2}}\)`],
-      working: (p, A) => r`\[K_v=\lim_{s\to0}s\cdot${Gtex(p)}=\frac{${p.Kg}\cdot${p.z}}{${p.p1}\cdot${p.p2}}=${n(A.Kv)}\ \text{s}^{-1}\]`,
+      working: (p, A) => W({
+        given: r`\(G(s)=${Gtex(p)}\)`,
+        need: r`\(K_v\)`,
+        formulas: r`\(K_v=\lim_{s\to0}s\,G(s)\)`,
+        work: [
+          r`\(s\,G(s)=\dfrac{${p.Kg}(s+${p.z})}{(s+${p.p1})(s+${p.p2})}\)`,
+          r`at \(s=0\): \(\dfrac{${p.Kg}\cdot${p.z}}{${p.p1}\cdot${p.p2}}=\dfrac{${p.Kg * p.z}}{${p.p1 * p.p2}}=${n(A.Kv)}\)`,
+        ],
+        therefore: r`\(K_v=${n(A.Kv)}\ \text{s}^{-1}\).`,
+      }),
       draws: 'The output c(t) now follows the ramp, lagging behind it.', pulse: ['ramp'],
     },
     {
@@ -111,7 +139,16 @@ export default {
       fields: [F('Ka', r`\(K_a\)`, (p, A) => A.Ka, { unit: 's⁻²' })],
       mistakes: [{ when: (v, p, A) => Math.abs(v.Ka - A.Kv) < 0.02 * A.Kv, say: r`That is \(K_v\). With \(s^2\) in front, one \(s\) is left over after the cancel.` }],
       hints: [r`One \(s\) cancels the pole at the origin. The other \(s\) is still there when you put \(s=0\).`, r`\(K_a=0\cdot K_v=0\).`],
-      working: (p, A) => r`\[K_a=\lim_{s\to0}s^2G(s)=\lim_{s\to0}s\cdot\big(sG(s)\big)=0\cdot${n(A.Kv)}=0\]`,
+      working: (p, A) => W({
+        given: r`\(G(s)=${Gtex(p)}\), \(K_v=${n(A.Kv)}\ \text{s}^{-1}\)`,
+        need: r`\(K_a\)`,
+        formulas: r`\(K_a=\lim_{s\to0}s^2G(s)=\lim_{s\to0}s\cdot\big(sG(s)\big)\)`,
+        work: [
+          r`\(s^2G(s)=s\cdot\dfrac{${p.Kg}(s+${p.z})}{(s+${p.p1})(s+${p.p2})}\)`,
+          r`at \(s=0\): \(0\cdot${n(A.Kv)}=${n(A.Ka)}\)`,
+        ],
+        therefore: r`\(K_a=${n(A.Ka)}\ \text{s}^{-2}\).`,
+      }),
     },
     {
       id: 'essStep', title: 'Error for the step',
@@ -119,7 +156,13 @@ export default {
       formula: { name: 'Step error', tex: r`e_{ss}=\dfrac{R}{1+[[K_p]]}`, wrong: ['K_v', 'K_a', 'G(s)'] },
       fields: [F('essStep', r`\(e_{ss}\)`, (p, A) => A.essStep)],
       hints: [r`\(K_p=\infty\). What is \(1/(1+\infty)\)?`],
-      working: r`\[e_{ss}=\frac{1}{1+K_p}=\frac{1}{1+\infty}=0\] The integrator drives the step error all the way to zero.`,
+      working: (p, A) => W({
+        given: r`\(r(t)=1\), so \(R=1\); \(K_p=${n(A.Kp)}\)`,
+        need: r`\(e_{ss}\) for the step`,
+        formulas: r`\(e_{ss}=\dfrac{R}{1+K_p}\)`,
+        work: r`\(e_{ss}=\dfrac{1}{1+${n(A.Kp)}}=${n(A.essStep)}\)`,
+        therefore: r`\(e_{ss}=${n(A.essStep)}\): the integrator drives the step error all the way to zero.`,
+      }),
       draws: 'The step error decays to your 0.', pulse: ['err'],
     },
     {
@@ -132,7 +175,13 @@ export default {
         { when: (v, p, A) => Math.abs(v.essRamp - p.A / (1 + A.Kv)) < 1e-3, say: r`The \(1+\) belongs to the step formula only. For a ramp it is \(R/K_v\).` },
       ],
       hints: [r`Use the \(K_v\) you found. The error is the slope divided by \(K_v\).`],
-      working: (p, A) => r`\[e_{ss}=\frac{R}{K_v}=\frac{${n(p.A)}}{${n(A.Kv)}}=${n(A.essRamp)}\] The output climbs at the same slope as the ramp but stays ${n(A.essRamp)} below it forever.`,
+      working: (p, A) => W({
+        given: r`\(r(t)=${n(p.A)}t\), so \(R=${n(p.A)}\); \(K_v=${n(A.Kv)}\ \text{s}^{-1}\)`,
+        need: r`\(e_{ss}\) for the ramp`,
+        formulas: r`\(e_{ss}=\dfrac{R}{K_v}\)`,
+        work: r`\(e_{ss}=\dfrac{${n(p.A)}}{${n(A.Kv)}}=${n(A.essRamp)}\)`,
+        therefore: r`\(e_{ss}=${n(A.essRamp)}\): the output climbs at the ramp's slope but stays ${n(A.essRamp)} below it forever.`,
+      }),
       draws: 'The gap between ramp and output is marked.', pulse: ['err', 'ramp'],
     },
     {
@@ -141,7 +190,13 @@ export default {
       formula: { name: 'Parabola error', tex: r`e_{ss}=\dfrac{R}{[[K_a]]}`, wrong: ['1+K_a', 'K_v', 'K_p'] },
       fields: [F('essPara', r`\(e_{ss}\)`, (p, A) => A.essPara)],
       hints: [r`\(K_a=0\). Dividing by zero means the error grows without bound.`],
-      working: r`\[e_{ss}=\frac{1}{K_a}=\frac{1}{0}=\infty\] One integrator cannot keep up with an input that accelerates.`,
+      working: (p, A) => W({
+        given: r`\(r(t)=t^2/2\), so \(R=1\); \(K_a=${n(A.Ka)}\)`,
+        need: r`\(e_{ss}\) for the parabola`,
+        formulas: r`\(e_{ss}=\dfrac{R}{K_a}\)`,
+        work: r`\(e_{ss}=\dfrac{1}{${n(A.Ka)}}=${n(A.essPara)}\)`,
+        therefore: r`\(e_{ss}=${n(A.essPara)}\): one integrator cannot keep up with an input that accelerates.`,
+      }),
       draws: 'The parabola error runs off the top of the plot.', pulse: ['err'],
     },
     {
@@ -153,7 +208,17 @@ export default {
         F('b2', '', (p, A) => A.bDen[0]), F('b1', '', (p, A) => A.bDen[1]), F('b0', '', (p, A) => A.bDen[2]),
       ], { heads: ['s²', 's¹', 's⁰'], short: 'den' })],
       hints: [r`\(\dfrac{G}{1+G}=\dfrac{N}{D+N}\) with \(N\) and \(D\) the top and bottom of \(G\).`, p => r`\(D+N=s(${p.tau}s+1)+${p.Kpl}\). Expand it.`],
-      working: p => r`\[T(s)=(k_is+1)\cdot\frac{${p.Kpl}}{s(${p.tau}s+1)+${p.Kpl}}=\frac{${p.Kpl}(k_is+1)}{${n(p.tau)}s^2+s+${p.Kpl}}\]`,
+      working: (p, A) => W({
+        given: r`\(G=\dfrac{${p.Kpl}}{s(${p.tau}s+1)}\), block \(k_is+1\) in front of the loop`,
+        need: r`the denominator of \(T(s)=C/R\) as \(a_2s^2+a_1s+a_0\)`,
+        formulas: r`\(\dfrac{C}{R}=(k_is+1)\cdot\dfrac{G}{1+G}=(k_is+1)\cdot\dfrac{N}{D+N}\)`,
+        work: [
+          r`\(N=${p.Kpl}\), \(D=s(${p.tau}s+1)=${n(p.tau)}s^2+s\)`,
+          r`\(D+N=${n(p.tau)}s^2+s+${p.Kpl}\)`,
+          r`\(T(s)=\dfrac{${p.Kpl}(k_is+1)}{${n(p.tau)}s^2+s+${p.Kpl}}\)`,
+        ],
+        therefore: r`The denominator is \(${n(p.tau)}s^2+s+${p.Kpl}\): \(a_2=${n(A.bDen[0])}\), \(a_1=${n(A.bDen[1])}\), \(a_0=${n(A.bDen[2])}\).`,
+      }),
       draws: 'The plain loop (kᵢ = 0) is drawn against the ramp.', pulse: ['ff'],
     },
     {
@@ -170,7 +235,19 @@ export default {
         \[e_{ss}=\lim_{s\to0}s\cdot\frac{a}{s^2}\cdot\frac{s\,(${n(p.tau)}s+1-${p.Kpl}k_i)}{${n(p.tau)}s^2+s+${p.Kpl}}=a\,\frac{1-${p.Kpl}k_i}{${p.Kpl}}\]`,
       fields: [F('essB0', r`\(e_{ss}/a\) at \(k_i=0\)`, (p, A) => A.essB0)],
       hints: [r`With \(k_i=0\) the front block is just 1, so this is the ordinary type 1 loop: \(e_{ss}=a/K_v\).`, p => r`\(K_v=\lim sG=${p.Kpl}\).`],
-      working: (p, A) => r`With \(k_i=0\): \(e_{ss}=a\cdot\dfrac{1-0}{${p.Kpl}}\), so \(e_{ss}/a=${n(A.essB0)}\). Same as \(1/K_v\), as it must be.`,
+      working: (p, A) => W({
+        given: r`\(T(s)=\dfrac{${p.Kpl}(k_is+1)}{${n(p.tau)}s^2+s+${p.Kpl}}\), \(R=a/s^2\), \(k_i=0\)`,
+        need: r`\(e_{ss}/a\) at \(k_i=0\)`,
+        formulas: [r`\(E(s)=R(s)\,\big(1-T(s)\big)\)`, r`\(e_{ss}=\lim_{s\to0}s\,E(s)\)`],
+        work: [
+          r`\(1-T=\dfrac{s\,(${n(p.tau)}s+1-${p.Kpl}k_i)}{${n(p.tau)}s^2+s+${p.Kpl}}\)`,
+          r`\(e_{ss}=\lim_{s\to0}s\cdot\dfrac{a}{s^2}\cdot(1-T)\)`,
+          r`\(e_{ss}=\lim_{s\to0}\dfrac{a\,(${n(p.tau)}s+1-${p.Kpl}k_i)}{${n(p.tau)}s^2+s+${p.Kpl}}\)`,
+          r`\(e_{ss}=a\,\dfrac{0+1-${p.Kpl}k_i}{0+0+${p.Kpl}}=a\,\dfrac{1-${p.Kpl}k_i}{${p.Kpl}}\)`,
+          r`at \(k_i=0\): \(\dfrac{e_{ss}}{a}=\dfrac{1-0}{${p.Kpl}}=${n(A.essB0)}\)`,
+        ],
+        therefore: r`\(e_{ss}/a=${n(A.essB0)}\), the same as \(1/K_v\) for this type 1 loop.`,
+      }),
     },
     {
       id: 'ki', title: 'Choose kᵢ to cancel the error',
@@ -179,8 +256,16 @@ export default {
       fields: [F('ki', r`\(k_i\)`, (p, A) => A.ki, { unit: 's' })],
       mistakes: [{ when: (v, p) => Math.abs(v.ki - p.Kpl) < 1e-6, say: r`You need \(Kk_i=1\), so \(k_i\) is the reciprocal of the plant gain.` }],
       hints: [r`The top must be zero: \(1-Kk_i=0\).`],
-      working: (p, A) => r`\[1-${p.Kpl}k_i=0\ \Rightarrow\ k_i=\frac{1}{${p.Kpl}}=${n(A.ki)}\ \text{s}\]
-        The block \(k_is+1\) adds \(k_i\) times the <i>slope</i> of the input, which is exactly the lag the loop would otherwise have.`,
+      working: (p, A) => W({
+        given: r`\(e_{ss}=a\,\dfrac{1-${p.Kpl}k_i}{${p.Kpl}}\)`,
+        need: r`\(k_i\) that makes \(e_{ss}=0\)`,
+        formulas: r`\(e_{ss}=a\,\dfrac{1-Kk_i}{K}=0\ \Rightarrow\ 1-Kk_i=0\)`,
+        work: [
+          r`\(1-${p.Kpl}k_i=0\)`,
+          r`\(k_i=\dfrac{1}{${p.Kpl}}=${n(A.ki)}\) s`,
+        ],
+        therefore: r`\(k_i=${n(A.ki)}\) s: the block adds \(k_i\) times the input's slope, exactly the lag the loop would otherwise have.`,
+      }),
       draws: 'With your kᵢ the output sits on the ramp.', pulse: ['ff'],
     },
   ],
