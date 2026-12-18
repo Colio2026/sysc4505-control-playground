@@ -13,3 +13,4 @@ __pycache__/
 # Editors and OS
 .vscode/
 Thumbs.db
+photos/

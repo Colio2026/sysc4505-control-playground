@@ -1,25 +1,26 @@
-// ELEC 4503 practice 2.4: an antenna's impedance from the VSWR and where the standing-wave extremes are.
+// ELEC 4503 practice 2.4: an antenna's impedance from the VSWR and where the standing-wave extremes are, on the Smith chart.
 // Daily numbers: Finals Daily Problems, ELEC 4503 Day 7 (minima instead of maxima).
 import { F, W, Pt, n, nt, pick, rf, css } from '../../../playground/kit.js';
-import { smithPlot, swPlot, zFromGammaLines } from '../common.js';
+import { smithPlot, swPlot, zChart, COOKBOOK, WHY } from '../common.js';
 
 const r = String.raw;
+const deg = x => (x * 180) / Math.PI;
 const wrap = d => ((((d + 180) % 360) + 360) % 360) - 180;
+const angOf = v => deg(Math.atan2(v[1], v[0]));
 const zTex = z => `${n(z[0])}${z[1] < 0 ? '-' : '+'}j${n(Math.abs(z[1]))}`;
 
 function solve(p) {
-  const lam = 2 * p.sep, g = rf.gammaFromS(p.s);
-  const rotDeg = (720 * p.dnear) / lam;                                 // from the measured extremum back to the load
-  const startDeg = p.kind === 'max' ? 0 : 180;
+  const lam = 2 * p.sep, g = rf.gammaFromS(p.s), dl = p.dnear / lam;                  // dl: the distance in wavelengths
+  const rotDeg = 720 * dl;                                                             // from the measured extremum back to the load
+  const startDeg = p.kind === 'max' ? 0 : 180, w0 = p.kind === 'max' ? 0.25 : 0;      // the start, as an angle and on the rim scales
   const phi = wrap(startDeg + rotDeg);
   const G = [g * Math.cos((phi * Math.PI) / 180), g * Math.sin((phi * Math.PI) / 180)];
-  const Z = rf.zFromGamma(G, p.Z0);
-  return { lam, f: 3e10 / lam / 1e6, g, rotDeg, phi, G, ZLre: Z[0], ZLim: Z[1], start: [p.kind === 'max' ? g : -g, 0] };
+  const z = rf.zFromGamma(G, 1);
+  return { lam, f: 3e10 / lam / 1e6, g, dl, rotDeg, w0, wl: (w0 + dl) % 0.5, phi, G, zr: z[0], zi: z[1], ZLre: z[0] * p.Z0, ZLim: z[1] * p.Z0, rE: p.kind === 'max' ? p.s : 1 / p.s, start: [p.kind === 'max' ? g : -g, 0] };
 }
 
-// Break a long "\(... = result\)" line before its last "=", so it fits the step card.
-const splitEq = s => { const i = s.lastIndexOf('='); return [s.slice(0, i) + r`\)`, r`\(` + s.slice(i)]; };
 const dK = p => (p.kind === 'max' ? r`d_{\max}` : r`d_{\min}`);
+const Vk = p => (p.kind === 'max' ? r`V_{\max}` : r`V_{\min}`);
 const word = p => (p.kind === 'max' ? 'maxima' : 'minima'), one = p => (p.kind === 'max' ? 'maximum' : 'minimum');
 
 export default {
@@ -44,13 +45,14 @@ export default {
     and the ${one(p)} nearest the antenna is ${p.dnear} cm from it. Find the frequency, the reflection coefficient at the antenna and its impedance \(Z_L\).</p>`,
 
   intro: r`An antenna's input impedance decides how much transmitter power it accepts, but at RF it cannot be measured at its terminals directly.
-    What can be measured is the standing wave on the feed: its ratio gives \(|\Gamma|\), its spacing gives \(\lambda\), and the position of one extreme gives the angle of \(\Gamma\).
-    Walking from that extreme back to the antenna on the Smith chart turns three measurements into \(Z_L\). The same procedure, in a waveguide, is Prob. 2.6.`,
+    What can be measured is the standing wave on the feed: its ratio draws the VSWR circle on the Smith chart, its spacing gives \(\lambda\), and the position of one extreme says where to start on the circle and how far to turn.
+    Walking from that extreme back to the antenna turns three measurements into \(Z_L\) with a compass and the rim scale. The same procedure, in a waveguide, is Prob. 2.6.`,
   insights: {
     lam: (p, A) => r`Adjacent ${word(p)} are \(\lambda/2\) apart, so \(\lambda=${nt(A.lam, 4)}\) cm and \(f=${nt(A.f, 4)}\) MHz. The spacing of the pattern is a frequency meter.`,
     g: (p, A) => r`\(|\Gamma|=${nt(A.g, 4)}\): the antenna reflects ${nt(100 * A.g * A.g, 3)} % of the power. This fixes the circle; the position of the ${one(p)} fixes where on it.`,
-    rot: (p, A) => r`The ${one(p)} is where \(\Gamma\) is ${p.kind === 'max' ? 'positive' : 'negative'} real. Walking ${p.dnear} cm back to the antenna turns it \(${nt(A.rotDeg, 4)}^\circ\) counter-clockwise, to \(\angle\Gamma_L=${nt(A.phi, 4)}^\circ\).`,
-    zl: (p, A) => r`\(Z_L=${nt(A.ZLre, 4)}${A.ZLim < 0 ? '-' : '+'}j${nt(Math.abs(A.ZLim), 4)}\ \Omega\): ${A.ZLim > 0 ? 'inductive, so the antenna is a little long for this frequency' : 'capacitive, so the antenna is a little short for this frequency'}. A matching network has to cancel that reactance and transform the resistance to ${p.Z0} Ω.`,
+    start: (p, A) => r`At the ${one(p)} the feed line looks like a plain resistance, \(${p.kind === 'max' ? 'SZ_0' : 'Z_0/S'}=${nt(A.rE * p.Z0, 4)}\ \Omega\). It is the only point of the circle the measurement pins down directly.`,
+    rot: (p, A) => r`${p.dnear} cm is \(${nt(A.dl, 3)}\lambda\): ${nt(A.dl / 0.5 * 100, 3)} % of a full turn, counter-clockwise because the antenna is on the load side of the ${one(p)}.`,
+    zl: (p, A) => r`\(Z_L=${nt(A.ZLre, 4)}${A.ZLim < 0 ? '-' : '+'}j${nt(Math.abs(A.ZLim), 4)}\ \Omega\): ${A.ZLim > 0 ? 'inductive (top half), so the antenna is a little long for this frequency' : 'capacitive (bottom half), so the antenna is a little short for this frequency'}. A matching network has to cancel that reactance and transform the resistance to ${p.Z0} Ω.`,
   },
 
   steps: [
@@ -59,7 +61,7 @@ export default {
       do: p => r`Adjacent ${word(p)} are ${p.sep} cm apart. Find \(\lambda\) and the frequency (air line).`,
       formula: [{ sheet: 'tl.spacing', near: ['tl.dmax', 'tl.vswr', 'tl.zext'] }, { sheet: 'c.lambda', near: ['c.eta', 'c.db', 'c.consts'] }],
       fields: [F('lam', r`\(\lambda\)`, (p, A) => A.lam, { unit: 'cm' }), F('f', r`\(f\)`, (p, A) => A.f, { unit: 'MHz' })],
-      mistakes: [{ when: (v, p) => Math.abs(v.lam - p.sep) < 0.5, say: r`Adjacent ${''}extremes of the same kind are \(\lambda/2\) apart, not \(\lambda\): the standing wave repeats twice per wavelength.` }],
+      mistakes: [{ when: (v, p) => Math.abs(v.lam - p.sep) < 0.5, say: r`Adjacent extremes of the same kind are \(\lambda/2\) apart, not \(\lambda\): the standing wave repeats twice per wavelength.` }],
       hints: [p => r`The spacing line says how far apart successive ${word(p)} are in wavelengths. Then \(\lambda=v/f\) with \(v=c\) (air line), solved for \(f\).`],
       working: (p, A) => W({
         given: r`adjacent ${word(p)} ${p.sep} cm apart; air line, so \(v=c=3\times10^8\) m/s`,
@@ -74,89 +76,114 @@ export default {
       draws: 'The measured standing wave is drawn.', pulse: ['sw'],
     },
     {
-      id: 'g', title: 'Reflection magnitude',
-      do: p => r`From VSWR \(=${p.s}\), find \(|\Gamma_L|\).`,
+      id: 'g', title: 'VSWR circle',
+      do: p => r`From VSWR \(=${p.s}\), find \(|\Gamma_L|\). Where does the VSWR circle cross the right-hand axis of the chart? Mark it.`,
       formula: { sheet: 'tl.vswr', near: ['tl.vmax', 'tl.zext', 'tl.gamma'] },
-      fields: [F('g', r`\(|\Gamma_L|\)`, (p, A) => A.g)],
-      hints: [r`The VSWR line has a second form, solved for \(|\Gamma_L|\). Put \(S\) in.`],
+      derivation: WHY.circle,
+      fields: [F('g', r`\(|\Gamma_L|\)`, (p, A) => A.g),
+        Pt('pS', 'right-hand crossing', 'smith', (p, A) => [A.g, 0], { tol: { r: 0.03 }, compare: 'x', constrain: () => ({ y: 0 }) })],
+      mistakes: [{ when: (v, p) => Math.abs(v.g - (p.s + 1) / (p.s - 1)) < 0.02, say: r`Upside down: \(|\Gamma|=(S-1)/(S+1)\), always below 1.` },
+        { when: v => Array.isArray(v.pS) && v.pS[0] < 0, say: r`That is the left crossing, \(r=1/S\). The compass opens to \(r=S\), on the right of the centre.` }],
+      hints: [r`The VSWR line has a second form, solved for \(|\Gamma_L|\). On the chart the compass goes on the centre; which printed \(r\) on the right-hand axis does the pencil pass through?`],
       working: (p, A) => W({
         given: r`\(S=${p.s}\)`,
-        need: r`\(|\Gamma_L|\)`,
+        need: r`\(|\Gamma_L|\) and the VSWR circle`,
         formulas: r`\(S=\dfrac{1+|\Gamma_L|}{1-|\Gamma_L|},\qquad |\Gamma_L|=\dfrac{S-1}{S+1}\) (sheet §3)`,
-        work: r`\(|\Gamma_L|=\dfrac{${p.s}-1}{${p.s}+1}=\dfrac{${n(p.s - 1)}}{${n(p.s + 1)}}=${n(A.g)}\)`,
-        therefore: r`\(|\Gamma_L|=${n(A.g)}\): the load is somewhere on the circle of radius ${n(A.g)}.`,
+        work: [r`\(|\Gamma_L|=\dfrac{${p.s}-1}{${p.s}+1}=\dfrac{${n(p.s - 1)}}{${n(p.s + 1)}}=${n(A.g)}\)`,
+          r`Step 2 (VSWR circle): compass on the centre, opened to \(r=S=${p.s}\) on the right-hand axis; draw the circle`,
+          r`its radius is \(|\Gamma_L|=${n(A.g)}\) of the chart's radius (rim \(=1\))`],
+        therefore: r`\(|\Gamma_L|=${n(A.g)}\): the antenna is somewhere on the circle through \(r=${p.s}\).`,
       }),
-      draws: 'The VSWR circle and the measured extreme are on the chart.', pulse: ['smith'],
+      draws: 'The VSWR circle is on the chart.', pulse: ['smith'],
     },
     {
-      id: 'rot', title: 'Rotate back to the load',
-      do: p => r`On the chart, start at the voltage ${one(p)} (where the circle crosses the real axis on the ${p.kind === 'max' ? 'right' : 'left'}) and walk ${p.dnear} cm toward the load: counter-clockwise. Click \(\Gamma_L\) and give its angle.`,
-      formula: { sheet: 'tl.dmax', near: ['tl.phimin', 'tl.spacing', 'tl.vz'] },
+      id: 'start', title: p => `Start at the ${one(p)}`,
+      do: p => r`Where on the chart is the measured voltage ${one(p)}? Mark it, and give the normalized impedance \(z\) there.`,
+      formula: { sheet: 'tl.zext', near: ['tl.spacing', 'tl.vswr', 'tl.vmax'] },
+      derivation: WHY.ends,
       fields: [
-        Pt('pL', r`\(\Gamma_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.05 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
-        F('phi', r`\(\angle\Gamma_L\)`, (p, A) => A.phi, { unit: '°', mod: 360, tol: { abs: 0.5 }, graph: { abs: 2 } }),
+        Pt('pE', p => r`\(${Vk(p)}\) on the chart`, 'smith', (p, A) => A.start, { tol: { r: 0.03 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) }),
+        F('rE', p => r`\(z\) at \(${Vk(p)}\)`, (p, A) => A.rE, { graph: { rel: 0.04 } }),
       ],
-      mistakes: [{ when: (v, p, A) => Number.isFinite(v.phi) && Math.abs(wrap(v.phi - wrap((p.kind === 'max' ? 0 : 180) - A.rotDeg))) < 1 && Math.abs(wrap(2 * A.rotDeg)) > 2, say: 'That went clockwise, toward the generator. The antenna is the other way: counter-clockwise.' }],
-      hints: [p => r`Put the measured \(${dK(p)}\) into the sheet's \(d_{\max}\) line${p.kind === 'max' ? '' : r` (its \(d_{\min}\) form)`} and solve it for \(\phi_L\); choose \(m\) to bring the angle between \(-180^\circ\) and \(180^\circ\).`],
-      working: (p, A) => {
-        const st = p.kind === 'max' ? 0 : 180, raw = A.rotDeg - st;
-        return W({
-          given: r`voltage ${one(p)} \(${dK(p)}=${p.dnear}\) cm from the load, \(\lambda=${n(A.lam)}\) cm (\(\lambda_g=\lambda\) on a line), \(|\Gamma|=${n(A.g)}\)`,
-          need: r`\(\angle\Gamma_L=\phi_L\) (and the point on the chart)`,
-          formulas: r`\(d_{\max}=\dfrac{\phi_L\lambda_g}{4\pi}+\dfrac{m\lambda_g}{2},\qquad d_{\min}=d_{\max}+\dfrac{\lambda_g}{4}\) (sheet §3)`,
-          work: [
-            ...(p.kind === 'max'
-              ? [r`solve for \(\phi_L\): \(\ \phi_L=\dfrac{4\pi d_{\max}}{\lambda}-2\pi m\)`]
-              : [r`\(d_{\min}=\dfrac{\phi_L\lambda}{4\pi}+\dfrac{m\lambda}{2}+\dfrac{\lambda}{4}\)`,
-                r`solve for \(\phi_L\): \(\ \phi_L=\dfrac{4\pi d_{\min}}{\lambda}-\pi-2\pi m\)`]),
-            r`in degrees (\(\pi\) rad \(=180^\circ\)): \(\ \dfrac{4\pi d}{\lambda}\to720^\circ\cdot\dfrac{d}{\lambda}\)`,
-            r`\(720^\circ\cdot\dfrac{${p.dnear}}{${n(A.lam)}}=${n(A.rotDeg)}^\circ\)`,
-            r`\(\phi_L=${n(A.rotDeg)}^\circ${st ? r`-180^\circ` : ''}-360^\circ m=${n(raw)}^\circ-360^\circ m\)`,
-            r`between \(-180^\circ\) and \(180^\circ\): \(\phi_L=${n(A.phi)}^\circ\) (\(m=${Math.round((raw - A.phi) / 360)}\))`,
-            r`on the chart: from the ${one(p)} (\(${st}^\circ\)) turn counter-clockwise (toward the load) by \(${n(A.rotDeg)}^\circ\)`],
-          therefore: r`\(\Gamma_L=${n(A.g)}\angle${n(A.phi)}^\circ\).`,
-        });
-      },
-      draws: 'The walk back to the load is drawn.', pulse: ['smith'],
+      mistakes: [{ when: (v, p, A) => Array.isArray(v.pE) && Math.sign(v.pE[0]) === -Math.sign(A.start[0]), say: (v, p) => (p.kind === 'max' ? r`That side is a voltage minimum (\(r=1/S\)). At a maximum the reflected wave adds to the incident one: \(\Gamma\) is positive real.` : r`That side is a voltage maximum (\(r=S\)). At a minimum the reflected wave opposes the incident one: \(\Gamma\) is negative real.`) },
+        { when: (v, p, A) => Math.abs(v.rE - 1 / A.rE) < 0.02 / A.rE, say: (v, p) => `That is z at the other extreme. At a voltage ${one(p)} the line looks like ${p.kind === 'max' ? 'S·Z0' : 'Z0/S'}.` }],
+      hints: [p => r`At a voltage ${one(p)} the incident and reflected waves are ${p.kind === 'max' ? r`in step, so \(\Gamma\) is positive` : r`in opposition, so \(\Gamma\) is negative`} and real. The impedance-at-the-extremes line gives the \(r\) printed there.`],
+      working: (p, A) => W({
+        given: r`the VSWR circle through \(r=S=${p.s}\)`,
+        need: r`the measured \(${Vk(p)}\) on the chart, and \(z\) there`,
+        formulas: r`at a \(V_{\max}\): \(Z=SZ_0\); at a \(V_{\min}\): \(Z=Z_0/S\) (real) (sheet §3)`,
+        work: p.kind === 'max'
+          ? [r`Step 3 (start point): \(V_{\max}\) is the RIGHT crossing of the circle with the horizontal axis`,
+            r`there \(z=\dfrac{SZ_0}{Z_0}=S=${p.s}\): the printed \(r\) at the crossing`]
+          : [r`Step 3 (start point): \(V_{\min}\) is the LEFT crossing of the circle with the horizontal axis`,
+            r`there \(z=\dfrac{Z_0/S}{Z_0}=\dfrac{1}{S}=\dfrac{1}{${p.s}}=${n(A.rE)}\): the printed \(r\) at the crossing`],
+        therefore: r`start at the ${p.kind === 'max' ? 'right' : 'left'} crossing, \(z=${n(A.rE)}\).`,
+      }),
+      draws: p => `Your pencil is on V ${p.kind}.`, pulse: ['smith'],
     },
     {
-      id: 'zl', title: 'Load impedance',
-      do: r`Convert \(\Gamma_L\) to \(Z_L\) (or read \(z\) off the chart and multiply by \(Z_0\)).`,
+      id: 'rot', title: 'Rotate back to the antenna',
+      do: p => r`The antenna is ${p.dnear} cm from that ${one(p)}, on the load side. How far is that in wavelengths? Mark the antenna on the chart.`,
+      formula: { sheet: 'tl.spacing', near: ['tl.dmax', 'tl.phimin', 'tl.vz'] },
+      derivation: WHY.rotate,
+      fields: [F('dl', p => r`\(${dK(p)}/\lambda\)`, (p, A) => A.dl),
+        Pt('pL', r`\(z_L\) on the chart`, 'smith', (p, A) => A.G, { tol: { r: 0.04 }, constrain: (p, A) => ({ circle: [[0, 0], A.g] }) })],
+      mistakes: [
+        { when: (v, p, A) => Math.abs(v.dl - 2 * A.dl) < 0.01, say: r`That divides by \(\lambda/2\). The rim scales count in whole wavelengths: divide by \(\lambda\).` },
+        { when: (v, p, A) => Array.isArray(v.pL) && Math.abs(wrap(angOf(v.pL) - (A.w0 ? 0 : 180) + A.rotDeg)) < 6 && Math.abs(wrap(2 * A.rotDeg)) > 12, say: r`That went clockwise, toward the generator. The antenna is the other way: counter-clockwise, on the "wavelengths toward load" scale.` },
+      ],
+      hints: [p => r`Which rim scale counts toward the load, and what does it read at the ${one(p)}? Add your \(${dK(p)}/\lambda\) on it, then draw the pencil line from the centre to that mark.`],
+      working: (p, A) => W({
+        given: r`start: \(${Vk(p)}\), the ${p.kind === 'max' ? 'right' : 'left'} crossing; \(${dK(p)}=${p.dnear}\) cm, \(\lambda=${n(A.lam)}\) cm`,
+        need: r`the antenna \(z_L\) on the chart`,
+        formulas: r`successive minima (or maxima): \(\lambda/2\) apart (sheet §3), so a full turn of the chart is \(\lambda/2\)`,
+        work: [r`rule: the rim scales count in wavelengths, so divide by \(\lambda\): \(\dfrac{${p.dnear}}{${n(A.lam)}}=${n(A.dl)}\lambda\)`,
+          r`Step 4 (rotate): toward the LOAD is counter-clockwise, the "wavelengths toward load" scale (outer)`,
+          r`the ${p.kind === 'max' ? 'right' : 'left'} crossing reads \(${n(A.w0)}\) on it; \(${n(A.w0)}+${n(A.dl)}=${n(A.w0 + A.dl)}\)${A.w0 + A.dl >= 0.5 ? r`\(\equiv${n(A.wl)}\) (one full turn is 0.5)` : ''}`,
+          r`pencil line from the centre to \(${n(A.wl)}\) on the outer scale; the antenna is where it cuts the circle`,
+          r`(as an angle: \(720^\circ\times${n(A.dl)}=${n(A.rotDeg)}^\circ\) counter-clockwise from the start)`],
+        therefore: r`the antenna is the point of the circle at \(${n(A.wl)}\) on the "toward load" scale.`,
+      }),
+      draws: 'The walk back to the antenna is drawn.', pulse: ['smith'],
+    },
+    {
+      id: 'zl', title: 'Read the antenna impedance',
+      do: r`What are the normalized \(z_L\) and the antenna impedance \(Z_L\)?`,
       formula: { sheet: 'tl.gamma', near: ['tl.phimin', 'tl.zext', 'tl.y'] },
-      fields: [F('ZLre', r`\(R_L\)`, (p, A) => A.ZLre, { unit: 'Ω', graph: { rel: 0.05 } }), F('ZLim', r`\(X_L\)`, (p, A) => A.ZLim, { unit: 'Ω', graph: { rel: 0.06 } })],
-      mistakes: [{ when: (v, p, A) => Math.abs(v.ZLim + A.ZLim) < 0.02 * Math.abs(A.ZLim) + 0.2, say: 'The reactance has the wrong sign: the top half of the chart is inductive (+j).' }],
-      hints: [r`Write \(\Gamma_L\) in rectangular form, then use the second form of the \(\Gamma_L\) line (back to \(Z_L\)).`],
-      working: (p, A) => {
-        const zl = zFromGammaLines(A.G, p.Z0);
-        return W({
-          given: r`\(\Gamma_L=${n(A.g)}\angle${n(A.phi)}^\circ\), \(Z_0=${p.Z0}\ \Omega\)`,
-          need: r`\(Z_L=R_L+jX_L\)`,
-          formulas: r`\(\Gamma_L=|\Gamma_L|e^{j\phi_L},\qquad Z_L=Z_0\dfrac{1+\Gamma_L}{1-\Gamma_L}\) (sheet §3)`,
-          work: [r`rule (Euler): \(e^{j\phi}=\cos\phi+j\sin\phi\)`,
-            r`\(\Gamma_L=${n(A.g)}\cos(${n(A.phi)}^\circ)+j\,${n(A.g)}\sin(${n(A.phi)}^\circ)\)`, zl[0],
-            r`rule (Pythagoras): \(|a+jb|=\sqrt{a^2+b^2}\), angle \(\tan^{-1}(b/a)\)`, zl[1],
-            r`rule: \(\left|\dfrac{N}{D}\right|=\dfrac{|N|}{|D|}\), \(\ \angle\dfrac{N}{D}=\angle N-\angle D\)`, ...splitEq(zl[2]),
-            r`back to rectangular with Euler again:`, ...splitEq(zl[3])],
-          therefore: r`\(Z_L=${zTex([A.ZLre, A.ZLim])}\ \Omega\).`,
-        });
-      },
-      draws: 'The antenna impedance is on the chart.', pulse: ['smith'],
+      derivation: WHY.chart,
+      fields: [F('zr', r`\(r_L\)`, (p, A) => A.zr, { graph: { rel: 0.05 } }), F('zi', r`\(x_L\)`, (p, A) => A.zi, { graph: { rel: 0.06 } }),
+        F('ZLre', r`\(R_L\)`, (p, A) => A.ZLre, { unit: 'Ω', graph: { rel: 0.05 } }), F('ZLim', r`\(X_L\)`, (p, A) => A.ZLim, { unit: 'Ω', graph: { rel: 0.06 } })],
+      mistakes: [{ when: (v, p, A) => Math.abs(v.zi + A.zi) < 0.06 * Math.abs(A.zi) || Math.abs(v.ZLim + A.ZLim) < 0.06 * Math.abs(A.ZLim), say: 'The reactance has the wrong sign: the top half of the chart is +x (inductive), the bottom half −x.' }],
+      hints: [r`Follow the \(r\) circle and the \(x\) arc through your point to their printed numbers (top half \(+x\), bottom half \(-x\)). The chart prints \(z=Z/Z_0\): the second form of the \(\Gamma_L\) line divided by \(Z_0\).`],
+      working: (p, A) => W({
+        given: r`the antenna's point on the chart; \(Z_0=${p.Z0}\ \Omega\)`,
+        need: r`\(z_L\) and \(Z_L=R_L+jX_L\)`,
+        formulas: r`\(Z_L=Z_0\dfrac{1+\Gamma_L}{1-\Gamma_L}\), so the chart prints \(z_L=Z_L/Z_0\) (sheet §3)`,
+        work: [r`Step 5 (read): the \(r\) circle through the point is \(r\approx${n(A.zr, 3)}\)`,
+          r`the \(x\) arc through it is \(x\approx${n(A.zi, 3)}\) (${A.zi < 0 ? 'bottom half: negative' : 'top half: positive'})`,
+          r`\(z_L=${zTex([A.zr, A.zi])}\)`,
+          r`\(Z_L=Z_0z_L=${p.Z0}(${zTex([A.zr, A.zi])})=${zTex([A.ZLre, A.ZLim])}\ \Omega\)`],
+        therefore: r`\(Z_L=${zTex([A.ZLre, A.ZLim])}\ \Omega\).`,
+      }),
+      draws: 'The r circle and x arc through the antenna are drawn.', pulse: ['smith'],
     },
   ],
 
   plots: [
     {
-      id: 'smith', title: 'Smith chart: from the measured extreme back to the antenna', h: 400, hover: 'gamma', measure: true, z0: ({ p }) => p.Z0,
-      legend: [['--c', 'measured extreme'], ['--b', 'walk toward the load'], ['--a', 'antenna'], ['--d', 'VSWR circle']],
+      id: 'smith', title: 'Smith chart: from the measured extreme back to the antenna', h: 560, hover: 'gamma', measure: true, z0: ({ p }) => p.Z0,
+      legend: [['--d', 'VSWR circle (step 2)'], ['--c', 'start: the measured extreme (step 3)'], ['--b', 'rotation toward the load (step 4)'], ['--a', 'antenna, read r and x (step 5)']],
       draw(cv, { p, A, v, done, fin }) {
         if (fin) A = solve({ ...p, dnear: v.dn });
-        const points = [], arcs = [];
-        if (done('g')) points.push({ g: A.start, label: `V ${p.kind}`, col: css('--c') });
+        const o = { circles: [], points: [], rots: [], reads: [] }, mx = p.kind === 'max';
+        if (done('g')) { o.circles.push(A.g); if (!(mx && done('start'))) o.points.push({ g: [A.g, 0], label: `r = S = ${p.s}`, col: css('--d'), below: false }); }
+        if (done('start')) o.points.push({ g: A.start, label: `START: V ${p.kind}, r = ${mx ? 'S' : '1/S'} = ${nt(A.rE, 3)}`, col: css('--c'), below: !mx });
         if (done('rot')) {
-          arcs.push({ r: A.g * 0.86, from: p.kind === 'max' ? 0 : 180, sweep: -A.rotDeg, label: `${nt(A.rotDeg, 4)}°` });
-          points.push({ g: A.G, label: done('zl') ? zTex([A.ZLre, A.ZLim]).replace(/\\?j/, 'j') + ' Ω' : 'ΓL' });
+          o.rots.push({ g: A.g, from: mx ? 0 : 180, sweep: -A.rotDeg, label: `${nt(A.dl, 3)} λ toward load` });
+          o.points.push({ g: A.G, label: done('zl') ? `ANTENNA z = ${zChart([A.zr, A.zi])}` : 'ANTENNA', col: css('--a') });
         }
-        return smithPlot(cv, { points, arcs, circles: done('g') ? [A.g] : [] });
+        if (done('zl')) o.reads.push({ g: A.G, col: css('--a') });
+        return smithPlot(cv, o);
       },
     },
     {
@@ -175,13 +202,12 @@ export default {
   readout: ({ p, v, done }) => {
     if (!done('zl')) return 'The slider unlocks when Z_L is found.';
     const A = solve({ ...p, dnear: v.dn });
-    return `${p.kind} at ${nt(v.dn, 3)} cm → ∠Γ = ${nt(A.phi, 4)}°\nZ_L = ${nt(A.ZLre, 4)} ${A.ZLim < 0 ? '−' : '+'} j${nt(Math.abs(A.ZLim), 4)} Ω`;
+    return `${p.kind} at ${nt(v.dn, 3)} cm = ${nt(A.dl, 3)} λ → turn to ${nt(A.wl, 3)} on the toward-load scale\nz_L = ${zChart([A.zr, A.zi])}   Z_L = ${nt(A.ZLre, 4)} ${A.ZLim < 0 ? '−' : '+'} j${nt(Math.abs(A.ZLim), 4)} Ω`;
   },
-  controlsNote: 'Slide the measured position: the load walks round the same circle. A maximum right at the antenna means a resistive load above Z0; a minimum there, one below.',
+  controlsNote: 'Slide the measured position: the antenna walks round the same circle. A maximum right at the antenna means a resistive load above Z0; a minimum there, one below.',
 
   remember: [
-    r`Adjacent maxima (or minima) are \(\lambda/2\) apart; a maximum and the next minimum \(\lambda/4\).`,
-    r`Start at the extreme (\(V_{\max}\): \(\Gamma\) real positive, \(V_{\min}\): real negative) and turn counter-clockwise by \(720^\circ\,d/\lambda\) to reach the load.`,
-    r`\(Z_L=Z_0(1+\Gamma_L)/(1-\Gamma_L)\), or from the minimum directly: \(Z_L=Z_0\dfrac{1-jS\tan\beta d_{\min}}{S-j\tan\beta d_{\min}}\).`,
+    ...COOKBOOK,
+    r`Adjacent maxima (or minima) are \(\lambda/2\) apart; a maximum and the next minimum \(\lambda/4\). On the rim scales \(V_{\min}\) reads 0 and \(V_{\max}\) 0.25.`,
   ],
 };
